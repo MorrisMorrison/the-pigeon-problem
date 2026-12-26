@@ -1,0 +1,29 @@
+:root {
+  color-scheme: dark;
+  font: 14px/1.45 ui-monospace, Consolas, monospace;
+  background: #1c1730;
+  color: #ece8fa;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 536px; margin: 0 auto; padding: 8px 12px 16px; }
+h1 { font-size: 16px; margin: 0; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; margin-bottom: 6px; }
+p { margin: 0; }
+canvas { display: block; margin: 0 auto; image-rendering: pixelated; cursor: pointer; }
+#message { min-height: 42px; padding: 6px 0; color: #c9c2e8; }
+#tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+#wave { display: flex; gap: 6px; margin-top: 8px; }
+button {
+  font: inherit; color: inherit; text-align: left; padding: 6px 8px;
+  background: #2f2750; border: 2px solid #4a3f78; border-radius: 0; cursor: pointer;
+}
+button:hover { background: #3a3162; }
+button[aria-pressed='true'] { border-color: #ffc75a; }
+button:disabled { opacity: 0.5; cursor: default; }
+button small { display: block; color: #c9c2e8; }
+#wave button { flex: 1; text-align: center; }
+#wave .start { background: #ffc75a; border-color: #ffc75a; color: #241a42; }
+#report:not(:empty) { margin-top: 10px; padding: 10px 12px; background: #f4ecd8; color: #2b2b3a; }
+#report h2 { font-size: 14px; margin: 0 0 6px; }
+#report p + p { margin-top: 6px; }
