@@ -214,7 +214,7 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, warning, time, bef
     const y = p.y * TILE + 4;
     const beat = Math.floor((siege.tick + p.ox * 40) / (p.fleeing ? 2 : 4)) % 2 === 0;
     // While it soils something it bobs up and down.
-    sprite(ctx, p.fleeing ? (beat ? 'flyA' : 'flyB') : beat ? 'walkA' : 'walkB', x, y + (p.soiling && beat ? 1 : 0), p.left, p.fat ? 2 : 1);
+    sprite(ctx, p.fleeing ? (beat ? 'flyA' : 'flyB') : beat ? 'walkA' : 'walkB', x, y + (p.soiling && beat ? 1 : 0), p.left, p.breed === 'fat' ? 2 : 1);
   }
 
   for (const { effect, age } of effects) {

@@ -1,4 +1,4 @@
-import type { Buildable, Side } from './data';
+import type { Breed, Buildable, Side } from './data';
 
 export interface Flock {
   at: number;
@@ -25,8 +25,8 @@ export interface Level {
   sides: Side[];
   /** Single pigeons per second: at the start, and added per minute. */
   trickle: [number, number];
-  /** From this second on, this share of pigeons is fat. */
-  fat: { from: number; share: number } | null;
+  /** Special pigeons: from this second on, this share of all arrivals. */
+  special: { breed: Breed; from: number; share: number }[];
   flocks: Flock[];
   floor: 'balcony' | 'roof';
   intro: string[];
@@ -47,7 +47,7 @@ export const LEVELS: Level[] = [
     items: ['chair', 'sprinkler'],
     sides: ['south'],
     trickle: [0.06, 0.25],
-    fat: null,
+    special: [],
     flocks: [
       { at: 60, size: 6, sides: 1 },
       { at: 120, size: 20, sides: 1 },
@@ -74,7 +74,7 @@ export const LEVELS: Level[] = [
     items: ['chair', 'table', 'sprinkler', 'owl', 'planter'],
     sides: ['north', 'east', 'south', 'west'],
     trickle: [0.25, 0.4],
-    fat: { from: 150, share: 0.08 },
+    special: [{ breed: 'fat', from: 150, share: 0.08 }],
     flocks: [
       { at: 60, size: 14, sides: 1 },
       { at: 120, size: 35, sides: 1 },

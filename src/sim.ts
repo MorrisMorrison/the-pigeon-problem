@@ -1,6 +1,6 @@
 import { createRng, type Rng } from './rng';
 import * as D from './data';
-import { SPECS, TPS, type Buildable, type Kind, type Side } from './data';
+import { BIRDS, SPECS, TPS, type Breed, type Buildable, type Kind, type Side } from './data';
 import type { Level } from './levels';
 
 export interface Building {
@@ -18,7 +18,7 @@ export interface Pigeon {
   ox: number;
   oy: number;
   nerve: number;
-  fat: boolean;
+  breed: Breed;
   fleeing: boolean;
   soiling: boolean;
   left: boolean;
@@ -197,34 +197,35 @@ export function flowField(buildings: (Building | null)[], cols: number): Int16Ar
   return next;
 }
 
-function spawn(s: Siege, side: Side, back: number, fat: boolean): void {
+function spawn(s: Siege, side: Side, back: number, breed: Breed): void {
   const { cols, rows } = s.level;
   const along = s.rng();
   const x = side === 'west' ? -0.5 - back : side === 'east' ? cols + 0.5 + back : along * cols;
   const y = side === 'north' ? -0.5 - back : side === 'south' ? rows + 0.5 + back : along * rows;
-  addPigeon(s, x, y, fat);
+  addPigeon(s, x, y, breed);
 }
 
-function addPigeon(s: Siege, x: number, y: number, fat: boolean): void {
+function addPigeon(s: Siege, x: number, y: number, breed: Breed): void {
   s.pigeons.push({
     x, y, ox: (s.rng() - 0.5) * 0.7, oy: (s.rng() - 0.5) * 0.7,
-    nerve: fat ? D.FAT_NERVE : D.NERVE, fat, fleeing: false, soiling: false, left: false,
+    nerve: BIRDS[breed].nerve, breed, fleeing: false, soiling: false, left: false,
   });
 }
 
 function arrivals(s: Siege): void {
   const now = seconds(s);
-  const { trickle, fat, sides } = s.level;
+  const { trickle, sides } = s.level;
+  const special = s.level.special.filter((x) => now >= x.from);
   if (now >= D.FIRST_PIGEON) s.spawnDebt += (trickle[0] + (trickle[1] * now) / 60) / TPS;
   while (s.spawnDebt >= 1) {
     s.spawnDebt--;
-    spawn(s, sides[Math.floor(s.rng() * sides.length)], 0, fat !== null && now >= fat.from && s.rng() < fat.share);
+    spawn(s, sides[Math.floor(s.rng() * sides.length)], 0, special.find((x) => s.rng() < x.share)?.breed ?? 'regular');
   }
   for (const flock of s.flocks) {
     if (s.tick !== flock.at * TPS) continue;
-    const every = fat && now >= fat.from ? Math.round(1 / fat.share) : Infinity;
     for (let i = 0; i < flock.size; i++) {
-      spawn(s, flock.sides[i % flock.sides.length], s.rng() * 7, (i + 1) % every === 0);
+      const breed = special.find((x) => (i + 1) % Math.round(1 / x.share) === 0)?.breed ?? 'regular';
+      spawn(s, flock.sides[i % flock.sides.length], s.rng() * 7, breed);
     }
   }
 }
@@ -251,7 +252,7 @@ function movePigeon(s: Siege, p: Pigeon, flow: Int16Array): void {
   const { cols, rows } = s.level;
   const col = (tile: number): number => tile % cols;
   const row = (tile: number): number => Math.floor(tile / cols);
-  const speed = p.fat ? D.FAT_WALK : D.WALK;
+  const { walk: speed, soil } = BIRDS[p.breed];
   const c = Math.floor(p.x);
   const r = Math.floor(p.y);
   if (c < 0 || c >= cols || r < 0 || r >= rows) {
@@ -267,7 +268,7 @@ function movePigeon(s: Siege, p: Pigeon, flow: Int16Array): void {
   if (b && !b.overrun) {
     p.soiling = true;
     p.left = target === here ? p.left : col(target) + 0.5 < p.x;
-    b.hp -= (p.fat ? D.FAT_SOIL : D.SOIL) / TPS;
+    b.hp -= soil / TPS;
     // Step up close instead of stopping in the middle of the neighbouring tile.
     if (target !== here && Math.hypot(col(target) + 0.5 - p.x, row(target) + 0.5 - p.y) > 0.9) {
       moveTo(p, col(target) + 0.5, row(target) + 0.5, speed);
@@ -285,7 +286,7 @@ function work(s: Siege, b: Building, tile: number): void {
   if (b.overrun) {
     if (spec.pay > 0 && b.timer >= D.ROOST_EVERY * TPS) {
       b.timer = 0;
-      addPigeon(s, x, y, false);
+      addPigeon(s, x, y, 'regular');
     }
     return;
   }

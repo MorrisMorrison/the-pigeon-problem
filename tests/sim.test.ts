@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SPECS, TPS } from '../src/data';
+import { BIRDS, SPECS, TPS, type Breed } from '../src/data';
 import { LEVELS } from '../src/levels';
 import { clap, cleanliness, flowField, income, newSiege as start, nextFlock, place, scrub, sell, step, type Siege } from '../src/sim';
 
@@ -12,8 +12,8 @@ const START_MONEY = ROOF.startMoney;
 const run = (s: Siege, secs: number): void => {
   for (let i = 0; i < secs * TPS; i++) step(s);
 };
-const pigeonAt = (s: Siege, x: number, y: number, fat = false): void => {
-  s.pigeons.push({ x, y, ox: 0, oy: 0, nerve: fat ? 45 : 10, fat, fleeing: false, soiling: false, left: false });
+const pigeonAt = (s: Siege, x: number, y: number, breed: Breed = 'regular'): void => {
+  s.pigeons.push({ x, y, ox: 0, oy: 0, nerve: BIRDS[breed].nerve, breed, fleeing: false, soiling: false, left: false });
 };
 
 describe('siege', () => {
@@ -80,12 +80,12 @@ describe('siege', () => {
     run(s, 2);
     expect(s.scared).toBe(1);
     pigeonAt(s, 15, 10);
-    pigeonAt(s, 15, 10, true);
+    pigeonAt(s, 15, 10, 'fat');
     expect(clap(s, 15, 10)).toBe(true);
     expect(s.scared).toBe(2);
     expect(clap(s, 15, 10)).toBe(false);
     run(s, 2);
-    expect(s.pigeons.filter((p) => !p.fat)).toHaveLength(0);
+    expect(s.pigeons.filter((p) => p.breed !== 'fat')).toHaveLength(0);
   });
 
   it('is lost when the core is overrun', () => {
@@ -155,6 +155,6 @@ describe('siege', () => {
       }
     }
     expect(seen.size).toBeGreaterThan(200);
-    expect([...seen].some((p) => p.fat)).toBe(false);
+    expect([...seen].every((p) => p.breed === 'regular')).toBe(true);
   });
 });

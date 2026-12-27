@@ -38,14 +38,24 @@ export const PAY_EVERY = 4;
 /** What a perfectly clean earlier place adds to the pay of the core. */
 export const CLEAN_BONUS = 4;
 
-export const NERVE = 10;
-export const FAT_NERVE = 45;
-export const WALK = 1.1;
-export const FAT_WALK = 0.7;
+export type Breed = 'regular' | 'fat';
+
+export interface Bird {
+  /** How much it can take before it flies away. */
+  nerve: number;
+  /** Tiles per second. */
+  walk: number;
+  /** Dirt per second on whatever it stands next to. */
+  soil: number;
+}
+
+const regular: Bird = { nerve: 10, walk: 1.1, soil: 3 };
+
+export const BIRDS: Record<Breed, Bird> = {
+  regular,
+  fat: { nerve: 45, walk: 0.7, soil: 9 },
+};
 export const FLEE = 9;
-/** Dirt per second on whatever the pigeon stands next to. */
-export const SOIL = 3;
-export const FAT_SOIL = 9;
 
 /** An overrun piece of furniture sends out a pigeon this often. */
 export const ROOST_EVERY = 5;
