@@ -9,6 +9,7 @@ const GAMES = 12;
 const EXPECTED = [
   { level: LEVELS[0], mixed: 9, oneSided: 4, idle: 40 },
   { level: LEVELS[1], mixed: 9, oneSided: 0, idle: 30 },
+  { level: LEVELS[2], mixed: 9, oneSided: 0, idle: 30 },
 ];
 
 describe.each(EXPECTED)('$level.name', ({ level, mixed, oneSided, idle }) => {

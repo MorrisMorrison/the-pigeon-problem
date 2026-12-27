@@ -1,5 +1,5 @@
 import { SPECS, TPS, type Buildable } from '../src/data';
-import type { Level } from '../src/levels';
+import { isWall, type Level } from '../src/levels';
 import { clap, newSiege, nextFlock, place, scrub, scrubCost, seconds, step, type Siege } from '../src/sim';
 
 export interface Style {
@@ -19,7 +19,7 @@ export function play(level: Level, seed: number, style: Style, until = Infinity)
   const dy = (t: number): number => Math.floor(t / level.cols) - level.centre[1];
   const far = (t: number): number => Math.hypot(dx(t), dy(t));
   const byDistance = s.buildings.map((_, i) => i).sort((a, b) => far(a) - far(b));
-  const defences = (['sprinkler', 'sprinkler', 'owl'] as Buildable[]).filter((k) => level.items.includes(k));
+  const defences = (['sprinkler', 'sprinkler', 'owl', 'radio'] as Buildable[]).filter((k) => level.items.includes(k));
   const best: Buildable = level.items.includes('table') ? 'table' : 'chair';
   let spentNice = 0;
   let spentAll = 0;
@@ -40,7 +40,7 @@ export function play(level: Level, seed: number, style: Style, until = Infinity)
         const side = nextFlock(s)?.sides[0];
         const [sx, sy] = side ? DIR[side] : [0, 0];
         const facing = (t: number): boolean => wish % 2 === 0 || dx(t) * sx + dy(t) * sy > 0.7 * far(t);
-        const spot = byDistance.find((t) => !s.buildings[t] && (nice || (far(t) >= 2.2 && facing(t))));
+        const spot = byDistance.find((t) => !s.buildings[t] && !isWall(level, t) && (nice || (far(t) >= 2.2 && facing(t))));
         if (spot !== undefined) {
           place(s, kind, spot);
           spentAll += SPECS[kind].cost;
