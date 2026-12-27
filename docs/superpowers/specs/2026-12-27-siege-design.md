@@ -65,7 +65,7 @@ All numbers are starting values, to be tuned by playing and by simulated players
 | Plastic owl | 45 | Short range, unsettles all pigeons close by | 1 |
 | Sprinkler | 50 | Long range, one pigeon at a time | 1 |
 | Garden hose | 80 | Sprays everyone in a straight line of 5 tiles, in the direction it is turned | 1 |
-| Cat | 110 | Naps for 5 s, then runs into the thickest crowd within 5 tiles, scares everyone there and goes back to nap. Jumps over walls. | 2 |
+| Cat | 110 | Naps for 5 s, then runs into the thickest crowd within 5 tiles, scares up to six pigeons there and goes back to nap. Jumps over walls. | 2 |
 | Planter | 8 | Blocks the way. Pigeons walk around it, or through it if the detour is too long. | 2 |
 | Radio | 170 | Scares a whole crowd every 2.5 s | 3 |
 | Disinfectant | +80 on a sprinkler | Section 5, glowing pigeons. That sprinkler hits 20% less hard. | 4 |

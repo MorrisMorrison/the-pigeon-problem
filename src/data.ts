@@ -43,7 +43,7 @@ export const SPECS: Record<Kind, Spec> = {
   sprinkler: { ...plain, name: 'Sprinkler', about: 'Long range, but only one pigeon at a time.', cost: 50, hp: 45, radius: 4, hit: 5, every: 0.5 },
   hose: { ...plain, name: 'Garden hose', about: 'Sprays everyone in a straight line. Turn it towards the crowd.', cost: 80, hp: 50, radius: 5, hit: 8, every: 0.6, turns: true },
   planter: { ...plain, name: 'Planter', about: 'Blocks the way. Pigeons walk around it if they can.', cost: 8, hp: 100 },
-  cat: { ...plain, name: 'Cat', about: 'Naps, then runs into the thickest crowd, scares everyone there and naps again.', cost: 110, hp: 60, radius: 5, hit: 15, every: 5 },
+  cat: { ...plain, name: 'Cat', about: 'Naps, then leaps into the thickest crowd, scares up to six pigeons there and naps again.', cost: 110, hp: 60, radius: 5, hit: 15, every: 5 },
   radio: { ...plain, name: 'Radio', about: 'Scares a whole crowd at once with the shipping forecast.', cost: 170, hp: 60, radius: 3, hit: 8, every: 2.5 },
 };
 
@@ -54,6 +54,8 @@ export const JET = 0.7;
 /** How far around itself a cat scares, and how fast it runs. */
 export const POUNCE = 1.8;
 export const CAT_RUN = 6;
+/** One leap scares at most this many pigeons, the closest first. */
+export const CAT_MOST = 6;
 
 /** Facing a table multiplies what a chair pays. */
 export const AT_TABLE = 2;

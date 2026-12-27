@@ -118,6 +118,18 @@ describe('siege', () => {
     expect(s.pigeons.map((p) => p.nerve)).toEqual([37, 37, 37, 45]);
   });
 
+  it('lets the cat scare no more than six pigeons per leap', () => {
+    const s = start(ROOF, 1);
+    s.spawnDebt = -1000;
+    s.money = 1000;
+    const tile = s.core + 4;
+    place(s, 'cat', tile);
+    run(s, 4.9);
+    for (let i = 0; i < 20; i++) pigeonAt(s, (tile % ROOF.cols) + 2.5, Math.floor(tile / ROOF.cols) + 0.5);
+    run(s, 2);
+    expect(s.scared).toBe(6);
+  });
+
   it('lets the cat nap, scare the thickest crowd and nap again', () => {
     const s = newSiege(1);
     s.spawnDebt = -100;

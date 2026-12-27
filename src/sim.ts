@@ -475,7 +475,12 @@ function prowl(s: Siege, b: Building, cat: NonNullable<Building['cat']>, x: numb
   cat.x += dx;
   cat.y += dy;
   if (out) {
-    hitAll(s, x + cat.x, y + cat.y, D.POUNCE, hit);
+    const far = (p: Pigeon): number => Math.hypot(p.x - x - cat.x, p.y - y - cat.y);
+    s.pigeons
+      .filter((p) => !p.fleeing && far(p) <= D.POUNCE)
+      .sort((p, q) => far(p) - far(q))
+      .slice(0, D.CAT_MOST)
+      .forEach((p) => unsettle(s, p, hit));
     s.effects.push({ type: 'ring', x: x + cat.x, y: y + cat.y, radius: D.POUNCE });
     cat.mood = 'back';
   } else {
