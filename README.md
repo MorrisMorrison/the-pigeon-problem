@@ -13,6 +13,8 @@ npm run build
 
 Then open `dist/index.html` with a double-click. It needs no server and no internet. Reloading starts a new game, since saving comes in stage 2.
 
+`dist/siege.html` is a second prototype: the same pigeons in real time, never stopping, with growing flocks and a breakfast to protect. Its numbers are in `src/siege/data.ts`.
+
 ## Develop
 
 - `npm test` runs all tests, including 100 scripted games that check the balance.
