@@ -46,7 +46,7 @@ export type Effect =
   | { type: 'water'; tile: number; x: number; y: number }
   | { type: 'clean'; from: number; tile: number }
   | { type: 'jet'; tile: number; facing: Facing }
-  | { type: 'ring'; x: number; y: number; radius: number }
+  | { type: 'ring'; by: 'clap' | 'cat' | 'radio'; x: number; y: number; radius: number }
   | { type: 'overrun'; tile: number };
 
 export interface Siege {
@@ -239,7 +239,7 @@ export function clap(s: Siege, x: number, y: number): boolean {
   if (s.tick < s.clapReady) return false;
   s.claps++;
   s.clapReady = s.tick + D.CLAP_EVERY * TPS;
-  s.effects.push({ type: 'ring', x, y, radius: D.CLAP_RADIUS });
+  s.effects.push({ type: 'ring', by: 'clap', x, y, radius: D.CLAP_RADIUS });
   hitAll(s, x, y, D.CLAP_RADIUS, D.CLAP_HIT);
   return true;
 }
@@ -408,7 +408,7 @@ function work(s: Siege, b: Building, tile: number): void {
     if (!hitAll(s, x, y, spec.radius, spec.hit)) return;
     b.timer = 0;
     // The owl works all the time, so a ring for each hit would only flicker.
-    if (b.kind === 'radio') s.effects.push({ type: 'ring', x, y, radius: spec.radius });
+    if (b.kind === 'radio') s.effects.push({ type: 'ring', by: 'radio', x, y, radius: spec.radius });
     return;
   }
   let nearest: Pigeon | null = null;
@@ -481,7 +481,7 @@ function prowl(s: Siege, b: Building, cat: NonNullable<Building['cat']>, x: numb
       .sort((p, q) => far(p) - far(q))
       .slice(0, D.CAT_MOST)
       .forEach((p) => unsettle(s, p, hit));
-    s.effects.push({ type: 'ring', x: x + cat.x, y: y + cat.y, radius: D.POUNCE });
+    s.effects.push({ type: 'ring', by: 'cat', x: x + cat.x, y: y + cat.y, radius: D.POUNCE });
     cat.mood = 'back';
   } else {
     cat.mood = 'nap';

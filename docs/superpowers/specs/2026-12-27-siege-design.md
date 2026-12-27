@@ -19,7 +19,7 @@ Five levels, the zoom-out, five pigeon types, saved progress.
 ### Out of scope
 - A shop or upgrade menu between levels, difficulty settings, an endless mode
 - Saving in the middle of a level
-- Phones, sound, accounts, servers, multiplayer
+- Phones, music, accounts, servers, multiplayer
 
 All numbers are starting values, to be tuned by playing and by simulated players. The rules are fixed.
 
@@ -139,7 +139,8 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 - Everything inside the picture, numbers and circles included, is drawn in whole pixels, and display scaling in Windows is taken into account.
 - Each place is surrounded by scenery that cannot be built on. Balcony: the house with its door, the railing, the street below. Roof terrace: chimneys, solar panels, the stairs, a low wall. Courtyard: the four houses around it. Decoration inside the field is flat, because anything can be built there.
 - The top bar shows money, the day with every flock marked on it, and the state of the protected tile. The item bar shows pictures and prices in three groups. A panel explains whatever is picked or under the mouse. It sits beside the picture, or below it in narrow windows.
-- Keys: 1 to 9 pick items, C, S, X, R and D clap, scrub, sell, turn and disinfect, space pauses, right-click picks clapping.
+- Keys: 1 to 9 pick items, C, S, X, R and D clap, scrub, sell, turn and disinfect, space pauses, M turns the sound off and on, right-click picks clapping.
+- Sounds are made by the game itself, without sound files: cooing that grows with the crowd, wings and two notes when a flock arrives, clapping, water, coins, the cat, the radio, building, scrubbing, winning and losing. The same sound is never repeated in quick succession. Whether the sound is off is remembered.
 - Large windows show the picture at up to three times its size.
 - Each place has its own floor and edges: balcony tiles and railing, roof gravel, courtyard cobbles, streets, city blocks.
 - Overrun items stand on purple. Radioactive things glow green. Flock warnings flash at the edge they come from.
@@ -165,6 +166,7 @@ TypeScript and Vite, one HTML file, opened with a double-click. No server, no in
 | `score` | Lines of the summary, points | `sim` state (read only) |
 | `progress` | Unlocked levels, cleanliness, pictures; loading and saving | `levels` |
 | `render` | Draws a level and its effects | `sim` state (read only) |
+| `sound` | Makes and plays the sounds | `sim` effects (read only) |
 | `zoom` | The camera move between two levels | `render` |
 | `main` | Page, tools, letters, input, frame loop | all of the above |
 

@@ -4,7 +4,7 @@ A small browser game about a breakfast, its furniture, and the pigeons who disag
 
 So far there are four levels: the balcony, the roof terrace, the courtyard and the district. Each ends with a summary and a score.
 
-Guests sit on clean chairs and pay, twice as much when the chair faces a table. Keys 1 to 9 pick items, C claps, S scrubs, X sells, D disinfects, R or the mouse wheel turns, space pauses.
+Guests sit on clean chairs and pay, twice as much when the chair faces a table. Keys 1 to 9 pick items, C claps, S scrubs, X sells, D disinfects, R or the mouse wheel turns, space pauses, M turns the sound off and on.
 
 ## Play
 

@@ -7,6 +7,7 @@ import { inviting } from './guests';
 import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
 import { score, summary } from './score';
 import { atTable, clap, disinfect, income, isNest, lostCafes, newSiege, nextFlock, payOf, place, scrub, scrubCost, seconds, sell, sellPrice, step, towardsTable, turn, type Building, type Siege } from './sim';
+import { cooing, soundOf, Speaker } from './sound';
 import { sharpScale, ZOOM_SECONDS, zoomCamera } from './zoom';
 
 type Action = 'clap' | 'scrub' | 'sell' | 'turn' | 'disinfect';
@@ -25,6 +26,16 @@ function storage(): Store | null {
   }
 }
 const store = storage();
+/** Kept apart from the progress, so that neither can damage the other. */
+const MUTED = 'the-pigeon-problem.muted';
+function wasMuted(): boolean {
+  try {
+    return store?.getItem(MUTED) === 'yes';
+  } catch {
+    return false;
+  }
+}
+const speaker = new Speaker(wasMuted());
 const loaded = load(store);
 let progress: Progress = loaded.progress;
 let note = loaded.note;
@@ -121,7 +132,19 @@ function controls(): void {
       speed = 3 - speed;
       controls();
     }),
+    button(speaker.muted ? 'Sound is off (M)' : 'Sound is on (M)', toggleSound),
   );
+}
+
+function toggleSound(): void {
+  speaker.muted = !speaker.muted;
+  speaker.wake();
+  try {
+    store?.setItem(MUTED, speaker.muted ? 'yes' : 'no');
+  } catch {
+    // Then it is forgotten when the page closes.
+  }
+  controls();
 }
 
 function togglePause(): void {
@@ -203,6 +226,7 @@ function results(won: boolean): HTMLElement {
 
 function finish(): void {
   phase = 'over';
+  speaker.play(siege.outcome === 'won' ? 'won' : 'lost');
   const { level } = siege;
   const again: [string, () => void] = [siege.outcome === 'won' ? 'Play it again' : 'Try again', () => open(level)];
   if (siege.outcome === 'lost') {
@@ -355,6 +379,7 @@ function rotate(by: 1 | -1): boolean {
   const b = hover && siege.buildings[hover.tile];
   if (b && SPECS[b.kind].turns) {
     turn(siege, hover!.tile, by);
+    speaker.play('turn');
     return true;
   }
   if (isAction(tool) || !SPECS[tool].turns) return false;
@@ -387,6 +412,7 @@ function use(dragging: boolean): void {
     : tool === 'turn' ? turn(siege, tile)
     : tool === 'disinfect' ? disinfect(siege, tile)
     : place(siege, tool, tile, facing());
+  if (!dragging || !problem) speaker.play(problem ? 'refuse' : tool === 'scrub' || tool === 'sell' || tool === 'turn' ? tool : tool === 'disinfect' ? 'clean' : 'build');
   // The next chair finds its table by itself again. A hose keeps its direction.
   if (tool === 'chair' && !problem) turned = null;
   if (dragging) return;
@@ -394,6 +420,7 @@ function use(dragging: boolean): void {
   messageAge = 0;
 }
 
+for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => speaker.wake(), true);
 canvas.addEventListener('pointerdown', (event) => {
   if (phase === 'zoom') {
     zoomed = ZOOM_SECONDS;
@@ -428,6 +455,10 @@ window.addEventListener('keydown', (event) => {
   }
   const key = event.key.toUpperCase();
   if (key === 'R' && rotate(1)) return;
+  if (key === 'M') {
+    if (!event.repeat) toggleSound();
+    return;
+  }
   const chosen = siege.level.items[Number(key) - 1] ?? actions().find((id) => ACTIONS[id].key === key);
   if (chosen) pick(chosen);
 });
@@ -459,10 +490,14 @@ function loop(time: number): void {
   }
   if (phase === 'running' && !paused) {
     debt += elapsed * speed;
+    const next = nextFlock(siege);
     while (debt >= 1 / TPS) {
       debt -= 1 / TPS;
       step(siege);
     }
+    if (nextFlock(siege) !== next) speaker.play('flock');
+    if (Math.random() < cooing(siege.pigeons.length) * elapsed) speaker.play('coo');
+    for (const effect of siege.effects) speaker.play(soundOf(effect));
     effects.push(...siege.effects.splice(0).map((effect) => ({ effect, age: 0 })));
     for (const shown of effects) shown.age += elapsed;
     effects = effects.filter((shown) => shown.age < 1.2);
