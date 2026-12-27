@@ -1,12 +1,15 @@
 import { balcony } from './balcony';
+import { courtyard } from './courtyard';
 import { CLAP_RADIUS, HATCH, SPECS, TPS, type Buildable, type Kind, type Side } from './data';
 import { gate, isWall, type Level } from './levels';
 import type { Item } from './progress';
 import { isHatched, isNest, type Building, type Effect, type Siege } from './sim';
+import { roof } from './roof';
+import { TILE, type Ctx } from './scenery';
 import { DAY, SPRITES, type Palette } from './sprites';
 import type { Camera } from './zoom';
 
-export const TILE = 16;
+export { TILE };
 
 /** Small enough that two hundred of them still read as a crowd. */
 export const LOCAL = {
@@ -43,7 +46,6 @@ export const LOCAL = {
 
 const ALL = { ...SPRITES, ...LOCAL };
 type Name = keyof typeof ALL;
-type Ctx = CanvasRenderingContext2D;
 
 /** Residents never knew another colour than that of the walls. */
 const RESIDENT: Palette = { ...DAY, g: '#b98a68', d: '#7d4f3a', l: '#dcbd9c' };
@@ -78,9 +80,6 @@ function sprite(ctx: Ctx, name: Name, centreX: number, bottomY: number, flip = f
   ctx.drawImage(img, Math.round(centreX - img.width / 2), Math.round(bottomY - img.height));
 }
 
-/** Same speckles every time, without storing them. */
-const speck = (n: number): number => ((n * 2654435761) >>> 0) / 4294967296;
-
 /** Size of the whole picture, and where the field starts in it, in pixels. */
 export function frame({ cols, rows, margin }: Level): { width: number; height: number; left: number; top: number } {
   const { top, side, bottom } = margin ?? { top: 0, side: 0, bottom: 0 };
@@ -99,58 +98,11 @@ function background(level: Level): HTMLCanvasElement {
   canvas.height = height;
   const ctx = canvas.getContext('2d')!;
   ctx.translate(left, top);
-  if (level.floor === 'balcony') {
-    const { top: t, side, bottom } = level.margin!;
-    balcony(ctx, level.cols * TILE, level.rows * TILE, { top: t * TILE, side: side * TILE, bottom: bottom * TILE });
-  } else floor(ctx, level);
+  const edge = { top, side: left, bottom: height - top - level.rows * TILE };
+  if (level.floor === 'courtyard') courtyard(ctx, level, edge);
+  else (level.floor === 'roof' ? roof : balcony)(ctx, level.cols * TILE, level.rows * TILE, edge);
   backgrounds.set(level.id, canvas);
   return canvas;
-}
-
-function floor(ctx: Ctx, level: Level): void {
-  const roof = level.floor === 'roof';
-  const [light, dark] = roof ? ['#c4b08c', '#bca883'] : ['#9aa08f', '#939988'];
-  ctx.fillStyle = light;
-  ctx.fillRect(0, 0, level.cols * TILE, level.rows * TILE);
-  ctx.fillStyle = dark;
-  for (let i = 0; i < level.cols * level.rows; i++) {
-    const x = (i % level.cols) * TILE;
-    const y = Math.floor(i / level.cols) * TILE;
-    if (((x + y) / TILE) % 2 === 0) ctx.fillRect(x, y, TILE, TILE);
-  }
-  if (roof) ctx.fillStyle = '#a8946f';
-  for (let i = 0; roof && i < level.cols * level.rows; i++) {
-    const x = (i % level.cols) * TILE;
-    const y = Math.floor(i / level.cols) * TILE;
-    for (let k = 1; k <= 4; k++) {
-      ctx.fillRect(x + Math.floor(speck(i * 9 + k) * TILE), y + Math.floor(speck(i * 7 + k * 31) * TILE), 1, 1);
-    }
-  }
-  if (level.floor === 'courtyard') cobbles(ctx, level);
-}
-
-function cobbles(ctx: Ctx, level: Level): void {
-  for (let i = 0; i < level.cols * level.rows; i++) {
-    const x = (i % level.cols) * TILE;
-    const y = Math.floor(i / level.cols) * TILE;
-    if (!isWall(level, i)) {
-      ctx.fillStyle = '#868c7b';
-      for (let k = 0; k < 4; k++) ctx.fillRect(x + ((k * 8 + (k > 1 ? 4 : 0)) % TILE), y + 3 + (k >> 1) * 8, 5, 1);
-      continue;
-    }
-    // Seen from above, with bricks where the wall faces the player.
-    ctx.fillStyle = '#b5654a';
-    ctx.fillRect(x, y, TILE, TILE);
-    const below = i + level.cols;
-    if (below < level.cols * level.rows && isWall(level, below)) continue;
-    ctx.fillStyle = '#8c4a37';
-    ctx.fillRect(x, y + 7, TILE, 9);
-    ctx.fillStyle = '#6d382b';
-    for (let k = 0; k < 3; k++) {
-      ctx.fillRect(x, y + 7 + k * 3, TILE, 1);
-      ctx.fillRect(x + (k % 2 ? 4 : 11), y + 7 + k * 3, 1, 3);
-    }
-  }
 }
 
 /** Hides the item below it, so that a nest is easy to tell from a roost. */

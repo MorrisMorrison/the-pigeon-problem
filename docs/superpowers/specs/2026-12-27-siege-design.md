@@ -120,7 +120,8 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 
 - Pixel art with 16-pixel tiles, scaled by whole numbers except while the camera moves. If the window is too small for that, the picture shrinks.
 - Everything inside the picture, numbers and circles included, is drawn in whole pixels, and display scaling in Windows is taken into account.
-- The balcony is surrounded by scenery that cannot be built on: the house with its door, the railing, the street below.
+- Each place is surrounded by scenery that cannot be built on. Balcony: the house with its door, the railing, the street below. Roof terrace: chimneys, solar panels, the stairs, a low wall. Courtyard: the four houses around it. Decoration inside the field is flat, because anything can be built there.
+- Large windows show the picture at up to three times its size.
 - Each place has its own floor and edges: balcony tiles and railing, roof gravel, courtyard cobbles, streets, city blocks.
 - Overrun items stand on purple. Radioactive things glow green. Flock warnings flash at the edge they come from.
 - Completely serious about a silly problem, in letters from the building management. Text is in English.

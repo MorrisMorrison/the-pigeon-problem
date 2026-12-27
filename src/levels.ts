@@ -15,7 +15,7 @@ export interface Level {
   core: string;
   cols: number;
   rows: number;
-  /** Scenery around the field, in tiles. Nothing can be built there. */
+  /** Scenery around the field, in tiles. Must come to whole pixels. Nothing can be built there. */
   margin?: { top: number; side: number; bottom: number };
   /** Column and row of the core. */
   centre: [number, number];
@@ -73,6 +73,7 @@ export const LEVELS: Level[] = [
     core: 'Balcony',
     cols: 19,
     rows: 13,
+    margin: { top: 1.5, side: 2, bottom: 0.5 },
     centre: [9, 6],
     end: 360,
     startMoney: 130,
@@ -102,6 +103,7 @@ export const LEVELS: Level[] = [
     core: 'Terrace',
     cols: 23,
     rows: 15,
+    margin: { top: 2, side: 2, bottom: 1 },
     centre: [11, 7],
     end: 420,
     startMoney: 180,

@@ -266,7 +266,9 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function resize(): void {
-  const room = Math.min(find('stage').clientWidth / canvas.width, 640 / canvas.height);
+  // Large windows show more, but never larger than three times. The controls need about 210 pixels.
+  const height = Math.max(640, window.innerHeight - 210);
+  const room = Math.min(3, find('stage').clientWidth / canvas.width, height / canvas.height);
   const scale = sharpScale(room, window.devicePixelRatio);
   canvas.style.width = `${canvas.width * scale}px`;
   canvas.style.height = `${canvas.height * scale}px`;
