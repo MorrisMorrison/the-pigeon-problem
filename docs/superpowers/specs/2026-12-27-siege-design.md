@@ -39,14 +39,16 @@ All numbers are starting values, to be tuned by playing and by simulated players
 | Scrub | Makes an item fully clean again for 40% of its price, at least 4 |
 | Sell | Returns half the price. Not possible for the protected tile or anything overrun. |
 | Turn | Turns a chair or a hose by a quarter: R, the mouse wheel or the button. Free. |
+| Disinfect | From level 4. Fills one sprinkler with disinfectant for 80. |
 | Clap | Free. Scares every pigeon within 1.8 tiles of the mouse, then needs 2 seconds. |
 
 ## 3. Money and dirt
 
-- Only guests and the protected tile pay, every 4 seconds, with a visible number.
+- Only guests, cafés and the protected tile pay, every 4 seconds, with a visible number.
 - Every chair that is at least 35% clean attracts one guest. Guests come in through the door, walk around things and sit down. A chair pays only while its guest sits.
 - A chair that faces a working table pays double. New chairs turn towards a table by themselves, and so do waiting chairs when a table arrives.
 - If a chair gets too dirty, its guest leaves. A new one comes once it is scrubbed. Pigeons and guests ignore each other.
+- In level 4 guests come out of the closest working café instead. A café counts as a table for the chairs next to it.
 - Tables pay nothing themselves but count as furniture: overrun, they are roosts too.
 - A pigeon next to an item soils it. When an item is completely dirty it is **overrun** and stops working.
 - Overrun furniture becomes a **roost** and sends out a pigeon every 5 seconds until scrubbed.
@@ -94,6 +96,8 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 ### Radioactive droppings
 - When a glowing pigeon soils an item, the item becomes **contaminated**: it keeps getting dirtier by 1 per second after the pigeon has left.
 - Scrubbing ends this. So does a sprinkler with disinfectant, for one contaminated item in range every 3 seconds, free of charge. It also takes off glowing pigeons' nerve twice as fast.
+- Nobody sits on a contaminated chair.
+- Disinfectant stays in a sprinkler when it is scrubbed, and half its price comes back when it is sold.
 - The protected tile can be contaminated as well, and only disinfectant helps there. Level 4 therefore announces the first glowing pigeon a full minute ahead.
 
 ## 6. Levels
@@ -108,7 +112,7 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 
 - **Level 1 teaches the game.** It is small and forgiving. One-line hints appear when they matter: guests pay, a table doubles it, clap at the first pigeon, a sprinkler before the first flock, scrub what is overrun, four defences before the last flock.
 - **Level 3** has fixed walls that nothing can cross and nobody can build on, so narrow passages can be closed. Water, music and clapping reach over walls, and frightened pigeons fly over them.
-- **Level 4** is lost if the courtyard is overrun, or if all three cafés are overrun at the same moment. A single café can be won back by scrubbing for 60. Cafés pay 6 every 4 seconds.
+- **Level 4** is lost if the courtyard is overrun, or if all three cafés are overrun at the same moment. A single café can be won back by scrubbing for 60. Cafés pay 6 every 4 seconds. Overrun, a café is a roost like any other furniture.
 - After level 5 the game is finished, with a closing letter. All levels stay replayable.
 
 ## 7. Zooming out
@@ -124,13 +128,18 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 - Playing a level again can only improve its stored cleanliness, never lower it. Its picture is replaced together with it.
 - **Every level can be won with 0% carried over.** Cleanliness is a head start, never a requirement.
 
+### Summary and score
+- Every level ends with a summary: pigeons persuaded to leave, money earned, cleanliness, how often something was overrun, guests served, claps, things scrubbed.
+- A win is scored: 5 points per pigeon, 1 per money earned (selling does not count), up to 1000 for cleanliness, minus 50 each time something is overrun, never below 0. A lost level shows the numbers without points.
+- The highest score of each level is remembered, separately from the cleanest place, and shown next to the new one.
+
 ## 8. Look and tone
 
 - Pixel art with 16-pixel tiles, scaled by whole numbers except while the camera moves. If the window is too small for that, the picture shrinks.
 - Everything inside the picture, numbers and circles included, is drawn in whole pixels, and display scaling in Windows is taken into account.
 - Each place is surrounded by scenery that cannot be built on. Balcony: the house with its door, the railing, the street below. Roof terrace: chimneys, solar panels, the stairs, a low wall. Courtyard: the four houses around it. Decoration inside the field is flat, because anything can be built there.
 - The top bar shows money, the day with every flock marked on it, and the state of the protected tile. The item bar shows pictures and prices in three groups. A panel explains whatever is picked or under the mouse. It sits beside the picture, or below it in narrow windows.
-- Keys: 1 to 9 pick items, C, S, X and R clap, scrub, sell and turn, space pauses, right-click picks clapping.
+- Keys: 1 to 9 pick items, C, S, X, R and D clap, scrub, sell, turn and disinfect, space pauses, right-click picks clapping.
 - Large windows show the picture at up to three times its size.
 - Each place has its own floor and edges: balcony tiles and railing, roof gravel, courtyard cobbles, streets, city blocks.
 - Overrun items stand on purple. Radioactive things glow green. Flock warnings flash at the edge they come from.
@@ -139,7 +148,7 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 
 ## 9. Saving
 
-- Stored in the browser: levels won, best cleanliness and picture for each. Nothing is saved during a level, and the game says so when a level starts.
+- Stored in the browser: levels won, best cleanliness, picture and highest score for each. Nothing is saved during a level, and the game says so when a level starts.
 - If the stored data cannot be read, it is kept under a separate key, the player is told, and the game starts at level 1.
 - If the browser refuses to store anything, the game stays playable and shows a short warning.
 - A level pauses by itself when its tab is hidden.
@@ -153,6 +162,7 @@ TypeScript and Vite, one HTML file, opened with a double-click. No server, no in
 | `data` | Items, pigeons and shared numbers | nothing |
 | `levels` | One table entry per level: size, walls, entrances, flocks, items, start money, texts | `data` |
 | `sim` | A running level: state, player actions, fixed steps of 1/20 s. No drawing, no clock. | `data`, `levels` |
+| `score` | Lines of the summary, points | `sim` state (read only) |
 | `progress` | Unlocked levels, cleanliness, pictures; loading and saving | `levels` |
 | `render` | Draws a level and its effects | `sim` state (read only) |
 | `zoom` | The camera move between two levels | `render` |
@@ -169,7 +179,7 @@ When this version is built, the calm version's page and code are removed from th
 - **Simulated players**, for every level, with 0% carried over:
   - an attentive player who invests first wins most games
   - a slow person (one action every 3 seconds, imprecise) wins level 1 almost always, an ordinary one (every 1.5 seconds) wins most games of the later levels. These two set the difficulty: the first real player could not win a balcony tuned for the attentive one.
-  - from level 2 on, only furniture never wins. Only defences wins at most a third of the games in level 2 and none in level 3. Level 1 forgives both.
+  - from level 2 on, only furniture never wins. Only defences wins at most a third of the games in level 2 and none in levels 3 and 4. Level 1 forgives both.
   - doing nothing leaves at least 30 seconds, and 40 in level 1
   - clapping alone never wins
 - **Speed:** at least 60 frames per second with the largest flock of each level.
@@ -181,7 +191,7 @@ When this version is built, the calm version's page and code are removed from th
 |---|---|---|
 | A | Levels 1 and 2, zoom-out, cleanliness, selling, saving | The user has played both and wants more |
 | B | Level 3 with walls, builders and nests | It passes its checks and the user has played it |
-| C | Level 4 with glowing pigeons and disinfectant | The same |
+| C | Level 4 with cafés, glowing pigeons and disinfectant; summary and score | The same |
 | D | Level 5, closing letter, final polish | The game can be finished from start to end |
 
 Each stage gets its own plan. What playing stage A shows may change the later ones.
