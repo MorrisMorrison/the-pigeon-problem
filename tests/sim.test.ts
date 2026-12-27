@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BIRDS, SPECS, TPS, type Breed } from '../src/data';
 import { isWall, LEVELS } from '../src/levels';
-import { clap, cleanliness, flowField, income, newSiege as start, nextFlock, place, scrub, sell, step, type Siege } from '../src/sim';
+import { clap, cleanliness, flowField, income, isHatched, isNest, newSiege as start, nextFlock, place, scrub, scrubCost, sell, step, type Siege } from '../src/sim';
 
 const [BALCONY, ROOF, COURTYARD] = LEVELS;
 const COLS = ROOF.cols;
@@ -176,6 +176,12 @@ describe('courtyard', () => {
     s.money = 1000;
     return s;
   };
+  const roost = (s: Siege, tile: number, twigs = 0): void => {
+    place(s, 'chair', tile);
+    Object.assign(s.buildings[tile]!, { hp: 0, overrun: true, twigs });
+    s.flow = null;
+  };
+
   it('does not allow building on a wall', () => {
     const s = quiet();
     expect(place(s, 'planter', at(0, 0))).toMatch(/wall/);
@@ -197,6 +203,57 @@ describe('courtyard', () => {
     expect(steps).toBeGreaterThan(1000);
   });
 
+  it('lets builders pass working items and build a nest with three twigs', () => {
+    const s = quiet();
+    roost(s, at(3, 7));
+    place(s, 'chair', at(9, 7));
+    for (let i = 1; i <= 3; i++) {
+      pigeonAt(s, 8.5, 8.5, 'builder');
+      s.buildings[at(3, 7)]!.timer = 0;
+      run(s, 4);
+      expect(s.buildings[at(9, 7)]!.hp).toBe(SPECS.chair.hp);
+      expect(s.pigeons[0].breed).toBe('builder');
+      run(s, 2);
+      expect(s.buildings[at(3, 7)]!.twigs).toBe(i);
+      expect(s.pigeons.some((p) => p.breed === 'builder')).toBe(false);
+      s.pigeons = [];
+    }
+    expect(isNest(s.buildings[at(3, 7)]!)).toBe(true);
+  });
+
+  it('treats builders like regular pigeons while there is no roost', () => {
+    const s = quiet();
+    place(s, 'chair', at(3, 7));
+    pigeonAt(s, 4.4, 7.5, 'builder');
+    run(s, 1);
+    expect(s.buildings[at(3, 7)]!.hp).toBeLessThan(SPECS.chair.hp);
+  });
+
+  it('hatches a nest after 30 seconds, then sends a resident every 4', () => {
+    const s = quiet();
+    roost(s, at(3, 7), 3);
+    const residents = (): number => s.pigeons.filter((p) => p.breed === 'resident').length;
+    run(s, 29.9);
+    expect([isHatched(s.buildings[at(3, 7)]!), residents()]).toEqual([false, 0]);
+    run(s, 0.1);
+    expect([isHatched(s.buildings[at(3, 7)]!), residents()]).toEqual([true, 1]);
+    expect(s.pigeons.at(-1)!.nerve).toBe(20);
+    run(s, 4);
+    expect(residents()).toBe(2);
+  });
+
+  it('charges the full price for clearing a nest, and starts afresh', () => {
+    const s = quiet();
+    const tile = at(3, 7);
+    roost(s, tile, 2);
+    expect(scrubCost(s.buildings[tile]!)).toBe(12);
+    s.buildings[tile]!.twigs = 3;
+    const { money } = s;
+    expect(scrub(s, tile)).toBeNull();
+    expect(s.money).toBe(money - SPECS.chair.cost);
+    expect(s.buildings[tile]).toMatchObject({ overrun: false, twigs: 0, nestAge: 0 });
+  });
+
   it('scares a whole crowd with a radio, but not all the time', () => {
     const s = quiet();
     place(s, 'radio', at(3, 7));
@@ -207,5 +264,14 @@ describe('courtyard', () => {
     expect(s.scared).toBe(0);
     run(s, 0.1);
     expect(s.scared).toBe(3);
+  });
+
+  it('sends builders only once they are announced', () => {
+    const s = start(COURTYARD, 1);
+    const breeds = (): Set<Breed> => new Set(s.pigeons.map((p) => p.breed));
+    hold(s, 59);
+    expect(breeds()).toEqual(new Set(['regular']));
+    hold(s, 1);
+    expect(breeds()).toContain('builder');
   });
 });

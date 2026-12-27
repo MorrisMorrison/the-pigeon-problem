@@ -194,7 +194,7 @@ function status(): void {
   const under = hover && siege.buildings[hover.tile];
   const about =
     under && under.kind !== 'core' && under.hp < SPECS[under.kind].hp
-      ? `${SPECS[under.kind].name}: scrubbing costs ${scrubCost(under.kind)}.`
+      ? `${SPECS[under.kind].name}: scrubbing costs ${scrubCost(under)}.`
       : '';
   const line = phase !== 'running' ? '' : message || about || hint(siege) || (paused ? 'Paused. You can still build.' : '');
   if (find('message').textContent !== line) find('message').textContent = line;

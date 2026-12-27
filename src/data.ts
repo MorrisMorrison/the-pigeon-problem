@@ -39,7 +39,7 @@ export const PAY_EVERY = 4;
 /** What a perfectly clean earlier place adds to the pay of the core. */
 export const CLEAN_BONUS = 4;
 
-export type Breed = 'regular' | 'fat';
+export type Breed = 'regular' | 'fat' | 'builder' | 'resident';
 
 export interface Bird {
   /** How much it can take before it flies away. */
@@ -55,11 +55,20 @@ const regular: Bird = { nerve: 10, walk: 1.1, soil: 3 };
 export const BIRDS: Record<Breed, Bird> = {
   regular,
   fat: { nerve: 45, walk: 0.7, soil: 9 },
+  /** Carries a twig to a roost, if there is one. */
+  builder: regular,
+  /** Hatched here. */
+  resident: { ...regular, nerve: 20 },
 };
 export const FLEE = 9;
 
 /** An overrun piece of furniture sends out a pigeon this often. */
 export const ROOST_EVERY = 5;
+/** So many deliveries turn a roost into a nest. */
+export const TWIGS = 3;
+/** Seconds until the eggs of a nest hatch, and between residents afterwards. */
+export const HATCH = 30;
+export const RESIDENT_EVERY = 4;
 export const SCRUB_SHARE = 0.4;
 export const SELL_SHARE = 0.5;
 

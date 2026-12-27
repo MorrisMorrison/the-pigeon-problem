@@ -9,6 +9,10 @@ export interface Building {
   /** Overrun: does not work until scrubbed. Furniture becomes a roost. */
   overrun: boolean;
   timer: number;
+  /** Twigs brought to this roost. With TWIGS of them it is a nest. */
+  twigs: number;
+  /** Steps since it became a nest. */
+  nestAge: number;
 }
 
 export interface Pigeon {
@@ -50,13 +54,25 @@ export interface Siege {
   rng: Rng;
   spawnDebt: number;
   /** Next tile on the way to the closest target. Null means it must be worked out again. */
-  flow: Int16Array | null;
+  flow: Flow | null;
 }
 
-const build = (kind: Kind): Building => ({ kind, hp: SPECS[kind].hp, overrun: false, timer: 0 });
+interface Flow {
+  /** To whatever still works. */
+  work: Int16Array;
+  /** To roosts that still need twigs. Null if there are none. */
+  roosts: Int16Array | null;
+}
+
+const build = (kind: Kind): Building => ({ kind, hp: SPECS[kind].hp, overrun: false, timer: 0, twigs: 0, nestAge: 0 });
 
 export const seconds = (s: Siege): number => s.tick / TPS;
-export const scrubCost = (kind: Kind): number => Math.max(4, Math.round(SPECS[kind].cost * D.SCRUB_SHARE));
+export const isNest = (b: Building): boolean => b.twigs >= D.TWIGS;
+export const isHatched = (b: Building): boolean => isNest(b) && b.nestAge >= D.HATCH * TPS;
+const isRoost = (b: Building): boolean => b.overrun && SPECS[b.kind].pay > 0;
+/** A nest costs the full price. */
+export const scrubCost = (b: Building): number =>
+  Math.max(4, Math.round(SPECS[b.kind].cost * (isNest(b) ? 1 : D.SCRUB_SHARE)));
 
 /** Cleanliness of the place defended before, from 0 to 1. */
 export function newSiege(level: Level, seed: number, cleanliness = 0): Siege {
@@ -111,7 +127,7 @@ export function scrub(s: Siege, tile: number): string | null {
   if (!b) return 'Nothing to scrub here.';
   if (b.kind === 'core') return `${s.level.core} recovers by itself once it is left alone.`;
   if (b.hp >= SPECS[b.kind].hp) return 'That is clean.';
-  const cost = scrubCost(b.kind);
+  const cost = scrubCost(b);
   if (s.money < cost) return `Not enough money. Scrubbing this costs ${cost}.`;
   s.money -= cost;
   s.buildings[tile] = build(b.kind);
@@ -167,19 +183,22 @@ function neighbours(tile: number, cols: number, tiles: number): number[] {
   return out;
 }
 
+const works = (b: Building): boolean => !b.overrun && b.kind !== 'planter';
+const needsTwigs = (b: Building): boolean => isRoost(b) && !isNest(b);
+
 /**
- * Cheapest way from every tile to the closest working thing. Planters are not
- * a target, but walking through one costs as much as a detour of 10
- * tiles. Nobody walks through walls.
+ * Cheapest way from every tile to the closest target, by default whatever still
+ * works. Walking through anything else that stands there costs as much as a
+ * detour of 10 tiles. Nobody walks through walls.
  */
-export function flowField({ buildings, level }: Pick<Siege, 'buildings' | 'level'>): Int16Array {
+export function flowField({ buildings, level }: Pick<Siege, 'buildings' | 'level'>, isTarget = works): Int16Array {
   const { cols } = level;
   const tiles = buildings.length;
   const cost = new Float64Array(tiles).fill(Infinity);
   const next = new Int16Array(tiles).fill(-1);
   const open: number[] = [];
   buildings.forEach((b, i) => {
-    if (b && !b.overrun && b.kind !== 'planter') {
+    if (b && isTarget(b)) {
       cost[i] = 0;
       open.push(i);
     }
@@ -188,7 +207,8 @@ export function flowField({ buildings, level }: Pick<Siege, 'buildings' | 'level
     let best = 0;
     for (let i = 1; i < open.length; i++) if (cost[open[i]] < cost[open[best]]) best = i;
     const tile = open.splice(best, 1)[0];
-    const step = buildings[tile]?.kind === 'planter' ? 11 : 1;
+    const there = buildings[tile];
+    const step = there && !there.overrun && !isTarget(there) ? 11 : 1;
     for (const n of neighbours(tile, cols, tiles)) {
       if (isWall(level, n)) continue;
       if (cost[tile] + step < cost[n]) {
@@ -248,7 +268,7 @@ function moveTo(p: Pigeon, x: number, y: number, speed: number): void {
   }
 }
 
-function movePigeon(s: Siege, p: Pigeon, flow: Int16Array): void {
+function movePigeon(s: Siege, p: Pigeon, flow: Flow): void {
   if (p.fleeing) {
     p.x += ((p.left ? -1 : 1) * D.FLEE * 0.5) / TPS;
     p.y -= D.FLEE / TPS;
@@ -267,8 +287,15 @@ function movePigeon(s: Siege, p: Pigeon, flow: Int16Array): void {
   }
   const here = r * cols + c;
   const under = s.buildings[here];
+  if (p.breed === 'builder' && under && needsTwigs(under)) {
+    // Its work is done. From now on it is a pigeon like any other.
+    p.breed = 'regular';
+    under.twigs++;
+    if (isNest(under)) s.flow = null;
+  }
+  const way = p.breed === 'builder' && flow.roosts ? flow.roosts : flow.work;
   // Something may have been built right on top of it.
-  const target = under && !under.overrun ? here : flow[here];
+  const target = under && !under.overrun ? here : way[here];
   if (target < 0) return;
   const b = s.buildings[target];
   if (b && !b.overrun) {
@@ -290,10 +317,13 @@ function work(s: Siege, b: Building, tile: number): void {
   const y = Math.floor(tile / s.level.cols) + 0.5;
   b.timer++;
   if (b.overrun) {
-    if (spec.pay > 0 && b.timer >= D.ROOST_EVERY * TPS) {
+    if (isRoost(b) && b.timer >= D.ROOST_EVERY * TPS) {
       b.timer = 0;
       addPigeon(s, x, y, 'regular');
     }
+    if (!isNest(b)) return;
+    b.nestAge++;
+    if (isHatched(b) && (b.nestAge - D.HATCH * TPS) % (D.RESIDENT_EVERY * TPS) === 0) addPigeon(s, x, y, 'resident');
     return;
   }
   if (spec.pay > 0 && b.timer >= D.PAY_EVERY * TPS) {
@@ -330,9 +360,12 @@ export function step(s: Siege): void {
   if (s.outcome !== 'playing') return;
   s.tick++;
   arrivals(s);
-  s.flow ??= flowField(s);
+  const flow = (s.flow ??= {
+    work: flowField(s),
+    roosts: s.buildings.some((b) => b && needsTwigs(b)) ? flowField(s, needsTwigs) : null,
+  });
   const before = s.buildings[s.core]!.hp;
-  for (const p of s.pigeons) movePigeon(s, p, s.flow);
+  for (const p of s.pigeons) movePigeon(s, p, flow);
   s.pigeons = s.pigeons.filter((p) => !p.fleeing || p.y > -2);
   s.buildings.forEach((b, tile) => {
     if (!b) return;

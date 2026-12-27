@@ -105,7 +105,10 @@ export const LEVELS: Level[] = [
     items: ['chair', 'table', 'sprinkler', 'owl', 'planter', 'radio'],
     sides: ['north', 'east', 'south', 'west'],
     trickle: [0.25, 0.3],
-    special: [{ breed: 'fat', from: 150, share: 0.08 }],
+    special: [
+      { breed: 'fat', from: 150, share: 0.08 },
+      { breed: 'builder', from: 60, share: 0.25 },
+    ],
     flocks: [
       { at: 60, size: 12, sides: 1 },
       { at: 120, size: 30, sides: 1 },

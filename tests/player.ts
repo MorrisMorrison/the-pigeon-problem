@@ -31,7 +31,7 @@ export function play(level: Level, seed: number, style: Style, until = Infinity)
         if (close.length) clap(s, close[0].x, close[0].y);
       }
       const dirty = s.buildings.findIndex(
-        (b, i) => b && i !== s.core && b.kind !== 'planter' && b.hp < SPECS[b.kind].hp * 0.35 && s.money >= scrubCost(b.kind),
+        (b, i) => b && i !== s.core && b.kind !== 'planter' && b.hp < SPECS[b.kind].hp * 0.35 && s.money >= scrubCost(b),
       );
       if (dirty >= 0) scrub(s, dirty);
       const nice = spentNice < style.furniture * (spentAll + 1);
