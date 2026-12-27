@@ -24,7 +24,7 @@ it.each(LEVELS.filter((l) => l.walls))('$name has walls of the right size that l
   const s = newSiege(level, 1);
   const flow = flowField(s);
   flow.forEach((next, tile) => {
-    if (tile !== s.core) expect(next >= 0).toBe(!isWall(level, tile));
+    if (!s.buildings[tile]) expect(next >= 0).toBe(!isWall(level, tile));
   });
 });
 

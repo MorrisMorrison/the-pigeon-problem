@@ -17,7 +17,9 @@ export interface Level {
   rows: number;
   /** Scenery around the field, in tiles. Must come to whole pixels. Nothing can be built there. */
   margin?: { top: number; side: number; bottom: number };
-  /** Column and row where guests come in. */
+  /** Column and row of cafés that are there from the start. Guests come from the closest one that works. */
+  cafes?: [number, number][];
+  /** Column and row where guests come in if there is no café. */
   door: [number, number];
   /** Column and row of the core. */
   centre: [number, number];
@@ -32,7 +34,7 @@ export interface Level {
   /** Special pigeons: from this second on, this share of all arrivals. */
   special: { breed: Breed; from: number; share: number }[];
   flocks: Flock[];
-  floor: 'balcony' | 'roof' | 'courtyard';
+  floor: 'balcony' | 'roof' | 'courtyard' | 'district';
   /** One text per row, # is a wall. Pigeons enter through the gaps at the edge. Without it there are no walls. */
   walls?: string[];
   intro: string[];
@@ -152,6 +154,61 @@ export const LEVELS: Level[] = [
     ],
     won: 'The courtyard is yours. Building management has started to greet you first.',
     lost: 'Building management has received a change of address from several hundred pigeons.',
+  },
+  {
+    id: 4,
+    name: 'The district',
+    core: 'Courtyard',
+    cols: 27,
+    rows: 17,
+    margin: { top: 1, side: 1, bottom: 1 },
+    cafes: [[7, 4], [19, 4], [13, 13]],
+    door: [13, 0],
+    centre: [13, 8],
+    end: 480,
+    startMoney: 350,
+    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio'],
+    sides: ['north', 'east', 'south', 'west'],
+    trickle: [0.2, 0.25],
+    special: [
+      { breed: 'fat', from: 60, share: 0.08 },
+      { breed: 'builder', from: 60, share: 0.2 },
+    ],
+    flocks: [
+      { at: 60, size: 10, sides: 1 },
+      { at: 120, size: 20, sides: 1 },
+      { at: 180, size: 35, sides: 1 },
+      { at: 240, size: 55, sides: 2 },
+      { at: 300, size: 80, sides: 2 },
+      { at: 360, size: 120, sides: 2 },
+      { at: 420, size: 220, sides: 4 },
+    ],
+    floor: 'district',
+    walls: [
+      '####...#####...#####...####',
+      '####...#####...#####...####',
+      '...........................',
+      '...........................',
+      '...........................',
+      '####....##.......##....####',
+      '####....##.......##....####',
+      '...........................',
+      '...........................',
+      '...........................',
+      '####....##.......##....####',
+      '####....##.......##....####',
+      '...........................',
+      '...........................',
+      '...........................',
+      '####...#####...#####...####',
+      '####...#####...#####...####',
+    ],
+    intro: [
+      'The courtyard is now one address in the district. Defend it until 16:00.',
+      'New: three cafés have asked for your help. They pay by themselves, and chairs next to them count as seated at a table. If all three are overrun at the same moment, the level is lost.',
+    ],
+    won: 'The district is yours. Building management has asked whether you also do cities.',
+    lost: 'Building management has moved to another district.',
   },
 ];
 

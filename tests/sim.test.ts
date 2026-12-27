@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { BIRDS, SPECS, TPS, type Breed } from '../src/data';
 import { isWall, LEVELS } from '../src/levels';
 import { flowField } from '../src/paths';
-import { clap, cleanliness, income, isHatched, isNest, newSiege as start, nextFlock, place, scrub, scrubCost, sell, step, turn, type Siege } from '../src/sim';
+import { clap, cleanliness, income, isHatched, isNest, lostCafes, newSiege as start, nextFlock, payOf, place, scrub, scrubCost, sell, step, turn, type Siege } from '../src/sim';
 
-const [BALCONY, ROOF, COURTYARD] = LEVELS;
+const [BALCONY, ROOF, COURTYARD, DISTRICT] = LEVELS;
 const COLS = ROOF.cols;
 const newSiege = (seed: number): Siege => start(ROOF, seed);
 const CENTRE = newSiege(1).core;
@@ -368,5 +368,58 @@ describe('courtyard', () => {
     expect(breeds()).toEqual(new Set(['regular']));
     hold(s, 1);
     expect(breeds()).toContain('builder');
+  });
+});
+
+describe('district', () => {
+  const quiet = (): Siege => {
+    const s = start(DISTRICT, 1);
+    s.spawnDebt = -1000;
+    s.money = 1000;
+    return s;
+  };
+  const ruin = (s: Siege, tile: number): void => {
+    Object.assign(s.buildings[tile]!, { hp: 0, overrun: true });
+    s.flow = null;
+  };
+
+  it('starts with three cafés that pay, and that cannot be sold', () => {
+    const s = quiet();
+    expect(s.cafes).toHaveLength(3);
+    expect(income(s)).toBe((SPECS.core.pay + 3 * SPECS.cafe.pay) / 4);
+    expect(sell(s, s.cafes[0])).toMatch(/not for sale/);
+  });
+
+  it('is lost when all cafés are overrun at the same moment, but not before', () => {
+    const s = quiet();
+    ruin(s, s.cafes[0]);
+    ruin(s, s.cafes[1]);
+    step(s);
+    expect(s.outcome).toBe('playing');
+    expect(scrubCost(s.buildings[s.cafes[0]]!)).toBe(60);
+    expect(scrub(s, s.cafes[0])).toBeNull();
+    ruin(s, s.cafes[2]);
+    step(s);
+    expect(s.outcome).toBe('playing');
+    ruin(s, s.cafes[0]);
+    step(s);
+    expect(s.outcome).toBe('lost');
+    expect(lostCafes(s)).toBe(true);
+  });
+
+  it('treats a café as a table, and lets guests come out of the closest one', () => {
+    const s = quiet();
+    const [near] = s.cafes;
+    place(s, 'chair', near + 1);
+    expect(s.buildings[near + 1]!.facing).toBe(2);
+    run(s, 0.5);
+    expect(Math.floor(s.guests[0].x) + Math.floor(s.guests[0].y) * DISTRICT.cols).toBe(near);
+    run(s, 3);
+    expect(payOf(s, near + 1)).toBe(4);
+    ruin(s, near);
+    expect(payOf(s, near + 1)).toBe(2);
+    s.guests = [];
+    run(s, 0.5);
+    expect(s.cafes.slice(1)).toContain(s.guests[0].path[0]);
   });
 });

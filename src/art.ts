@@ -56,6 +56,10 @@ export const LOCAL = {
     '....kkkkkk....', '..kkwwwwwwkk..', '.kwwwkkwwwwwk.', 'kwwwkobowwwwwk', 'kwwwwkkwwwkwwk', '.kvwwwwwwwwvk.', '..kkvvvvvvkk..',
     '....kkkkkk....', '......kk......', '......kk......', '....kkkkkk....',
   ],
+  cafe: [
+    '.kkkkkkkkkkkkkk.', 'krrwwrrwwrrwwrrk', 'krrwwrrwwrrwwrrk', 'krrwwrrwwrrwwrrk', 'kRRvvRRvvRRvvRRk', '.kkkkkkkkkkkkkk.', '.knnnnnnnnnnnnk.', '.knkkkknnkkkknk.',
+    '.knkssknnkyyknk.', '.knkssknnkyyknk.', '.knksoknnkkkknk.', '.knkssknnnnnnnk.', '.kbkssktttttbbk.', '.kkkkkkkkkkkkkk.',
+  ],
   hose: ['...kkkkkkk...', '..keeeeeeek..', '.keekkkkkeek.', '.kek.....kek.', '.kek.....kek.', '.keekkkkkeek.', '..keeeeeeek..', '...kkkkkkk...', '..kk.....kk..'],
   cushion: ['.kkkkkkkkkkkk.', 'krrrrrrrrrrrrk', 'krrRrrrrrRrrrk', '.kkkkkkkkkkkk.'],
   catNap: ['..k..k........', '.kckkck.......', '.kccccck......', '.kkcckck..kk..', '.kcoocckkkkCk.', '..kccccccccCCk', '..kcCccCccCcck', '..kccccccccck.'],

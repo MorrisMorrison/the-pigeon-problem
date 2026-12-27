@@ -5,7 +5,7 @@ import { LEVELS, type Level } from './levels';
 import { load, openLevels, record, save, type Progress, type Store } from './progress';
 import { inviting } from './guests';
 import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
-import { atTable, clap, cleanliness, income, isNest, newSiege, nextFlock, payOf, place, scrub, scrubCost, seconds, sell, step, towardsTable, turn, type Building, type Siege } from './sim';
+import { atTable, clap, cleanliness, income, isNest, lostCafes, newSiege, nextFlock, payOf, place, scrub, scrubCost, seconds, sell, step, towardsTable, turn, type Building, type Siege } from './sim';
 import { sharpScale, ZOOM_SECONDS, zoomCamera } from './zoom';
 
 type Action = 'clap' | 'scrub' | 'sell' | 'turn';
@@ -189,7 +189,7 @@ function finish(): void {
   const again: [string, () => void] = [siege.outcome === 'won' ? 'Play it again' : 'Try again', () => open(level)];
   const left = `${siege.scared} pigeons were persuaded to leave.`;
   if (siege.outcome === 'lost') {
-    card(`${clock()}. ${level.core} has been lost.`, [left, level.lost], [again]);
+    card(`${clock()}. ${lostCafes(siege) ? 'All three cafés have' : `${level.core} has`} been lost.`, [left, level.lost], [again]);
     return;
   }
   progress = record(progress, siege);
@@ -256,7 +256,8 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
     if (b.seated) rows.push(['Pays', `${payOf(siege, tile)} every ${PAY_EVERY} s`]);
     if (!atTable(siege, tile, b.facing)) return { title: spec.name, about: 'Turn it towards a table and it pays double.', rows, tip: '' };
   }
-  if (!b.overrun) rows.push(['Sells for', String(Math.floor(spec.cost * SELL_SHARE))]);
+  if (b.kind === 'cafe') rows.push(['Pays', `${payOf(siege, tile)} every ${PAY_EVERY} s`]);
+  else if (!b.overrun) rows.push(['Sells for', String(Math.floor(spec.cost * SELL_SHARE))]);
   return { title: spec.name, about: spec.about, rows, tip: '' };
 }
 
@@ -293,7 +294,8 @@ function status(): void {
   write('money', String(siege.money));
   write('income', `+${income(siege).toFixed(1)}/s`);
   write('clock', `${level.name} · ${clock()} · ${flock}`);
-  write('core', `${level.core} ${Math.ceil(share * 100)}%`);
+  const open = siege.cafes.filter((tile) => !siege.buildings[tile]!.overrun).length;
+  write('core', `${level.core} ${Math.ceil(share * 100)}%${siege.cafes.length ? ` · ${open} of ${siege.cafes.length} cafés` : ''}`);
   find('left').style.width = `${share * 100}%`;
   find('left').style.background = colour(share);
   find('passed').style.width = `calc(${Math.min(1, now / level.end) * 100}% - 2px)`;

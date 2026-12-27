@@ -1,8 +1,8 @@
 export const TPS = 20;
 
 /** The core is what the level is about: breakfast first, later the place defended before. */
-export type Kind = 'core' | 'chair' | 'table' | 'strips' | 'owl' | 'sprinkler' | 'hose' | 'planter' | 'cat' | 'radio';
-export type Buildable = Exclude<Kind, 'core'>;
+export type Kind = 'core' | 'cafe' | 'chair' | 'table' | 'strips' | 'owl' | 'sprinkler' | 'hose' | 'planter' | 'cat' | 'radio';
+export type Buildable = Exclude<Kind, 'core' | 'cafe'>;
 export type Side = 'north' | 'east' | 'south' | 'west';
 
 /** Right, down, left, up. */
@@ -34,6 +34,8 @@ const plain = { furniture: false, turns: false, pay: 0, radius: 0, hit: 0, every
 
 export const SPECS: Record<Kind, Spec> = {
   core: { ...plain, name: 'Core', about: '', cost: 0, hp: 200, pay: 4 },
+  /** Stands there from the start. The price only decides what scrubbing costs. */
+  cafe: { ...plain, name: 'Café', about: 'Pays by itself, sends out guests and counts as a table for chairs next to it. If all cafés are overrun at once, the level is lost.', cost: 150, hp: 120, pay: 6, furniture: true },
   chair: { ...plain, name: 'Chair', about: 'A guest sits down and pays. Facing a table, they order twice as much.', cost: 30, hp: 40, pay: 2, furniture: true, turns: true },
   table: { ...plain, name: 'Table', about: 'Pays nothing by itself, but doubles every chair that faces it.', cost: 30, hp: 60, furniture: true },
   strips: { ...plain, name: 'Strips', about: 'Flutter in the wind. Pigeons close by walk at half speed.', cost: 20, hp: 40, radius: 2.5 },

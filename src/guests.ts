@@ -35,19 +35,31 @@ function walk(g: Guest, x: number, y: number, speed: number): boolean {
   return false;
 }
 
+/** Guests appear in the middle of a café, or at the upper edge of the tile with the door. */
+function entrance(s: Siege, tile: number): { x: number; y: number } {
+  const y = Math.floor(tile / s.level.cols);
+  return { x: (tile % s.level.cols) + 0.5, y: s.cafes.includes(tile) ? y + 0.5 : y };
+}
+
 function invite(s: Siege, chair: number): void {
-  const { cols, door } = s.level;
+  const { cols } = s.level;
   const target = s.buildings[chair];
   const next = flowField(s, (b) => b === target);
-  const path = [door[1] * cols + door[0]];
+  const steps = (from: number): number => {
+    let count = 0;
+    for (let tile = from; tile !== chair && next[tile] >= 0; tile = next[tile]) count++;
+    return count;
+  };
+  const cafes = s.cafes.filter((tile) => !s.buildings[tile]!.overrun).sort((a, b) => steps(a) - steps(b));
+  const path = [cafes[0] ?? s.level.door[1] * cols + s.level.door[0]];
   while (path.at(-1) !== chair && next[path.at(-1)!] >= 0) path.push(next[path.at(-1)!]);
   if (path.at(-1) !== chair) return;
-  s.guests.push({ x: door[0] + 0.5, y: door[1], chair, mood: 'coming', path, at: 0, left: false, look: s.guestCount++ });
+  s.guests.push({ ...entrance(s, path[0]), chair, mood: 'coming', path, at: 0, left: false, look: s.guestCount++ });
 }
 
 /** Moves everyone who came for a seat. Pigeons and guests ignore each other. */
 export function moveGuests(s: Siege): void {
-  const { cols, door } = s.level;
+  const { cols } = s.level;
   for (const g of s.guests) {
     const chair = s.buildings[g.chair];
     if (g.mood !== 'leaving' && !inviting(chair)) {
@@ -58,8 +70,7 @@ export function moveGuests(s: Siege): void {
     const leaving = g.mood === 'leaving';
     const tile = g.path[g.at];
     const home = tile === undefined;
-    const x = home ? door[0] + 0.5 : (tile % cols) + 0.5;
-    const y = home ? door[1] : Math.floor(tile / cols) + 0.5;
+    const { x, y } = home ? entrance(s, g.path[0]) : { x: (tile % cols) + 0.5, y: Math.floor(tile / cols) + 0.5 };
     if (!walk(g, x, y, leaving ? GUEST_FLEE : GUEST_WALK)) continue;
     if (leaving) {
       if (home) g.at = -2;

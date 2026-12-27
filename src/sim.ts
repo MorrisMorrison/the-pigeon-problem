@@ -47,6 +47,8 @@ export interface Siege {
   level: Level;
   /** Tile that must not be lost. */
   core: number;
+  /** Tiles of the cafés. If all are overrun at once, the level is lost. */
+  cafes: number[];
   /** What the core pays, higher if the place before was left clean. */
   corePay: number;
   tick: number;
@@ -93,13 +95,15 @@ export function newSiege(level: Level, seed: number, cleanliness = 0): Siege {
   const core = level.centre[1] * level.cols + level.centre[0];
   const buildings: (Building | null)[] = Array(level.cols * level.rows).fill(null);
   buildings[core] = build('core');
+  const cafes = (level.cafes ?? []).map(([x, y]) => y * level.cols + x);
+  for (const tile of cafes) buildings[tile] = build('cafe');
   const flocks = level.flocks.map(({ at, size, sides }) => {
     const pool = [...level.sides];
     const chosen = Array.from({ length: sides }, () => pool.splice(Math.floor(rng() * pool.length), 1)[0]);
     return { at, size, sides: chosen };
   });
   return {
-    level, core, corePay: SPECS.core.pay + Math.round(D.CLEAN_BONUS * cleanliness),
+    level, core, cafes, corePay: SPECS.core.pay + Math.round(D.CLEAN_BONUS * cleanliness),
     tick: 0, money: level.startMoney, buildings, pigeons: [], guests: [], guestCount: 0, outcome: 'playing', clapReady: 0, scared: 0, claps: 0,
     flocks, effects: [], rng, spawnDebt: 0, flow: null,
   };
@@ -113,7 +117,10 @@ export function ahead({ cols, rows }: Level, tile: number, facing: Facing): numb
 }
 
 const FACINGS: Facing[] = [0, 1, 2, 3];
-const workingTable = (s: Siege, tile: number): boolean => s.buildings[tile]?.kind === 'table' && !s.buildings[tile].overrun;
+const workingTable = (s: Siege, tile: number): boolean => {
+  const b = s.buildings[tile];
+  return (b?.kind === 'table' || b?.kind === 'cafe') && !b.overrun;
+};
 /** Whether a chair on this tile, turned like this, faces a table that works. */
 export const atTable = (s: Siege, tile: number, facing: Facing): boolean => workingTable(s, ahead(s.level, tile, facing));
 /** Which way a chair on this tile turns by itself. */
@@ -124,6 +131,7 @@ export function payOf(s: Siege, tile: number): number {
   const b = s.buildings[tile];
   if (!b || b.overrun) return 0;
   if (b.kind === 'core') return s.corePay;
+  if (b.kind === 'cafe') return SPECS.cafe.pay;
   if (!b.seated) return 0;
   return SPECS[b.kind].pay * (atTable(s, tile, b.facing) ? D.AT_TABLE : 1);
 }
@@ -189,7 +197,7 @@ export function scrub(s: Siege, tile: number): string | null {
 export function sell(s: Siege, tile: number): string | null {
   const b = s.buildings[tile];
   if (!b) return 'Nothing to sell here.';
-  if (b.kind === 'core') return 'This is not for sale.';
+  if (b.kind === 'core' || b.kind === 'cafe') return 'This is not for sale.';
   if (b.overrun) return 'Nobody buys it in this state. Scrub it first.';
   s.money += Math.floor(SPECS[b.kind].cost * D.SELL_SHARE);
   s.buildings[tile] = null;
@@ -205,6 +213,9 @@ export function clap(s: Siege, x: number, y: number): boolean {
   hitAll(s, x, y, D.CLAP_RADIUS, D.CLAP_HIT);
   return true;
 }
+
+/** Whether the cafés are why a level is lost. */
+export const lostCafes = (s: Siege): boolean => s.cafes.length > 0 && s.cafes.every((tile) => s.buildings[tile]!.overrun);
 
 function unsettle(s: Siege, p: Pigeon, amount: number): void {
   p.nerve -= amount;
@@ -458,7 +469,7 @@ export function step(s: Siege): void {
   });
   moveGuests(s);
   const core = s.buildings[s.core]!;
-  if (core.overrun) s.outcome = 'lost';
+  if (core.overrun || lostCafes(s)) s.outcome = 'lost';
   else if (seconds(s) >= s.level.end) s.outcome = 'won';
   else if (core.hp === before) core.hp = Math.min(SPECS.core.hp, core.hp + 1 / TPS);
 }
