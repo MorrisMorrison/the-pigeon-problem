@@ -68,3 +68,21 @@ it('stays playable if the browser refuses to store anything', () => {
     expect(save(store, {})).toBe(false);
   }
 });
+
+it('keeps the highest score even if the place was cleaner another time', () => {
+  const clean = record({}, won());
+  const rich = won(0.5);
+  rich.earned = 5000;
+  const both = record(clean, rich);
+  expect(both[1].score).toBeGreaterThan(5000);
+  expect(both[1].clean).toBe(clean[1].clean);
+  expect(both[1].place).toEqual(clean[1].place);
+  expect(record(both, won())).toBe(both);
+});
+
+it('adds a score to a save from before there were scores, and refuses a broken one', () => {
+  const old = parse('{"version":1,"best":{"1":{"clean":1,"place":[]}}}')!;
+  expect(old[1].score).toBeUndefined();
+  expect(record(old, won(0.5))[1].score).toBeGreaterThan(0);
+  expect(parse('{"version":1,"best":{"1":{"clean":1,"place":[],"score":"many"}}}')).toBeNull();
+});

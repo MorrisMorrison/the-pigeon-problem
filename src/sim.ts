@@ -67,6 +67,11 @@ export interface Siege {
   clapReady: number;
   scared: number;
   claps: number;
+  /** For the summary: money from guests, cafés and the protected tile, guests who sat down, things overrun and things scrubbed. */
+  earned: number;
+  served: number;
+  overruns: number;
+  scrubs: number;
   flocks: { at: number; size: number; sides: Side[] }[];
   effects: Effect[];
   rng: Rng;
@@ -111,6 +116,7 @@ export function newSiege(level: Level, seed: number, cleanliness = 0): Siege {
   return {
     level, core, cafes, corePay: SPECS.core.pay + Math.round(D.CLEAN_BONUS * cleanliness),
     tick: 0, money: level.startMoney, buildings, pigeons: [], guests: [], guestCount: 0, outcome: 'playing', clapReady: 0, scared: 0, claps: 0,
+    earned: 0, served: 0, overruns: 0, scrubs: 0,
     flocks, effects: [], rng, spawnDebt: 0, flow: null,
   };
 }
@@ -195,6 +201,7 @@ export function scrub(s: Siege, tile: number): string | null {
   const cost = scrubCost(b);
   if (s.money < cost) return `Not enough money. Scrubbing this costs ${cost}.`;
   s.money -= cost;
+  s.scrubs++;
   s.buildings[tile] = { ...build(b.kind, b.facing), treated: b.treated };
   s.flow = null;
   return null;
@@ -372,6 +379,7 @@ function work(s: Siege, b: Building, tile: number): void {
     b.timer = 0;
     const amount = payOf(s, tile);
     s.money += amount;
+    s.earned += amount;
     s.effects.push({ type: 'pay', tile, amount });
   }
   if (b.treated) clean(s, b, tile);
@@ -496,6 +504,7 @@ export function step(s: Siege): void {
     if (!b) return;
     if (b.glows && !b.overrun) b.hp -= D.GLOW / TPS;
     if (!b.overrun && b.hp <= 0) {
+      s.overruns++;
       s.flow = null;
       s.effects.push({ type: 'overrun', tile });
       if (b.kind === 'planter') {

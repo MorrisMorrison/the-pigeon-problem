@@ -5,7 +5,8 @@ import { LEVELS, type Level } from './levels';
 import { load, openLevels, record, save, type Progress, type Store } from './progress';
 import { inviting } from './guests';
 import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
-import { atTable, clap, cleanliness, disinfect, income, isNest, lostCafes, newSiege, nextFlock, payOf, place, scrub, scrubCost, seconds, sell, sellPrice, step, towardsTable, turn, type Building, type Siege } from './sim';
+import { score, summary } from './score';
+import { atTable, clap, disinfect, income, isNest, lostCafes, newSiege, nextFlock, payOf, place, scrub, scrubCost, seconds, sell, sellPrice, step, towardsTable, turn, type Building, type Siege } from './sim';
 import { sharpScale, ZOOM_SECONDS, zoomCamera } from './zoom';
 
 type Action = 'clap' | 'scrub' | 'sell' | 'turn' | 'disinfect';
@@ -129,10 +130,11 @@ function togglePause(): void {
   controls();
 }
 
-function card(title: string, lines: string[], buttons: [label: string, onClick: () => void][]): void {
+function card(title: string, lines: (string | HTMLElement)[], buttons: [label: string, onClick: () => void][]): void {
   const heading = document.createElement('h2');
   heading.textContent = title;
   const texts = lines.map((line) => {
+    if (typeof line !== 'string') return line;
     const p = document.createElement('p');
     p.textContent = line;
     return p;
@@ -187,17 +189,35 @@ function letter(): void {
 
 const percent = (share: number): string => `${Math.floor(share * 100)}%`;
 
+/** The numbers of a finished level. Only a win is scored. */
+function results(won: boolean): HTMLElement {
+  const table = document.createElement('dl');
+  for (const { label, value, points } of summary(siege)) {
+    add(table, 'dt', label);
+    add(table, 'dd', value);
+    if (won) add(table, 'dd', points === undefined ? '' : `${points < 0 ? '−' : '+'}${Math.abs(points)}`);
+  }
+  table.className = won ? 'scored' : '';
+  return table;
+}
+
 function finish(): void {
   phase = 'over';
   const { level } = siege;
   const again: [string, () => void] = [siege.outcome === 'won' ? 'Play it again' : 'Try again', () => open(level)];
-  const left = `${siege.scared} pigeons were persuaded to leave.`;
   if (siege.outcome === 'lost') {
-    card(`${clock()}. ${lostCafes(siege) ? 'All three cafés have' : `${level.core} has`} been lost.`, [left, level.lost], [again]);
+    card(`${clock()}. ${lostCafes(siege) ? 'All three cafés have' : `${level.core} has`} been lost.`, [level.lost, results(false)], [again]);
     return;
   }
+  const before = progress[level.id]?.score;
+  const points = score(siege);
   progress = record(progress, siege);
-  const lines = [`${left} You kept the place ${percent(cleanliness(siege))} clean.`, level.won];
+  const total = document.createElement('p');
+  total.className = 'score';
+  add(total, 'span', 'Score');
+  add(total, 'b', String(points));
+  const best = before === undefined ? 'Your first score here.' : points > before ? `A new best. Before: ${before}.` : `Your best is ${before}.`;
+  const lines = [level.won, results(true), total, best];
   if (!save(store, progress)) lines.push('This browser did not store your progress.');
   const next = LEVELS.find((l) => l.id === level.id + 1);
   if (!next) lines.push('That is as far as the building goes for now.');
@@ -295,7 +315,7 @@ function status(): void {
     ? wait <= WARNING
       ? `${next.size} from the ${next.sides.length === 4 ? 'whole sky' : next.sides.join(' and ')} in ${wait} s`
       : `next flock in ${wait} s`
-    : `hold out ${Math.ceil(level.end - now)} s`;
+    : `hold out ${Math.max(0, Math.ceil(level.end - now))} s`;
   const share = Math.max(0, siege.buildings[siege.core]!.hp) / SPECS.core.hp;
   write('money', String(siege.money));
   write('income', `+${income(siege).toFixed(1)}/s`);

@@ -79,6 +79,7 @@ export function moveGuests(s: Siege): void {
     else {
       g.mood = 'seated';
       chair!.seated = true;
+      s.served++;
       chair!.timer = 0;
     }
   }
