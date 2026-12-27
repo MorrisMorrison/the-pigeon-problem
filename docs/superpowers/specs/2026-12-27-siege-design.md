@@ -98,7 +98,7 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 | 4 | District, 27 × 17 | The courtyard and three cafés | 8 | All sides | Glowing pigeons, disinfectant |
 | 5 | City, 31 × 19 | The district | 10 | All sides at once | Nothing new, but everything together, and one enormous last flock |
 
-- **Level 1 teaches the game.** It is small and forgiving. Three one-line hints appear when they matter: furniture pays, clap at the first pigeon, a sprinkler before the first flock.
+- **Level 1 teaches the game.** It is small and forgiving. One-line hints appear when they matter: furniture pays, clap at the first pigeon, a sprinkler before the first flock, scrub what is overrun, three sprinklers before the last flock.
 - **Level 3** has fixed walls that nothing can cross and nobody can build on, so narrow passages can be closed. Water, music and clapping reach over walls, and frightened pigeons fly over them.
 - **Level 4** is lost if the courtyard is overrun, or if all three cafés are overrun at the same moment. A single café can be won back by scrubbing for 60. Cafés pay like a café table.
 - After level 5 the game is finished, with a closing letter. All levels stay replayable.
@@ -119,6 +119,8 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 ## 8. Look and tone
 
 - Pixel art with 16-pixel tiles, scaled by whole numbers except while the camera moves. If the window is too small for that, the picture shrinks.
+- Everything inside the picture, numbers and circles included, is drawn in whole pixels, and display scaling in Windows is taken into account.
+- The balcony is surrounded by scenery that cannot be built on: the house with its door, the railing, the street below.
 - Each place has its own floor and edges: balcony tiles and railing, roof gravel, courtyard cobbles, streets, city blocks.
 - Overrun items stand on purple. Radioactive things glow green. Flock warnings flash at the edge they come from.
 - Completely serious about a silly problem, in letters from the building management. Text is in English.
@@ -155,9 +157,10 @@ When this version is built, the calm version's page and code are removed from th
 - **Repeatability:** the same seed and actions give the same level.
 - **Simulated players**, for every level, with 0% carried over:
   - an attentive player who invests first wins most games
-  - only furniture never wins, and neither does only defences. Level 1 is more forgiving: there they win at most a third of the games.
+  - a slow person (one action every 3 seconds, imprecise) wins level 1 almost always, an ordinary one (every 1.5 seconds) wins most games of the later levels. These two set the difficulty: the first real player could not win a balcony tuned for the attentive one.
+  - from level 2 on, only furniture never wins, and neither does only defences. Level 1 forgives both.
   - doing nothing leaves at least 30 seconds, and 40 in level 1
-  - clapping is needed to win, in level 1 too. That is why level 1 teaches it with its second hint.
+  - clapping alone never wins
 - **Speed:** at least 60 frames per second with the largest flock of each level.
 - **By hand:** whether it is fun, whether level 1 explains itself, and whether losing feels fair.
 

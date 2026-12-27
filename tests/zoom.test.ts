@@ -1,8 +1,17 @@
 import { expect, it } from 'vitest';
-import { zoomCamera } from '../src/zoom';
+import { sharpScale, zoomCamera } from '../src/zoom';
 
 const core = { x: 152, y: 104 };
 const off = { x: 40, y: 30 };
+
+it('enlarges by whole pixels of the screen, whatever the display scaling', () => {
+  for (const ratio of [1, 1.25, 1.5, 2]) {
+    const onScreen = sharpScale(3.8, ratio) * ratio;
+    expect(onScreen).toBeCloseTo(Math.round(onScreen));
+    expect(onScreen).toBeLessThanOrEqual(3.8 * ratio);
+  }
+  expect(sharpScale(0.7, 1)).toBeCloseTo(0.7);
+});
 
 it('starts with the core tile filling the width, in the middle', () => {
   const c = zoomCamera(0, 304, 208, 16, off);

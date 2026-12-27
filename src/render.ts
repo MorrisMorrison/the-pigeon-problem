@@ -1,3 +1,4 @@
+import { balcony } from './balcony';
 import { CLAP_RADIUS, HATCH, SPECS, TPS, type Buildable, type Kind, type Side } from './data';
 import { gate, isWall, type Level } from './levels';
 import type { Item } from './progress';
@@ -80,14 +81,35 @@ function sprite(ctx: Ctx, name: Name, centreX: number, bottomY: number, flip = f
 /** Same speckles every time, without storing them. */
 const speck = (n: number): number => ((n * 2654435761) >>> 0) / 4294967296;
 
+/** Size of the whole picture, and where the field starts in it, in pixels. */
+export function frame({ cols, rows, margin }: Level): { width: number; height: number; left: number; top: number } {
+  const { top, side, bottom } = margin ?? { top: 0, side: 0, bottom: 0 };
+  return { width: (cols + 2 * side) * TILE, height: (rows + top + bottom) * TILE, left: side * TILE, top: top * TILE };
+}
+
+const backgrounds = new Map<number, HTMLCanvasElement>();
+
+/** Floor and scenery never change, so they are painted once per level. */
+function background(level: Level): HTMLCanvasElement {
+  const known = backgrounds.get(level.id);
+  if (known) return known;
+  const { width, height, left, top } = frame(level);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.translate(left, top);
+  if (level.floor === 'balcony') {
+    const { top: t, side, bottom } = level.margin!;
+    balcony(ctx, level.cols * TILE, level.rows * TILE, { top: t * TILE, side: side * TILE, bottom: bottom * TILE });
+  } else floor(ctx, level);
+  backgrounds.set(level.id, canvas);
+  return canvas;
+}
+
 function floor(ctx: Ctx, level: Level): void {
   const roof = level.floor === 'roof';
-  const [light, dark] = {
-    balcony: [DAY.floorA, DAY.floorB],
-    roof: ['#c4b08c', '#bca883'],
-    courtyard: ['#9aa08f', '#939988'],
-  }[level.floor];
-  // One light sheet with dark tiles on top, so that no gaps show while the camera moves.
+  const [light, dark] = roof ? ['#c4b08c', '#bca883'] : ['#9aa08f', '#939988'];
   ctx.fillStyle = light;
   ctx.fillRect(0, 0, level.cols * TILE, level.rows * TILE);
   ctx.fillStyle = dark;
@@ -105,13 +127,6 @@ function floor(ctx: Ctx, level: Level): void {
     }
   }
   if (level.floor === 'courtyard') cobbles(ctx, level);
-  if (level.floor !== 'balcony') return;
-  // The railing, on the side the pigeons come from.
-  const bottom = level.rows * TILE;
-  ctx.fillStyle = DAY.k;
-  ctx.fillRect(0, bottom - 5, level.cols * TILE, 1);
-  ctx.fillRect(0, bottom - 1, level.cols * TILE, 1);
-  for (let x = 1; x < level.cols * TILE; x += 4) ctx.fillRect(x, bottom - 5, 1, 5);
 }
 
 function cobbles(ctx: Ctx, level: Level): void {
@@ -161,10 +176,12 @@ export type Places = Record<number, Item[] | undefined>;
 /** The defended place, full size: a level without pigeons. Its own core contains the place before it. */
 function placePicture(level: Level, items: Item[], before: HTMLCanvasElement | null): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
-  canvas.width = level.cols * TILE;
-  canvas.height = level.rows * TILE;
+  const { width, height, left, top } = frame(level);
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext('2d')!;
-  floor(ctx, level);
+  ctx.drawImage(background(level), 0, 0);
+  ctx.translate(left, top);
   for (const [tile, kind, share] of items) {
     const x = (tile % level.cols) * TILE + TILE / 2;
     const y = Math.floor(tile / level.cols) * TILE + TILE - 1;
@@ -210,7 +227,9 @@ export function drawZoom(ctx: Ctx, level: Level, before: HTMLCanvasElement | nul
   ctx.fillStyle = '#1c1730';
   ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   ctx.setTransform(camera.scale, 0, 0, camera.scale, camera.x, camera.y);
-  floor(ctx, level);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(background(level), 0, 0);
+  ctx.translate(frame(level).left, frame(level).top);
   core(ctx, level.centre[0] * TILE, level.centre[1] * TILE, before);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
@@ -233,11 +252,43 @@ export interface View {
 }
 
 function range(ctx: Ctx, x: number, y: number, radius: number, colour: string): void {
-  ctx.strokeStyle = colour;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.arc(x * TILE, y * TILE, radius * TILE, 0, Math.PI * 2);
-  ctx.stroke();
+  // The browser's own circles have soft edges, which look smeared once enlarged.
+  ctx.fillStyle = colour;
+  const cx = Math.round(x * TILE);
+  const cy = Math.round(y * TILE);
+  const r = Math.round(radius * TILE);
+  for (let a = 0; a <= r * Math.SQRT1_2 + 0.5; a++) {
+    const b = Math.round(Math.sqrt(r * r - a * a));
+    for (const [dx, dy] of [[a, b], [b, a], [-a, b], [-b, a], [a, -b], [b, -a], [-a, -b], [-b, -a]]) ctx.fillRect(cx + dx, cy + dy, 1, 1);
+  }
+}
+
+/** A straight line of whole pixels. */
+function line(ctx: Ctx, x0: number, y0: number, x1: number, y1: number, colour: string): void {
+  ctx.fillStyle = colour;
+  const steps = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+  for (let i = 0; i <= steps; i++) {
+    ctx.fillRect(Math.round(x0 + ((x1 - x0) * i) / steps), Math.round(y0 + ((y1 - y0) * i) / steps), 1, 1);
+  }
+}
+
+/** Digits of 3 by 5 pixels, row by row. */
+const GLYPHS: Record<string, string> = {
+  '+': '....#.###.#....', 0: '####.##.##.####', 1: '.#.##..#..#.###', 2: '###..#####..###', 3: '###..####..####', 4: '#.##.####..#..#',
+  5: '####..###..####', 6: '####..####.####', 7: '###..#..#.#..#.', 8: '####.#####.####', 9: '####.####..####',
+};
+
+/** Browser fonts smear at this size, so numbers are drawn by hand, with a dark edge. */
+function number(ctx: Ctx, text: string, centreX: number, top: number, colour: string): void {
+  const left = Math.round(centreX - (text.length * 4 - 1) / 2);
+  for (const [tint, edge] of [[DAY.k, 1], [colour, 0]] as const) {
+    ctx.fillStyle = tint;
+    [...text].forEach((letter, i) => {
+      [...GLYPHS[letter]].forEach((dot, k) => {
+        if (dot === '#') ctx.fillRect(left + i * 4 + (k % 3) - edge, Math.round(top) + Math.floor(k / 3) - edge, 1 + 2 * edge, 1 + 2 * edge);
+      });
+    });
+  }
 }
 
 function bar(ctx: Ctx, x: number, y: number, share: number, colour: string): void {
@@ -252,7 +303,10 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, warning, time, bef
   const { cols, rows } = siege.level;
   const width = cols * TILE;
   const height = rows * TILE;
-  floor(ctx, siege.level);
+  const { left, top } = frame(siege.level);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(background(siege.level), 0, 0);
+  ctx.translate(left, top);
 
   siege.buildings.forEach((b, i) => {
     if (!b) return;
@@ -272,11 +326,13 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, warning, time, bef
   for (const p of siege.pigeons) {
     const x = p.x * TILE;
     const y = p.y * TILE + 4;
-    const beat = Math.floor((siege.tick + p.ox * 40) / (p.fleeing ? 2 : 4)) % 2 === 0;
+    // Over the street they fly. On the floor they walk, because that is ruder.
+    const flies = p.fleeing || p.y > rows || p.y < 0 || p.x < 0 || p.x > cols;
+    const beat = Math.floor((siege.tick + p.ox * 40) / (flies ? 2 : 4)) % 2 === 0;
     // While it soils something it bobs up and down.
-    const name = p.fleeing ? (beat ? 'flyA' : 'flyB') : beat ? 'walkA' : 'walkB';
+    const name = flies ? (beat ? 'flyA' : 'flyB') : beat ? 'walkA' : 'walkB';
     sprite(ctx, name, x, y + (p.soiling && beat ? 1 : 0), p.left, p.breed === 'fat' ? 2 : 1, p.breed === 'resident' ? RESIDENT : DAY);
-    if (p.breed === 'builder' && !p.fleeing) {
+    if (p.breed === 'builder' && !flies) {
       ctx.fillStyle = pal.b;
       ctx.fillRect(Math.round(x) + (p.left ? -7 : 2), Math.round(y) - 5, 5, 1);
       ctx.fillRect(Math.round(x) + (p.left ? -6 : 5), Math.round(y) - 6, 1, 1);
@@ -285,22 +341,12 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, warning, time, bef
 
   for (const { effect, age } of effects) {
     if (effect.type === 'pay') {
-      ctx.globalAlpha = Math.max(0, 1 - age / 1.2);
-      ctx.font = '8px monospace';
-      ctx.textAlign = 'center';
+      ctx.globalAlpha = Math.min(1, Math.max(0, (1.2 - age) / 0.3));
       const x = (effect.tile % cols) * TILE + TILE / 2;
-      const y = Math.floor(effect.tile / cols) * TILE + 2 - age * 8;
-      ctx.fillStyle = pal.k;
-      ctx.fillText(`+${effect.amount}`, x + 1, y + 1);
-      ctx.fillStyle = '#ffe08a';
-      ctx.fillText(`+${effect.amount}`, x, y);
+      const y = Math.floor(effect.tile / cols) * TILE - 5 - age * 8;
+      number(ctx, `+${effect.amount}`, x, y, '#ffe08a');
     } else if (effect.type === 'water' && age < 0.15) {
-      ctx.strokeStyle = '#bfe8ff';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo((effect.tile % cols) * TILE + 8, Math.floor(effect.tile / cols) * TILE + 5);
-      ctx.lineTo(effect.x * TILE, effect.y * TILE);
-      ctx.stroke();
+      line(ctx, (effect.tile % cols) * TILE + 8, Math.floor(effect.tile / cols) * TILE + 5, effect.x * TILE, effect.y * TILE, '#bfe8ff');
     } else if (effect.type === 'ring' && age < 0.35) {
       ctx.globalAlpha = 1 - age / 0.35;
       range(ctx, effect.x, effect.y, effect.radius * Math.min(1, 0.3 + age * 3), '#ffffff');
@@ -335,6 +381,7 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, warning, time, bef
     ctx.globalAlpha = 1;
     if (SPECS[tool].radius) range(ctx, x + 0.5, y + 0.5, SPECS[tool].radius, '#ffffff');
   }
+  ctx.lineWidth = 1;
   ctx.strokeStyle = '#ffffff';
   ctx.strokeRect(x * TILE + 0.5, y * TILE + 0.5, TILE - 1, TILE - 1);
 }

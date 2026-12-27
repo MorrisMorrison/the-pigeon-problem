@@ -15,6 +15,8 @@ export interface Level {
   core: string;
   cols: number;
   rows: number;
+  /** Scenery around the field, in tiles. Nothing can be built there. */
+  margin?: { top: number; side: number; bottom: number };
   /** Column and row of the core. */
   centre: [number, number];
   /** Seconds to hold out. One second is one minute on the clock. */
@@ -43,17 +45,18 @@ export const LEVELS: Level[] = [
     core: 'Breakfast',
     cols: 11,
     rows: 7,
+    margin: { top: 3, side: 2, bottom: 3 },
     centre: [5, 2],
     end: 240,
-    startMoney: 90,
+    startMoney: 120,
     items: ['chair', 'sprinkler'],
     sides: ['south'],
     trickle: [0.06, 0.25],
     special: [],
     flocks: [
-      { at: 60, size: 6, sides: 1 },
-      { at: 120, size: 20, sides: 1 },
-      { at: 180, size: 190, sides: 1 },
+      { at: 60, size: 5, sides: 1 },
+      { at: 120, size: 15, sides: 1 },
+      { at: 180, size: 60, sides: 1 },
     ],
     floor: 'balcony',
     intro: [
@@ -78,11 +81,11 @@ export const LEVELS: Level[] = [
     trickle: [0.25, 0.4],
     special: [{ breed: 'fat', from: 150, share: 0.08 }],
     flocks: [
-      { at: 60, size: 14, sides: 1 },
-      { at: 120, size: 35, sides: 1 },
-      { at: 180, size: 65, sides: 1 },
-      { at: 240, size: 110, sides: 2 },
-      { at: 300, size: 200, sides: 4 },
+      { at: 60, size: 8, sides: 1 },
+      { at: 120, size: 18, sides: 1 },
+      { at: 180, size: 32, sides: 1 },
+      { at: 240, size: 50, sides: 2 },
+      { at: 300, size: 85, sides: 4 },
     ],
     floor: 'roof',
     intro: [
@@ -110,12 +113,12 @@ export const LEVELS: Level[] = [
       { breed: 'builder', from: 60, share: 0.25 },
     ],
     flocks: [
-      { at: 60, size: 12, sides: 1 },
-      { at: 120, size: 30, sides: 1 },
-      { at: 180, size: 55, sides: 1 },
-      { at: 240, size: 100, sides: 2 },
-      { at: 300, size: 180, sides: 2 },
-      { at: 360, size: 400, sides: 4 },
+      { at: 60, size: 8, sides: 1 },
+      { at: 120, size: 18, sides: 1 },
+      { at: 180, size: 32, sides: 1 },
+      { at: 240, size: 55, sides: 2 },
+      { at: 300, size: 90, sides: 2 },
+      { at: 360, size: 160, sides: 4 },
     ],
     floor: 'courtyard',
     walls: [

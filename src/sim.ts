@@ -366,7 +366,8 @@ export function step(s: Siege): void {
   });
   const before = s.buildings[s.core]!.hp;
   for (const p of s.pigeons) movePigeon(s, p, flow);
-  s.pigeons = s.pigeons.filter((p) => !p.fleeing || p.y > -2);
+  const sky = -2 - (s.level.margin?.top ?? 0);
+  s.pigeons = s.pigeons.filter((p) => !p.fleeing || p.y > sky);
   s.buildings.forEach((b, tile) => {
     if (!b) return;
     if (!b.overrun && b.hp <= 0) {

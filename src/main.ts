@@ -3,9 +3,9 @@ import { SPECS, TPS, WARNING, type Buildable } from './data';
 import { hint } from './hints';
 import { LEVELS, type Level } from './levels';
 import { load, openLevels, record, save, type Progress, type Store } from './progress';
-import { corePicture, draw, drawZoom, TILE, type Places, type Shown } from './render';
+import { corePicture, draw, drawZoom, frame, TILE, type Places, type Shown } from './render';
 import { clap, cleanliness, income, isNest, newSiege, nextFlock, place, scrub, scrubCost, seconds, sell, step, type Siege } from './sim';
-import { ZOOM_SECONDS, zoomCamera } from './zoom';
+import { sharpScale, ZOOM_SECONDS, zoomCamera } from './zoom';
 
 type Tool = Buildable | 'clap' | 'scrub' | 'sell';
 
@@ -115,8 +115,8 @@ function prepare(level: Level): void {
   message = '';
   hover = null;
   tool = 'chair';
-  canvas.width = level.cols * TILE;
-  canvas.height = level.rows * TILE;
+  canvas.width = frame(level).width;
+  canvas.height = frame(level).height;
   resize();
   controls();
 }
@@ -209,8 +209,9 @@ function status(): void {
 function point(event: PointerEvent): typeof hover {
   const { cols, rows } = siege.level;
   const box = canvas.getBoundingClientRect();
-  const x = ((event.clientX - box.left) / box.width) * cols;
-  const y = ((event.clientY - box.top) / box.height) * rows;
+  const { left, top } = frame(siege.level);
+  const x = (((event.clientX - box.left) / box.width) * canvas.width - left) / TILE;
+  const y = (((event.clientY - box.top) / box.height) * canvas.height - top) / TILE;
   if (x < 0 || y < 0 || x >= cols || y >= rows) return null;
   return { tile: Math.floor(y) * cols + Math.floor(x), x, y };
 }
@@ -265,9 +266,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function resize(): void {
-  // Whole numbers keep the pixels sharp. Only a very narrow window gets a blurry size.
   const room = Math.min(find('stage').clientWidth / canvas.width, 640 / canvas.height);
-  const scale = Math.floor(room) || room;
+  const scale = sharpScale(room, window.devicePixelRatio);
   canvas.style.width = `${canvas.width * scale}px`;
   canvas.style.height = `${canvas.height * scale}px`;
 }
@@ -297,7 +297,8 @@ function loop(time: number): void {
   if (phase === 'over' && siege.outcome === 'won') leave(elapsed);
   if (phase === 'zoom') {
     const [col, row] = siege.level.centre;
-    const core = { x: (col + 0.5) * TILE, y: (row + 0.5) * TILE };
+    const { left, top } = frame(siege.level);
+    const core = { x: left + (col + 0.5) * TILE, y: top + (row + 0.5) * TILE };
     drawZoom(ctx, siege.level, before, zoomCamera(zoomed / ZOOM_SECONDS, canvas.width, canvas.height, TILE, core));
   } else {
     const next = nextFlock(siege);

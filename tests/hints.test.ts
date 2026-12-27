@@ -4,7 +4,7 @@ import { hint } from '../src/hints';
 import { LEVELS } from '../src/levels';
 import { clap, newSiege, place, step } from '../src/sim';
 
-it('explains chair, clap and sprinkler in turn, then keeps quiet', () => {
+it('explains chair, clap, sprinkler, scrubbing and the last flock when they matter', () => {
   const s = newSiege(LEVELS[0], 1);
   s.money = 1000;
   expect(hint(s)).toMatch(/Chairs pay/);
@@ -16,6 +16,14 @@ it('explains chair, clap and sprinkler in turn, then keeps quiet', () => {
   s.tick = 30 * TPS;
   expect(hint(s)).toMatch(/sprinkler/);
   place(s, 'sprinkler', 1);
+  expect(hint(s)).toBe('');
+  s.buildings[0]!.overrun = true;
+  expect(hint(s)).toMatch(/Scrub/);
+  s.buildings[0]!.overrun = false;
+  s.tick = 130 * TPS;
+  expect(hint(s)).toMatch(/three sprinklers/);
+  place(s, 'sprinkler', 2);
+  place(s, 'sprinkler', 3);
   expect(hint(s)).toBe('');
 });
 

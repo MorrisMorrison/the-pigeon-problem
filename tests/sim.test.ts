@@ -161,7 +161,7 @@ describe('siege', () => {
         expect(p.y).toBeGreaterThan(BALCONY.rows);
       }
     }
-    expect(seen.size).toBeGreaterThan(200);
+    expect(seen.size).toBeGreaterThan(100);
     expect([...seen].every((p) => p.breed === 'regular')).toBe(true);
   });
 });
