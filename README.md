@@ -2,7 +2,7 @@
 
 A small browser game about a breakfast, its furniture, and the pigeons who disagree. Build, clap and hold out. Win, and the camera zooms out: the place you defended becomes one tile of a larger one.
 
-So far there are two levels: the balcony and the roof terrace.
+So far there are three levels: the balcony, the roof terrace and the courtyard.
 
 ## Play
 

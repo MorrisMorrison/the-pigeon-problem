@@ -4,7 +4,7 @@ import { hint } from './hints';
 import { LEVELS, type Level } from './levels';
 import { load, openLevels, record, save, type Progress, type Store } from './progress';
 import { corePicture, draw, drawZoom, TILE, type Places, type Shown } from './render';
-import { clap, cleanliness, income, newSiege, nextFlock, place, scrub, scrubCost, seconds, sell, step, type Siege } from './sim';
+import { clap, cleanliness, income, isNest, newSiege, nextFlock, place, scrub, scrubCost, seconds, sell, step, type Siege } from './sim';
 import { ZOOM_SECONDS, zoomCamera } from './zoom';
 
 type Tool = Buildable | 'clap' | 'scrub' | 'sell';
@@ -194,7 +194,9 @@ function status(): void {
   const under = hover && siege.buildings[hover.tile];
   const about =
     under && under.kind !== 'core' && under.hp < SPECS[under.kind].hp
-      ? `${SPECS[under.kind].name}: scrubbing costs ${scrubCost(under)}.`
+      ? isNest(under)
+        ? `A nest. Clearing it costs ${scrubCost(under)}. Building management takes in the eggs and is not pleased.`
+        : `${SPECS[under.kind].name}: scrubbing costs ${scrubCost(under)}.`
       : '';
   const line = phase !== 'running' ? '' : message || about || hint(siege) || (paused ? 'Paused. You can still build.' : '');
   if (find('message').textContent !== line) find('message').textContent = line;
