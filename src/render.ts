@@ -1,6 +1,7 @@
 import { COLOURS, LOCAL, OUTFITS, type Colours } from './art';
 import { balcony } from './balcony';
 import { courtyard } from './courtyard';
+import { district } from './district';
 import { AHEAD, CLAP_RADIUS, HATCH, JET, SPECS, TPS, type Buildable, type Facing, type Kind, type Side } from './data';
 import { gate, isWall, type Level } from './levels';
 import type { Item } from './progress';
@@ -17,6 +18,10 @@ export type Name = keyof typeof ALL;
 
 /** Residents never knew another colour than that of the walls. */
 const RESIDENT: Colours = { ...COLOURS, g: '#b98a68', d: '#7d4f3a', l: '#dcbd9c' };
+
+/** Glowing pigeons, and what they leave behind. */
+const GLOWING: Colours = { ...COLOURS, g: '#8fe05a', d: '#4f9a3a', l: '#d8ffa8', w: '#c4ff7a' };
+const GLOW = '#a8ff5a';
 
 const cache = new Map<string, HTMLCanvasElement>();
 
@@ -78,6 +83,7 @@ function background(level: Level): HTMLCanvasElement {
   ctx.translate(left, top);
   const edge = { top, side: left, bottom: height - top - level.rows * TILE };
   if (level.floor === 'courtyard') courtyard(ctx, level, edge);
+  else if (level.floor === 'district') district(ctx, level, edge);
   else (level.floor === 'roof' ? roof : balcony)(ctx, level.cols * TILE, level.rows * TILE, edge);
   backgrounds.set(level.id, canvas);
   return canvas;
@@ -104,6 +110,14 @@ function item(ctx: Ctx, kind: Exclude<Kind, 'core'>, x: number, y: number, facin
   if (kind === 'chair') sprite(ctx, (['chair', 'chairFront', 'chair', 'chairBack'] as const)[facing], x, y, facing === 2);
   else sprite(ctx, kind, x, y);
   if (kind === 'hose') nozzle(ctx, x, y, facing);
+}
+
+/** The canister of disinfectant next to a sprinkler. */
+function tank(ctx: Ctx, x: number, y: number): void {
+  ctx.fillStyle = DAY.k;
+  ctx.fillRect(x + 3, y - 7, 5, 8);
+  ctx.fillStyle = GLOW;
+  ctx.fillRect(x + 4, y - 5, 3, 5);
 }
 
 function seatedGuest(ctx: Ctx, x: number, y: number, facing: Facing, look: number): void {
@@ -137,14 +151,15 @@ function jet(tile: number, cols: number, facing: Facing, half: number): [number,
   return [x - half, dy > 0 ? y + 8 : y - long, half * 2, long - 8];
 }
 
-function building(ctx: Ctx, kind: Kind, x: number, y: number, share: number, overrun: boolean, blink: boolean, facing: Facing = 0): void {
+function building(ctx: Ctx, kind: Kind, x: number, y: number, share: number, overrun: boolean, blink: boolean, facing: Facing = 0, glows = false): void {
   if (overrun) {
     ctx.fillStyle = blink ? '#7c3b52' : '#92465f';
     ctx.fillRect(x - 8, y - 15, TILE, TILE);
   }
   if (kind !== 'core') item(ctx, kind, x, y, facing);
-  if (share < 0.7) sprite(ctx, 'droppings', x - 1, y + 1);
-  if (share < 0.35) sprite(ctx, 'droppings', x + 1, y - 6, true);
+  const dirt = glows ? GLOWING : COLOURS;
+  if (share < 0.7 || glows) sprite(ctx, 'droppings', x - 1, y + 1, false, 1, dirt);
+  if (share < 0.35) sprite(ctx, 'droppings', x + 1, y - 6, true, 1, dirt);
 }
 
 /** Places already defended, by level id. Needed to draw the core of the level after. */
@@ -291,6 +306,9 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
   siege.buildings.forEach((b, i) => {
     if (b?.kind === 'strips' && !b.overrun) zone(ctx, (i % cols) + 0.5, Math.floor(i / cols) + 0.5, SPECS.strips.radius, '#bfe8ff', 0.12);
   });
+  siege.buildings.forEach((b, i) => {
+    if (b?.glows) zone(ctx, (i % cols) + 0.5, Math.floor(i / cols) + 0.5, 0.8, GLOW, 0.3 + 0.12 * Math.sin(time * 4));
+  });
   const looks = new Map(siege.guests.filter((g) => g.mood === 'seated').map((g) => [g.chair, g.look]));
 
   siege.buildings.forEach((b, i) => {
@@ -300,7 +318,8 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     const share = b.hp / SPECS[b.kind].hp;
     if (b.kind === 'core') core(ctx, x - TILE / 2, y - TILE + 1, before);
     if (isNest(b)) nest(ctx, b, x, y);
-    else building(ctx, b.kind, x, y, share, b.overrun, Math.floor(time * 2) % 2 === 1, b.facing);
+    else building(ctx, b.kind, x, y, share, b.overrun, Math.floor(time * 2) % 2 === 1, b.facing, b.glows);
+    if (b.treated) tank(ctx, x, y);
     if (b.seated && looks.has(i)) seatedGuest(ctx, x, y, b.facing, looks.get(i)!);
     if (b.cat?.mood === 'nap' && !b.overrun) sprite(ctx, 'catNap', x, y - 2);
     // Two twigs mean that the next one makes a nest.
@@ -321,10 +340,11 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     const y = p.y * TILE + 4;
     // Over the street they fly. On the floor they walk, because that is ruder.
     const flies = p.fleeing || p.y > rows || p.y < 0 || p.x < 0 || p.x > cols;
+    if (p.breed === 'glowing') zone(ctx, p.x, p.y, 0.45, GLOW, 0.25);
     const beat = Math.floor((siege.tick + p.ox * 40) / (flies ? 2 : 4)) % 2 === 0;
     // While it soils something it bobs up and down.
     const name = flies ? (beat ? 'flyA' : 'flyB') : beat ? 'walkA' : 'walkB';
-    sprite(ctx, name, x, y + (p.soiling && beat ? 1 : 0), p.left, p.breed === 'fat' ? 2 : 1, p.breed === 'resident' ? RESIDENT : COLOURS);
+    sprite(ctx, name, x, y + (p.soiling && beat ? 1 : 0), p.left, p.breed === 'fat' ? 2 : 1, p.breed === 'resident' ? RESIDENT : p.breed === 'glowing' ? GLOWING : COLOURS);
     if (p.breed === 'builder' && !flies) {
       ctx.fillStyle = pal.b;
       ctx.fillRect(Math.round(x) + (p.left ? -7 : 2), Math.round(y) - 5, 5, 1);
@@ -346,7 +366,11 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
       const y = Math.floor(effect.tile / cols) * TILE - 5 - age * 8;
       number(ctx, `+${effect.amount}`, x, y, '#ffe08a');
     } else if (effect.type === 'water' && age < 0.15) {
-      line(ctx, (effect.tile % cols) * TILE + 8, Math.floor(effect.tile / cols) * TILE + 5, effect.x * TILE, effect.y * TILE, '#bfe8ff');
+      line(ctx, (effect.tile % cols) * TILE + 8, Math.floor(effect.tile / cols) * TILE + 5, effect.x * TILE, effect.y * TILE, siege.buildings[effect.tile]?.treated ? GLOW : '#bfe8ff');
+    } else if (effect.type === 'clean' && age < 0.5) {
+      const [x, y] = [(effect.tile % cols) + 0.5, Math.floor(effect.tile / cols) + 0.5];
+      line(ctx, (effect.from % cols) * TILE + 8, Math.floor(effect.from / cols) * TILE + 5, x * TILE, y * TILE, '#ffffff');
+      range(ctx, x, y, 0.4 + age, '#ffffff');
     } else if (effect.type === 'jet' && age < 0.3) {
       const [left, top, wide, high] = jet(effect.tile, cols, effect.facing, Math.round(JET * TILE));
       for (let k = 0; k < 46; k++) {
