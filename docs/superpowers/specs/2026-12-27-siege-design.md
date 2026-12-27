@@ -1,6 +1,6 @@
 # The Pigeon Problem, siege version: design
 
-Date: 2026-12-27. Status: direction approved in conversation, this document awaits the user's review.
+Date: 2026-12-27. Status: direction approved in conversation, this document approved by the user. Two balance rules for level 1 (section 11) were adjusted afterwards, when tuning showed they contradicted each other.
 Replaces the calm version (`2026-12-26-the-pigeon-problem-design.md`), which stays as a record only.
 
 ## 1. Summary
@@ -105,7 +105,7 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 1. When the time is up, all remaining pigeons fly away.
 2. The camera pulls back for about 3 seconds. The defended place, exactly as it was built, shrinks into the middle tile of the next level. A click skips this.
 3. The next level is otherwise empty and starts with its own fixed amount of money.
-4. The middle tile keeps showing a small picture of what the player built.
+4. The middle tile keeps showing a small picture of what the player built, with a flag so that it is easy to find.
 
 ### Cleanliness
 - At the moment of the win, cleanliness is how clean all furniture and the protected tile are together, from 0 to 100%. Overrun furniture counts as 0. Defences do not count.
@@ -152,9 +152,9 @@ When this version is built, the calm version's page and code are removed from th
 - **Repeatability:** the same seed and actions give the same level.
 - **Simulated players**, for every level, with 0% carried over:
   - an attentive player who invests first wins most games
-  - only furniture never wins, and neither does only defences
-  - doing nothing leaves at least 30 seconds, and 60 in level 1
-  - a player without clapping can win level 1
+  - only furniture never wins, and neither does only defences. Level 1 is more forgiving: there they win at most a third of the games.
+  - doing nothing leaves at least 30 seconds, and 40 in level 1
+  - clapping is needed to win, in level 1 too. That is why level 1 teaches it with its second hint.
 - **Speed:** at least 60 frames per second with the largest flock of each level.
 - **By hand:** whether it is fun, whether level 1 explains itself, and whether losing feels fair.
 
