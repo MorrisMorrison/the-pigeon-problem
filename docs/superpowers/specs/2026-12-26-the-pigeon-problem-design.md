@@ -2,6 +2,8 @@
 
 Date: 2026-12-26. Status: design approved in conversation, spec approved by the user.
 
+**Replaced on 2026-12-27** by the siege version, `2026-12-27-siege-design.md`. Kept as a record.
+
 ## 1. Summary
 
 A small browser game that mixes base building and tower defense. You furnish a balcony, defend it against pigeons, then zoom out to defend the whole house. You build in calm by day, and at dusk you start a wave and watch whether your layout holds.

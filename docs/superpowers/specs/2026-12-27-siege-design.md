@@ -1,0 +1,170 @@
+# The Pigeon Problem, siege version: design
+
+Date: 2026-12-27. Status: direction approved in conversation, this document awaits the user's review.
+Replaces the calm version (`2026-12-26-the-pigeon-problem-design.md`), which stays as a record only.
+
+## 1. Summary
+
+A real-time base builder in the style of "They Are Billions". Pigeons never stop coming, flocks keep growing, and in the middle sits the one thing you must not lose. Furniture earns the money that pays for the defences.
+
+Win a level and the camera **zooms out**: the place you defended shrinks into one tile in the middle of the next, larger place, and that tile is what you protect now.
+
+**Central tension:** money spent on furniture grows your income, money spent on defences keeps you alive, and there is never enough for both.
+
+The prototype (`dist/siege.html`) already plays roughly like level 2.
+
+### In scope
+Five levels, the zoom-out, five pigeon types, saved progress.
+
+### Out of scope
+- A shop or upgrade menu between levels, difficulty settings, an endless mode
+- Saving in the middle of a level
+- Phones, sound, accounts, servers, multiplayer
+
+All numbers are starting values, to be tuned by playing and by simulated players. The rules are fixed.
+
+## 2. How a level plays
+
+1. The level opens with a short letter: what to protect, for how long, and what is new. Nothing moves until the player starts.
+2. Single pigeons arrive all the time and become more frequent. About once a minute a flock arrives, each larger than the last. Its size and direction are shown 20 seconds ahead.
+3. The player builds, scrubs, sells and claps the whole time. **Pause** and double speed are always available, and building works while paused.
+4. **Won:** the protected tile is still standing when the time is up.
+5. **Lost:** the protected tile is overrun. The player tries the same level again, or an earlier one. The next level opens only after a win.
+
+### Player actions
+
+| Action | Rule |
+|---|---|
+| Build | Any free tile. Costs money at once and works at once. |
+| Scrub | Makes an item fully clean again for 40% of its price, at least 4 |
+| Sell | Returns half the price. Not possible for the protected tile or anything overrun. |
+| Clap | Free. Scares every pigeon within 1.8 tiles of the mouse, then needs 2 seconds. |
+
+## 3. Money and dirt
+
+- Working furniture pays every 4 seconds, with a visible coin. The protected tile pays too.
+- A pigeon next to an item soils it. When an item is completely dirty it is **overrun** and stops working.
+- Overrun furniture becomes a **roost** and sends out a pigeon every 5 seconds until scrubbed.
+- Overrun defences stand idle until scrubbed. Overrun planters are gone.
+- The protected tile cannot be scrubbed. It slowly recovers while no pigeon is soiling it.
+
+## 4. Items
+
+| Item | Cost | What it does | From level |
+|---|---|---|---|
+| Chair | 30 | Pays 2 every 4 s | 1 |
+| Sprinkler | 60 | Long range, one pigeon at a time | 1 |
+| Café table | 100 | Pays 6 every 4 s | 2 |
+| Plastic owl | 45 | Short range, unsettles all pigeons close by | 2 |
+| Planter | 8 | Blocks the way. Pigeons walk around it, or through it if the detour is too long. | 2 |
+| Radio | 170 | Scares a whole crowd every 2.5 s | 3 |
+| Disinfectant | +80 on a sprinkler | Section 5, glowing pigeons. That sprinkler hits 20% less hard. | 4 |
+
+Once available, an item stays available in all later levels.
+
+## 5. Pigeons
+
+They could fly. They prefer to walk. Each has some nerve; when it is used up, the pigeon flies away. No pigeon is ever hurt.
+
+| Type | What is special | From level |
+|---|---|---|
+| Regular | Walks to the nearest working item and soils it | 1 |
+| Fat | Slow, 4.5 times the nerve, soils 3 times as fast | 2 |
+| Builder | Ignores working items if there is a roost, and carries twigs to it | 3 |
+| Resident | Hatched here. As a regular pigeon, but with twice the nerve. | 3 |
+| Glowing | Leaves radioactive droppings | 4 |
+
+### Nests
+- Three deliveries turn a roost into a **nest**. After 30 seconds the eggs hatch.
+- A hatched nest sends out a resident every 4 seconds, on top of the roost's own pigeons.
+- Scrubbing works on a nest at any time but costs the item's full price instead of 40%. The eggs are taken in by the building management, which is not pleased.
+- Without roosts, builders behave like regular pigeons. Keeping furniture clean is therefore the defence against nests.
+
+### Radioactive droppings
+- When a glowing pigeon soils an item, the item becomes **contaminated**: it keeps getting dirtier by 1 per second after the pigeon has left.
+- Scrubbing ends this. So does a sprinkler with disinfectant, for one contaminated item in range every 3 seconds, free of charge. It also takes off glowing pigeons' nerve twice as fast.
+- The protected tile can be contaminated as well, and only disinfectant helps there. Level 4 therefore announces the first glowing pigeon a full minute ahead.
+
+## 6. Levels
+
+| | Place | Protects | Minutes | Pigeons come from | New |
+|---|---|---|---|---|---|
+| 1 | Balcony, 11 × 7 tiles | Breakfast | 4 | The railing side only | Chair, sprinkler, clap, scrub |
+| 2 | Roof terrace, 19 × 13 | The balcony | 6 | All sides | Café table, owl, planter, fat pigeons |
+| 3 | Courtyard, 23 × 15 | The terrace | 7 | Four gateways between walls | Radio, builders, nests, fixed walls |
+| 4 | District, 27 × 17 | The courtyard and three cafés | 8 | All sides | Glowing pigeons, disinfectant |
+| 5 | City, 31 × 19 | The district | 10 | All sides at once | Nothing new, but everything together, and one enormous last flock |
+
+- **Level 1 teaches the game.** It is small and forgiving. Three one-line hints appear when they matter: furniture pays, clap at the first pigeon, a sprinkler before the first flock.
+- **Level 3** has fixed walls that nothing can cross and nobody can build on, so narrow passages can be closed.
+- **Level 4** is lost if the courtyard is overrun, or if all three cafés are overrun at the same moment. A single café can be won back by scrubbing for 60. Cafés pay like a café table.
+- After level 5 the game is finished, with a closing letter. All levels stay replayable.
+
+## 7. Zooming out
+
+1. When the time is up, all remaining pigeons fly away.
+2. The camera pulls back for about 3 seconds. The defended place, exactly as it was built, shrinks into the middle tile of the next level. A click skips this.
+3. The next level is otherwise empty and starts with its own fixed amount of money.
+4. The middle tile keeps showing a small picture of what the player built.
+
+### Cleanliness
+- At the moment of the win, cleanliness is how clean all furniture and the protected tile are together, from 0 to 100%. Overrun furniture counts as 0. Defences do not count.
+- In the next level the middle tile pays 4 every 4 seconds, plus up to 4 more in step with that cleanliness.
+- Playing a level again can only improve its stored cleanliness, never lower it. Its picture is replaced together with it.
+- **Every level can be won with 0% carried over.** Cleanliness is a head start, never a requirement.
+
+## 8. Look and tone
+
+- Pixel art with 16-pixel tiles, scaled by whole numbers except while the camera moves. If the window is too small for that, the picture shrinks.
+- Each place has its own floor and edges: balcony tiles and railing, roof gravel, courtyard cobbles, streets, city blocks.
+- Overrun items stand on purple. Radioactive things glow green. Flock warnings flash at the edge they come from.
+- Completely serious about a silly problem, in letters from the building management. Text is in English.
+- For a desktop window of 700 pixels or wider. Mouse alone is enough; keys 1 to 9, space and right-click are shortcuts.
+
+## 9. Saving
+
+- Stored in the browser: levels won, best cleanliness and picture for each. Nothing is saved during a level, and the game says so when a level starts.
+- If the stored data cannot be read, it is kept under a separate key, the player is told, and the game starts at level 1.
+- If the browser refuses to store anything, the game stays playable and shows a short warning.
+- A level pauses by itself when its tab is hidden.
+
+## 10. Technical design
+
+TypeScript and Vite, one HTML file, opened with a double-click. No server, no internet, no game engine. It grows out of the prototype in `src/siege/`.
+
+| Unit | Responsibility | Depends on |
+|---|---|---|
+| `data` | Items, pigeons and shared numbers | nothing |
+| `levels` | One table entry per level: size, walls, entrances, flocks, items, start money, texts | `data` |
+| `sim` | A running level: state, player actions, fixed steps of 1/20 s. No drawing, no clock. | `data`, `levels` |
+| `progress` | Unlocked levels, cleanliness, pictures; loading and saving | `levels` |
+| `render` | Draws a level and its effects | `sim` state (read only) |
+| `zoom` | The camera move between two levels | `render` |
+| `main` | Page, tools, letters, input, frame loop | all of the above |
+
+The same level, seed and actions always give the same result. New levels should need a new table entry, not new code, unless they bring a new rule.
+
+When this version is built, the calm version's page and code are removed from this branch. They remain in the branch `stage-1-prototype`.
+
+## 11. Testing
+
+- **Unit tests** for each rule in sections 2 to 7, and for saving, including damaged data.
+- **Repeatability:** the same seed and actions give the same level.
+- **Simulated players**, for every level, with 0% carried over:
+  - an attentive player who invests first wins most games
+  - only furniture never wins, and neither does only defences
+  - doing nothing leaves at least 30 seconds, and 60 in level 1
+  - a player without clapping can win level 1
+- **Speed:** at least 60 frames per second with the largest flock of each level.
+- **By hand:** whether it is fun, whether level 1 explains itself, and whether losing feels fair.
+
+## 12. Stages
+
+| Stage | Contents | Done when |
+|---|---|---|
+| A | Levels 1 and 2, zoom-out, cleanliness, selling, saving | The user has played both and wants more |
+| B | Level 3 with walls, builders and nests | It passes its checks and the user has played it |
+| C | Level 4 with glowing pigeons and disinfectant | The same |
+| D | Level 5, closing letter, final polish | The game can be finished from start to end |
+
+Each stage gets its own plan. What playing stage A shows may change the later ones.
