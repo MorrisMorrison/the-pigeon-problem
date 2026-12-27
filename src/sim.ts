@@ -1,7 +1,9 @@
 import { createRng, type Rng } from './rng';
 import * as D from './data';
-import { BIRDS, SPECS, TPS, type Breed, type Buildable, type Kind, type Side } from './data';
+import { AHEAD, BIRDS, SPECS, TPS, type Breed, type Buildable, type Facing, type Kind, type Side } from './data';
+import { moveGuests, type Guest } from './guests';
 import { gate, isWall, type Level } from './levels';
+import { flowField } from './paths';
 
 export interface Building {
   kind: Kind;
@@ -13,6 +15,11 @@ export interface Building {
   twigs: number;
   /** Steps since it became a nest. */
   nestAge: number;
+  facing: Facing;
+  /** A guest sits here. Only then a chair pays. */
+  seated: boolean;
+  /** Where the cat is, seen from its cushion, and where it runs to. */
+  cat: { mood: 'nap' | 'out' | 'back'; x: number; y: number; toX: number; toY: number } | null;
 }
 
 export interface Pigeon {
@@ -32,6 +39,7 @@ export interface Pigeon {
 export type Effect =
   | { type: 'pay'; tile: number; amount: number }
   | { type: 'water'; tile: number; x: number; y: number }
+  | { type: 'jet'; tile: number; facing: Facing }
   | { type: 'ring'; x: number; y: number; radius: number }
   | { type: 'overrun'; tile: number };
 
@@ -45,6 +53,8 @@ export interface Siege {
   money: number;
   buildings: (Building | null)[];
   pigeons: Pigeon[];
+  guests: Guest[];
+  guestCount: number;
   outcome: 'playing' | 'won' | 'lost';
   clapReady: number;
   scared: number;
@@ -64,12 +74,15 @@ interface Flow {
   roosts: Int16Array | null;
 }
 
-const build = (kind: Kind): Building => ({ kind, hp: SPECS[kind].hp, overrun: false, timer: 0, twigs: 0, nestAge: 0 });
+const build = (kind: Kind, facing: Facing = 0): Building => ({
+  kind, hp: SPECS[kind].hp, overrun: false, timer: 0, twigs: 0, nestAge: 0, facing, seated: false,
+  cat: kind === 'cat' ? { mood: 'nap', x: 0, y: 0, toX: 0, toY: 0 } : null,
+});
 
 export const seconds = (s: Siege): number => s.tick / TPS;
 export const isNest = (b: Building): boolean => b.twigs >= D.TWIGS;
 export const isHatched = (b: Building): boolean => isNest(b) && b.nestAge >= D.HATCH * TPS;
-const isRoost = (b: Building): boolean => b.overrun && SPECS[b.kind].pay > 0;
+const isRoost = (b: Building): boolean => b.overrun && SPECS[b.kind].furniture;
 /** A nest costs the full price. */
 export const scrubCost = (b: Building): number =>
   Math.max(4, Math.round(SPECS[b.kind].cost * (isNest(b) ? 1 : D.SCRUB_SHARE)));
@@ -87,22 +100,43 @@ export function newSiege(level: Level, seed: number, cleanliness = 0): Siege {
   });
   return {
     level, core, corePay: SPECS.core.pay + Math.round(D.CLEAN_BONUS * cleanliness),
-    tick: 0, money: level.startMoney, buildings, pigeons: [], outcome: 'playing', clapReady: 0, scared: 0, claps: 0,
+    tick: 0, money: level.startMoney, buildings, pigeons: [], guests: [], guestCount: 0, outcome: 'playing', clapReady: 0, scared: 0, claps: 0,
     flocks, effects: [], rng, spawnDebt: 0, flow: null,
   };
 }
 
-const payOf = (s: Siege, b: Building): number => (b.overrun ? 0 : b.kind === 'core' ? s.corePay : SPECS[b.kind].pay);
+/** The tile in front of something, or -1 at the edge. */
+export function ahead({ cols, rows }: Level, tile: number, facing: Facing): number {
+  const x = (tile % cols) + AHEAD[facing][0];
+  const y = Math.floor(tile / cols) + AHEAD[facing][1];
+  return x < 0 || y < 0 || x >= cols || y >= rows ? -1 : y * cols + x;
+}
+
+const FACINGS: Facing[] = [0, 1, 2, 3];
+const workingTable = (s: Siege, tile: number): boolean => s.buildings[tile]?.kind === 'table' && !s.buildings[tile].overrun;
+/** Whether a chair on this tile, turned like this, faces a table that works. */
+export const atTable = (s: Siege, tile: number, facing: Facing): boolean => workingTable(s, ahead(s.level, tile, facing));
+/** Which way a chair on this tile turns by itself. */
+export const towardsTable = (s: Siege, tile: number): Facing | undefined => FACINGS.find((f) => atTable(s, tile, f));
+
+/** What a building on this tile earns every PAY_EVERY seconds right now. */
+export function payOf(s: Siege, tile: number): number {
+  const b = s.buildings[tile];
+  if (!b || b.overrun) return 0;
+  if (b.kind === 'core') return s.corePay;
+  if (!b.seated) return 0;
+  return SPECS[b.kind].pay * (atTable(s, tile, b.facing) ? D.AT_TABLE : 1);
+}
 
 /** Money per second from everything that still works. */
-export const income = (s: Siege): number => s.buildings.reduce((sum, b) => sum + (b ? payOf(s, b) : 0), 0) / D.PAY_EVERY;
+export const income = (s: Siege): number => s.buildings.reduce((sum, _, tile) => sum + payOf(s, tile), 0) / D.PAY_EVERY;
 
 /** How clean the core and all furniture are together, from 0 to 1. Defences do not count. */
 export function cleanliness(s: Siege): number {
   let clean = 0;
   let total = 0;
   for (const b of s.buildings) {
-    if (!b || SPECS[b.kind].pay === 0) continue;
+    if (!b || !(b.kind === 'core' || SPECS[b.kind].furniture)) continue;
     clean += Math.max(0, b.hp);
     total += SPECS[b.kind].hp;
   }
@@ -111,14 +145,31 @@ export function cleanliness(s: Siege): number {
 
 export const nextFlock = (s: Siege): Siege['flocks'][number] | undefined => s.flocks.find((f) => f.at > seconds(s));
 
-/** Each returns null if it worked, otherwise the reason it did not. */
-export function place(s: Siege, kind: Buildable, tile: number): string | null {
+/** Each returns null if it worked, otherwise the reason it did not. Without a facing, chairs turn towards a table. */
+export function place(s: Siege, kind: Buildable, tile: number, facing?: Facing): string | null {
   if (isWall(s.level, tile)) return 'That is a wall.';
   if (s.buildings[tile]) return 'Something is already there.';
   if (s.money < SPECS[kind].cost) return `Not enough money. ${SPECS[kind].name} costs ${SPECS[kind].cost}.`;
   s.money -= SPECS[kind].cost;
-  s.buildings[tile] = build(kind);
+  s.buildings[tile] = build(kind, facing ?? (kind === 'chair' ? towardsTable(s, tile) : undefined));
+  if (kind === 'table') {
+    // Chairs that were waiting for a table turn towards it.
+    for (const f of FACINGS) {
+      const next = ahead(s.level, tile, f);
+      const chair = s.buildings[next];
+      if (chair?.kind === 'chair' && !atTable(s, next, chair.facing)) chair.facing = ((f + 2) % 4) as Facing;
+    }
+  }
   s.flow = null;
+  return null;
+}
+
+/** Turns something by a quarter, clockwise unless told otherwise. */
+export function turn(s: Siege, tile: number, by: 1 | -1 = 1): string | null {
+  const b = s.buildings[tile];
+  if (!b) return 'Nothing to turn here.';
+  if (!SPECS[b.kind].turns) return `${b.kind === 'core' ? s.level.core : SPECS[b.kind].name} looks the same from all sides.`;
+  b.facing = ((b.facing + by + 4) % 4) as Facing;
   return null;
 }
 
@@ -130,7 +181,7 @@ export function scrub(s: Siege, tile: number): string | null {
   const cost = scrubCost(b);
   if (s.money < cost) return `Not enough money. Scrubbing this costs ${cost}.`;
   s.money -= cost;
-  s.buildings[tile] = build(b.kind);
+  s.buildings[tile] = build(b.kind, b.facing);
   s.flow = null;
   return null;
 }
@@ -174,52 +225,7 @@ function hitAll(s: Siege, x: number, y: number, radius: number, amount: number):
   return any;
 }
 
-function neighbours(tile: number, cols: number, tiles: number): number[] {
-  const out: number[] = [];
-  if (tile % cols > 0) out.push(tile - 1);
-  if (tile % cols < cols - 1) out.push(tile + 1);
-  if (tile >= cols) out.push(tile - cols);
-  if (tile < tiles - cols) out.push(tile + cols);
-  return out;
-}
-
-const works = (b: Building): boolean => !b.overrun && b.kind !== 'planter';
 const needsTwigs = (b: Building): boolean => isRoost(b) && !isNest(b);
-
-/**
- * Cheapest way from every tile to the closest target, by default whatever still
- * works. Walking through anything else that stands there costs as much as a
- * detour of 10 tiles. Nobody walks through walls.
- */
-export function flowField({ buildings, level }: Pick<Siege, 'buildings' | 'level'>, isTarget = works): Int16Array {
-  const { cols } = level;
-  const tiles = buildings.length;
-  const cost = new Float64Array(tiles).fill(Infinity);
-  const next = new Int16Array(tiles).fill(-1);
-  const open: number[] = [];
-  buildings.forEach((b, i) => {
-    if (b && isTarget(b)) {
-      cost[i] = 0;
-      open.push(i);
-    }
-  });
-  while (open.length) {
-    let best = 0;
-    for (let i = 1; i < open.length; i++) if (cost[open[i]] < cost[open[best]]) best = i;
-    const tile = open.splice(best, 1)[0];
-    const there = buildings[tile];
-    const step = there && !there.overrun && !isTarget(there) ? 11 : 1;
-    for (const n of neighbours(tile, cols, tiles)) {
-      if (isWall(level, n)) continue;
-      if (cost[tile] + step < cost[n]) {
-        if (cost[n] === Infinity) open.push(n);
-        cost[n] = cost[tile] + step;
-        next[n] = tile;
-      }
-    }
-  }
-  return next;
-}
 
 function spawn(s: Siege, side: Side, back: number, breed: Breed): void {
   const { cols, rows } = s.level;
@@ -268,7 +274,7 @@ function moveTo(p: Pigeon, x: number, y: number, speed: number): void {
   }
 }
 
-function movePigeon(s: Siege, p: Pigeon, flow: Flow): void {
+function movePigeon(s: Siege, p: Pigeon, flow: Flow, strips: [x: number, y: number][]): void {
   if (p.fleeing) {
     p.x += ((p.left ? -1 : 1) * D.FLEE * 0.5) / TPS;
     p.y -= D.FLEE / TPS;
@@ -278,7 +284,8 @@ function movePigeon(s: Siege, p: Pigeon, flow: Flow): void {
   const { cols, rows } = s.level;
   const col = (tile: number): number => tile % cols;
   const row = (tile: number): number => Math.floor(tile / cols);
-  const { walk: speed, soil } = BIRDS[p.breed];
+  const { walk, soil } = BIRDS[p.breed];
+  const speed = strips.some(([x, y]) => Math.hypot(p.x - x, p.y - y) <= SPECS.strips.radius) ? walk * D.SLOW : walk;
   const c = Math.floor(p.x);
   const r = Math.floor(p.y);
   if (c < 0 || c >= cols || r < 0 || r >= rows) {
@@ -326,13 +333,34 @@ function work(s: Siege, b: Building, tile: number): void {
     if (isHatched(b) && (b.nestAge - D.HATCH * TPS) % (D.RESIDENT_EVERY * TPS) === 0) addPigeon(s, x, y, 'resident');
     return;
   }
-  if (spec.pay > 0 && b.timer >= D.PAY_EVERY * TPS) {
+  if (payOf(s, tile) > 0 && b.timer >= D.PAY_EVERY * TPS) {
     b.timer = 0;
-    s.money += payOf(s, b);
-    s.effects.push({ type: 'pay', tile, amount: payOf(s, b) });
+    const amount = payOf(s, tile);
+    s.money += amount;
+    s.effects.push({ type: 'pay', tile, amount });
   }
-  if (spec.radius === 0 || b.timer < spec.every * TPS) return;
-  if (spec.all) {
+  if (b.cat) {
+    prowl(s, b, b.cat, x, y);
+    return;
+  }
+  if (spec.hit === 0 || b.timer < spec.every * TPS) return;
+  if (b.kind === 'hose') {
+    const [dx, dy] = AHEAD[b.facing];
+    let any = false;
+    for (const p of s.pigeons) {
+      const along = (p.x - x) * dx + (p.y - y) * dy;
+      const beside = Math.abs((p.x - x) * dy) + Math.abs((p.y - y) * dx);
+      if (p.fleeing || along < 0 || along > spec.radius + 0.5 || beside > D.JET) continue;
+      unsettle(s, p, spec.hit);
+      any = true;
+    }
+    if (any) {
+      b.timer = 0;
+      s.effects.push({ type: 'jet', tile, facing: b.facing });
+    }
+    return;
+  }
+  if (b.kind !== 'sprinkler') {
     if (!hitAll(s, x, y, spec.radius, spec.hit)) return;
     b.timer = 0;
     // The owl works all the time, so a ring for each hit would only flicker.
@@ -355,6 +383,47 @@ function work(s: Siege, b: Building, tile: number): void {
   }
 }
 
+/** The cat naps, runs to where the most pigeons are, scares them and walks back. */
+function prowl(s: Siege, b: Building, cat: NonNullable<Building['cat']>, x: number, y: number): void {
+  const { radius, hit, every } = SPECS.cat;
+  if (cat.mood === 'nap') {
+    if (b.timer < every * TPS) return;
+    const near = s.pigeons.filter((p) => !p.fleeing && Math.hypot(p.x - x, p.y - y) <= radius);
+    // Comparing everyone with everyone would be slow, and the first thirty are a good enough guess.
+    const crowd = (p: Pigeon): number => near.filter((q) => Math.hypot(p.x - q.x, p.y - q.y) <= D.POUNCE).length;
+    let most = 0;
+    for (const p of near.slice(0, 30)) {
+      const size = crowd(p);
+      if (size > most) {
+        most = size;
+        cat.toX = p.x - x;
+        cat.toY = p.y - y;
+      }
+    }
+    if (most > 0) cat.mood = 'out';
+    return;
+  }
+  const out = cat.mood === 'out';
+  const [dx, dy] = out ? [cat.toX - cat.x, cat.toY - cat.y] : [-cat.x, -cat.y];
+  const far = Math.hypot(dx, dy);
+  const pace = (out ? D.CAT_RUN : D.CAT_RUN / 2) / TPS;
+  if (far > pace) {
+    cat.x += (dx / far) * pace;
+    cat.y += (dy / far) * pace;
+    return;
+  }
+  cat.x += dx;
+  cat.y += dy;
+  if (out) {
+    hitAll(s, x + cat.x, y + cat.y, D.POUNCE, hit);
+    s.effects.push({ type: 'ring', x: x + cat.x, y: y + cat.y, radius: D.POUNCE });
+    cat.mood = 'back';
+  } else {
+    cat.mood = 'nap';
+    b.timer = 0;
+  }
+}
+
 /** Moves the game on by 1/20 second. Changes the given state: hundreds of pigeons are too many to copy. */
 export function step(s: Siege): void {
   if (s.outcome !== 'playing') return;
@@ -365,7 +434,10 @@ export function step(s: Siege): void {
     roosts: s.buildings.some((b) => b && needsTwigs(b)) ? flowField(s, needsTwigs) : null,
   });
   const before = s.buildings[s.core]!.hp;
-  for (const p of s.pigeons) movePigeon(s, p, flow);
+  const strips = s.buildings.flatMap((b, tile): [number, number][] =>
+    b?.kind === 'strips' && !b.overrun ? [[(tile % s.level.cols) + 0.5, Math.floor(tile / s.level.cols) + 0.5]] : [],
+  );
+  for (const p of s.pigeons) movePigeon(s, p, flow, strips);
   const sky = -2 - (s.level.margin?.top ?? 0);
   s.pigeons = s.pigeons.filter((p) => !p.fleeing || p.y > sky);
   s.buildings.forEach((b, tile) => {
@@ -380,9 +452,11 @@ export function step(s: Siege): void {
       b.hp = 0;
       b.overrun = true;
       b.timer = 0;
+      if (b.cat) b.cat = { mood: 'nap', x: 0, y: 0, toX: 0, toY: 0 };
     }
     work(s, b, tile);
   });
+  moveGuests(s);
   const core = s.buildings[s.core]!;
   if (core.overrun) s.outcome = 'lost';
   else if (seconds(s) >= s.level.end) s.outcome = 'won';

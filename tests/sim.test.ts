@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { BIRDS, SPECS, TPS, type Breed } from '../src/data';
 import { isWall, LEVELS } from '../src/levels';
-import { clap, cleanliness, flowField, income, isHatched, isNest, newSiege as start, nextFlock, place, scrub, scrubCost, sell, step, type Siege } from '../src/sim';
+import { flowField } from '../src/paths';
+import { clap, cleanliness, income, isHatched, isNest, newSiege as start, nextFlock, place, scrub, scrubCost, sell, step, turn, type Siege } from '../src/sim';
 
 const [BALCONY, ROOF, COURTYARD] = LEVELS;
 const COLS = ROOF.cols;
@@ -32,22 +33,114 @@ describe('siege', () => {
     expect(a.pigeons.length).toBeGreaterThan(0);
   });
 
-  it('pays for furniture, so nice things are worth having', () => {
-    const [bare, nice] = [newSiege(1), newSiege(1)];
-    expect(place(nice, 'table', CENTRE + 1)).toBeNull();
-    expect(nice.money).toBe(START_MONEY - SPECS.table.cost);
-    expect(income(nice)).toBe(income(bare) + SPECS.table.pay / 4);
-    const start = nice.money;
-    run(nice, 4);
-    expect(nice.money).toBe(start + SPECS.table.pay + SPECS.core.pay);
+  it('pays for a chair once a guest sits on it', () => {
+    const s = newSiege(1);
+    s.spawnDebt = -100;
+    expect(place(s, 'chair', CENTRE + 1)).toBeNull();
+    expect(s.money).toBe(START_MONEY - SPECS.chair.cost);
+    expect(income(s)).toBe(1);
+    run(s, 1);
+    expect(s.guests.map((g) => g.mood)).toEqual(['coming']);
+    while (s.guests[0].mood !== 'seated') step(s);
+    expect(income(s)).toBe(1.5);
+    expect(s.tick).toBeLessThan(6 * TPS);
+    s.effects.length = 0;
+    run(s, 4);
+    expect(s.effects).toContainEqual({ type: 'pay', tile: CENTRE + 1, amount: 2 });
+  });
+
+  it('pays double for chairs that face a table, and turns them by itself', () => {
+    const s = newSiege(1);
+    s.spawnDebt = -100;
+    s.money = 1000;
+    place(s, 'chair', 41);
+    place(s, 'table', 42);
+    place(s, 'chair', 43);
+    place(s, 'chair', 42 + COLS);
+    place(s, 'chair', 42 - COLS, 0);
+    expect([41, 43, 42 + COLS, 42 - COLS].map((t) => s.buildings[t]!.facing)).toEqual([0, 2, 3, 0]);
+    run(s, 12);
+    expect(income(s)).toBe(1 + (3 * 4 + 2) / 4);
+    expect(turn(s, 42 - COLS)).toBeNull();
+    expect(income(s)).toBe(1 + 4);
+    s.buildings[42]!.overrun = true;
+    expect(income(s)).toBe(1 + 2);
+    expect(turn(s, 42)).toMatch(/all sides/);
+  });
+
+  it('sends guests home from a dirty chair, and back once it is clean', () => {
+    const s = newSiege(1);
+    s.spawnDebt = -1000;
+    place(s, 'chair', 41);
+    run(s, 10);
+    expect(income(s)).toBe(1.5);
+    s.buildings[41]!.hp = SPECS.chair.hp * 0.3;
+    step(s);
+    expect([income(s), s.guests[0].mood]).toEqual([1, 'leaving']);
+    run(s, 8);
+    expect(s.guests).toHaveLength(0);
+    turn(s, 41);
+    scrub(s, 41);
+    expect(s.buildings[41]!.facing).toBe(1);
+    run(s, 10);
+    expect(income(s)).toBe(1.5);
+  });
+
+  it('slows pigeons near strips, but only while the strips work', () => {
+    const way = (setup: (s: Siege) => void): number => {
+      const s = newSiege(1);
+      s.spawnDebt = -100;
+      s.money = 1000;
+      place(s, 'strips', CENTRE - 5 - COLS);
+      setup(s);
+      pigeonAt(s, 3.5, 6.5);
+      const { x, y } = s.pigeons[0];
+      run(s, 1);
+      return Math.hypot(s.pigeons[0].x - x, s.pigeons[0].y - y);
+    };
+    const free = way((s) => void (s.buildings[CENTRE - 5 - COLS]!.overrun = true));
+    expect(free).toBeCloseTo(1.1, 1);
+    expect(way(() => {})).toBeCloseTo(free / 2, 1);
+  });
+
+  it('sprays only the line a hose is turned to', () => {
+    const s = newSiege(1);
+    s.spawnDebt = -100;
+    s.money = 1000;
+    place(s, 'hose', 2 + 2 * COLS, 0);
+    for (const [x, y] of [[4.5, 2.5], [6.5, 2.5], [2.5, 6.5], [9.5, 2.5]]) pigeonAt(s, x, y, 'fat');
+    s.buildings[2 + 2 * COLS]!.timer = 100;
+    step(s);
+    expect(s.pigeons.map((p) => p.nerve)).toEqual([37, 37, 45, 45]);
+    turn(s, 2 + 2 * COLS);
+    s.buildings[2 + 2 * COLS]!.timer = 100;
+    step(s);
+    expect(s.pigeons.map((p) => p.nerve)).toEqual([37, 37, 37, 45]);
+  });
+
+  it('lets the cat nap, scare the thickest crowd and nap again', () => {
+    const s = newSiege(1);
+    s.spawnDebt = -100;
+    s.money = 1000;
+    place(s, 'cat', 9 + 2 * COLS);
+    const cat = s.buildings[9 + 2 * COLS]!.cat!;
+    run(s, 4.5);
+    pigeonAt(s, 7.5, 2.5);
+    for (let i = 0; i < 4; i++) pigeonAt(s, 12.5, 2.5);
+    expect(s.scared).toBe(0);
+    run(s, 2);
+    expect(s.scared).toBe(4);
+    s.pigeons = [];
+    run(s, 2);
+    expect([cat.mood, cat.x, cat.y]).toEqual(['nap', 0, 0]);
   });
 
   it('refuses taken tiles and empty pockets', () => {
     const s = newSiege(1);
-    s.money = 50;
+    s.money = 40;
     expect(place(s, 'chair', CENTRE)).toMatch(/already/);
-    expect(place(s, 'table', 0)).toMatch(/Not enough/);
-    expect(s.money).toBe(50);
+    expect(place(s, 'sprinkler', 0)).toMatch(/Not enough/);
+    expect(s.money).toBe(40);
   });
 
   it('leads pigeons around a planter, and through a closed ring', () => {
@@ -65,6 +158,9 @@ describe('siege', () => {
     const s = newSiege(1);
     const tile = 20;
     place(s, 'chair', tile);
+    run(s, 9);
+    expect(income(s)).toBe(1.5);
+    s.pigeons = [];
     s.buildings[tile]!.hp = 0.01;
     pigeonAt(s, 2.5, 1.5);
     run(s, 0.1);
@@ -76,7 +172,6 @@ describe('siege', () => {
     expect(s.pigeons).toHaveLength(1);
     expect(scrub(s, tile)).toBeNull();
     expect(s.buildings[tile]!.overrun).toBe(false);
-    expect(income(s)).toBe(1.5);
   });
 
   it('scares pigeons off with a sprinkler and with a clap, but not twice at once', () => {

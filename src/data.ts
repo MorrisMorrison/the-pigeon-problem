@@ -1,16 +1,25 @@
 export const TPS = 20;
 
 /** The core is what the level is about: breakfast first, later the place defended before. */
-export type Kind = 'core' | 'chair' | 'table' | 'planter' | 'owl' | 'sprinkler' | 'radio';
+export type Kind = 'core' | 'chair' | 'table' | 'strips' | 'owl' | 'sprinkler' | 'hose' | 'planter' | 'cat' | 'radio';
 export type Buildable = Exclude<Kind, 'core'>;
 export type Side = 'north' | 'east' | 'south' | 'west';
 
+/** Right, down, left, up. */
+export type Facing = 0 | 1 | 2 | 3;
+export const AHEAD: Record<Facing, [dx: number, dy: number]> = { 0: [1, 0], 1: [0, 1], 2: [-1, 0], 3: [0, -1] };
+
 export interface Spec {
   name: string;
-  hint: string;
+  /** What it does, for the info panel. */
+  about: string;
   cost: number;
   /** How much dirt it can take before it is overrun. */
   hp: number;
+  /** Overrun furniture becomes a roost, and only furniture counts for cleanliness. */
+  furniture: boolean;
+  /** Can be turned. */
+  turns: boolean;
   /** Money every PAY_EVERY seconds. */
   pay: number;
   /** Range in tiles. 0 means it does not defend. */
@@ -19,21 +28,37 @@ export interface Spec {
   hit: number;
   /** Seconds between hits. */
   every: number;
-  /** Hits every pigeon in range instead of the nearest one. */
-  all: boolean;
 }
 
-const plain = { pay: 0, radius: 0, hit: 0, every: 0, all: false };
+const plain = { furniture: false, turns: false, pay: 0, radius: 0, hit: 0, every: 0 };
 
 export const SPECS: Record<Kind, Spec> = {
-  core: { ...plain, name: 'Core', hint: '', cost: 0, hp: 200, pay: 4 },
-  chair: { ...plain, name: 'Chair', hint: 'Pays 2 every 4 s', cost: 30, hp: 40, pay: 2 },
-  table: { ...plain, name: 'Café table', hint: 'Pays 6 every 4 s', cost: 100, hp: 60, pay: 6 },
-  planter: { ...plain, name: 'Planter', hint: 'Blocks the way', cost: 8, hp: 100 },
-  owl: { ...plain, name: 'Plastic owl', hint: 'Unsettles all close by', cost: 45, hp: 60, radius: 1.9, hit: 2, every: 0.5, all: true },
-  sprinkler: { ...plain, name: 'Sprinkler', hint: 'Long range, one at a time', cost: 60, hp: 45, radius: 4, hit: 5, every: 0.5 },
-  radio: { ...plain, name: 'Radio', hint: 'Scares a whole crowd', cost: 170, hp: 60, radius: 3, hit: 8, every: 2.5, all: true },
+  core: { ...plain, name: 'Core', about: '', cost: 0, hp: 200, pay: 4 },
+  chair: { ...plain, name: 'Chair', about: 'A guest sits down and pays. Facing a table, they order twice as much.', cost: 30, hp: 40, pay: 2, furniture: true, turns: true },
+  table: { ...plain, name: 'Table', about: 'Pays nothing by itself, but doubles every chair that faces it.', cost: 30, hp: 60, furniture: true },
+  strips: { ...plain, name: 'Strips', about: 'Flutter in the wind. Pigeons close by walk at half speed.', cost: 20, hp: 40, radius: 2.5 },
+  owl: { ...plain, name: 'Plastic owl', about: 'Stares. Unsettles every pigeon close by, all the time.', cost: 45, hp: 60, radius: 1.9, hit: 3, every: 0.5 },
+  sprinkler: { ...plain, name: 'Sprinkler', about: 'Long range, but only one pigeon at a time.', cost: 50, hp: 45, radius: 4, hit: 5, every: 0.5 },
+  hose: { ...plain, name: 'Garden hose', about: 'Sprays everyone in a straight line. Turn it towards the crowd.', cost: 80, hp: 50, radius: 5, hit: 8, every: 0.6, turns: true },
+  planter: { ...plain, name: 'Planter', about: 'Blocks the way. Pigeons walk around it if they can.', cost: 8, hp: 100 },
+  cat: { ...plain, name: 'Cat', about: 'Naps, then runs into the thickest crowd, scares everyone there and naps again.', cost: 110, hp: 60, radius: 5, hit: 15, every: 5 },
+  radio: { ...plain, name: 'Radio', about: 'Scares a whole crowd at once with the shipping forecast.', cost: 170, hp: 60, radius: 3, hit: 8, every: 2.5 },
 };
+
+/** Pigeons near strips walk this much slower. */
+export const SLOW = 0.5;
+/** Half the width of the hose's jet, in tiles. */
+export const JET = 0.7;
+/** How far around itself a cat scares, and how fast it runs. */
+export const POUNCE = 1.8;
+export const CAT_RUN = 6;
+
+/** Facing a table multiplies what a chair pays. */
+export const AT_TABLE = 2;
+/** Guests leave a chair that is less clean than this. */
+export const TOO_DIRTY = 0.35;
+export const GUEST_WALK = 2.5;
+export const GUEST_FLEE = 4;
 
 export const PAY_EVERY = 4;
 /** What a perfectly clean earlier place adds to the pay of the core. */

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { gate, isWall, LEVELS } from '../src/levels';
-import { flowField, newSiege } from '../src/sim';
+import { flowField } from '../src/paths';
+import { newSiege } from '../src/sim';
 
 it('numbers the levels 1, 2, ... in order', () => {
   expect(LEVELS.map((l) => l.id)).toEqual(LEVELS.map((_, i) => i + 1));

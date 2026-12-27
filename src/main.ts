@@ -1,13 +1,15 @@
 import './style.css';
-import { SPECS, TPS, WARNING, type Buildable } from './data';
+import { AT_TABLE, CLAP_EVERY, PAY_EVERY, SELL_SHARE, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
 import { hint } from './hints';
 import { LEVELS, type Level } from './levels';
 import { load, openLevels, record, save, type Progress, type Store } from './progress';
-import { corePicture, draw, drawZoom, frame, TILE, type Places, type Shown } from './render';
-import { clap, cleanliness, income, isNest, newSiege, nextFlock, place, scrub, scrubCost, seconds, sell, step, type Siege } from './sim';
+import { inviting } from './guests';
+import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
+import { atTable, clap, cleanliness, income, isNest, newSiege, nextFlock, payOf, place, scrub, scrubCost, seconds, sell, step, towardsTable, turn, type Building, type Siege } from './sim';
 import { sharpScale, ZOOM_SECONDS, zoomCamera } from './zoom';
 
-type Tool = Buildable | 'clap' | 'scrub' | 'sell';
+type Action = 'clap' | 'scrub' | 'sell' | 'turn';
+type Tool = Buildable | Action;
 
 const find = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const canvas = find<HTMLCanvasElement>('scene');
@@ -30,6 +32,10 @@ let siege: Siege;
 let phase: 'intro' | 'running' | 'over' | 'zoom' = 'intro';
 let before: HTMLCanvasElement | null = null;
 let tool: Tool = 'chair';
+/** Under the mouse in the item bar, and therefore explained. */
+let peek: Tool | null = null;
+/** Which way the next item faces, once the player has turned it. */
+let turned: Facing | null = null;
 let paused = false;
 let speed = 1;
 let hover: { tile: number; x: number; y: number } | null = null;
@@ -40,47 +46,73 @@ let debt = 0;
 let zoomed = 0;
 let lastTime = 0;
 
-const tools = (): Tool[] => ['clap', ...siege.level.items, 'scrub', 'sell'];
+const ACTIONS: Record<Action, { name: string; key: string; about: string }> = {
+  clap: { name: 'Clap', key: 'C', about: 'Free. Scares every pigeon in the circle, then your hands need a moment. A right-click picks it as well.' },
+  scrub: { name: 'Scrub', key: 'S', about: 'Makes a dirty item clean again. Hold the button to scrub several.' },
+  sell: { name: 'Sell', key: 'X', about: 'Gives half the price back.' },
+  turn: { name: 'Turn', key: 'R', about: 'Turns chairs and hoses. R or the mouse wheel do it without picking this first.' },
+};
+const isAction = (id: Tool): id is Action => id in ACTIONS;
 
-function button(label: string, detail: string, onClick: () => void): HTMLButtonElement {
+function button(label: string, onClick: () => void): HTMLButtonElement {
   const el = document.createElement('button');
   el.type = 'button';
   el.textContent = label;
-  if (detail) {
-    const small = document.createElement('small');
-    small.textContent = detail;
-    el.append(small);
-  }
   el.addEventListener('click', onClick);
+  return el;
+}
+
+/** Adds a small element with a text. */
+function add(parent: HTMLElement, tag: string, text: string, className = ''): HTMLElement {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  el.className = className;
+  parent.append(el);
   return el;
 }
 
 function pick(next: Tool): void {
   tool = next;
+  turned = null;
   message = '';
   controls();
 }
 
+function slot(id: Tool, key: string): HTMLButtonElement {
+  const el = button('', () => pick(id));
+  el.className = 'slot';
+  el.dataset.tool = id;
+  el.setAttribute('aria-pressed', String(tool === id));
+  add(el, 'kbd', key);
+  el.append(icon(id));
+  add(el, 'span', isAction(id) ? ACTIONS[id].name : SPECS[id].name.replace('Plastic owl', 'Owl').replace('Garden hose', 'Hose'));
+  add(el, 'b', isAction(id) ? '' : String(SPECS[id].cost));
+  el.addEventListener('pointerenter', () => (peek = id));
+  el.addEventListener('pointerleave', () => (peek = null));
+  return el;
+}
+
 /** Rebuilds the buttons. Only called when a choice changes, so that no click gets lost. */
 function controls(): void {
-  const texts: Record<'clap' | 'scrub' | 'sell', [string, string]> = {
-    clap: ['Clap', 'Free. Scares all in the circle'],
-    scrub: ['Scrub', 'Makes a dirty item clean'],
-    sell: ['Sell', 'Half the price back'],
-  };
+  peek = null;
+  const { items } = siege.level;
+  const groups: [string, HTMLButtonElement[]][] = [
+    ['Guests', items.filter((id) => SPECS[id].furniture).map((id) => slot(id, String(items.indexOf(id) + 1)))],
+    ['Defence', items.filter((id) => !SPECS[id].furniture).map((id) => slot(id, String(items.indexOf(id) + 1)))],
+    ['Actions', (Object.keys(ACTIONS) as Action[]).map((id) => slot(id, ACTIONS[id].key))],
+  ];
   find('tools').replaceChildren(
-    ...tools().map((id, i) => {
-      const [name, detail] =
-        id === 'clap' || id === 'scrub' || id === 'sell' ? texts[id] : [`${SPECS[id].name} · ${SPECS[id].cost}`, SPECS[id].hint];
-      const el = button(`${i + 1} ${name}`, detail, () => pick(id));
-      el.dataset.tool = id;
-      el.setAttribute('aria-pressed', String(tool === id));
-      return el;
+    ...groups.map(([title, slots]) => {
+      const group = document.createElement('section');
+      group.className = 'group panel';
+      add(group, 'small', title);
+      add(group, 'div', '').append(...slots);
+      return group;
     }),
   );
   find('wave').replaceChildren(
-    button(paused ? 'Continue (space)' : 'Pause (space)', '', togglePause),
-    button(speed === 1 ? 'Double speed' : 'Normal speed', '', () => {
+    button(paused ? 'Continue (space)' : 'Pause (space)', togglePause),
+    button(speed === 1 ? 'Double speed' : 'Normal speed', () => {
       speed = 3 - speed;
       controls();
     }),
@@ -101,7 +133,7 @@ function card(title: string, lines: string[], buttons: [label: string, onClick: 
     p.textContent = line;
     return p;
   });
-  find('card').replaceChildren(heading, ...texts, ...buttons.map(([label, onClick]) => button(label, '', onClick)));
+  find('card').replaceChildren(heading, ...texts, ...buttons.map(([label, onClick]) => button(label, onClick)));
 }
 
 /** Everything about a level except its letter. */
@@ -115,10 +147,12 @@ function prepare(level: Level): void {
   message = '';
   hover = null;
   tool = 'chair';
+  turned = null;
   canvas.width = frame(level).width;
   canvas.height = frame(level).height;
-  resize();
   controls();
+  resize();
+  timeline();
 }
 
 const places = (): Places => Object.fromEntries(Object.entries(progress).map(([id, best]) => [id, best.place]));
@@ -178,32 +212,125 @@ function clock(): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
+/** Marks every flock of the level on the line of the day. */
+function timeline(): void {
+  const { end, flocks } = siege.level;
+  find('line').querySelectorAll('span').forEach((el) => el.remove());
+  for (const { at, size } of flocks) add(find('line'), 'span', String(size)).style.left = `${(at / end) * 100}%`;
+}
+
+/** Changing only what is different keeps the page quiet. */
+function write(id: string, text: string): void {
+  if (find(id).textContent !== text) find(id).textContent = text;
+}
+
+const colour = (share: number): string => (share > 0.5 ? '#7fe0a0' : share > 0.25 ? '#ffc75a' : '#ff5a3c');
+
+type Row = [label: string, value: string];
+
+/** What the info panel says about something that could be built or done. */
+function describe(id: Tool): { title: string; about: string; rows: Row[]; tip: string } {
+  if (isAction(id)) return { title: ACTIONS[id].name, about: ACTIONS[id].about, rows: [], tip: '' };
+  const { name, about, cost, pay, radius, every, hit, turns } = SPECS[id];
+  const rows: Row[] = [['Price', String(cost)]];
+  if (pay) rows.push(['Pays', `${pay} every ${PAY_EVERY} s`], ['At a table', `${pay * AT_TABLE} every ${PAY_EVERY} s`]);
+  if (radius) rows.push(['Reach', `${radius} tiles`]);
+  if (hit) rows.push(['Works', `every ${every} s`]);
+  return { title: name, about, rows, tip: turns ? 'R or the mouse wheel turns it.' : '' };
+}
+
+/** What it says about something that is already there. */
+function inspect(b: Building, tile: number): ReturnType<typeof describe> {
+  const spec = SPECS[b.kind];
+  const share = Math.max(0, b.hp) / spec.hp;
+  if (b.kind === 'core') {
+    return { title: siege.level.core, about: 'If this is overrun, the level is lost. It recovers by itself once it is left alone.', rows: [['Clean', percent(share)], ['Pays', `${siege.corePay} every ${PAY_EVERY} s`]], tip: '' };
+  }
+  if (isNest(b)) {
+    return { title: 'A nest', about: 'Building management takes in the eggs and is not pleased.', rows: [['Clearing it costs', String(scrubCost(b))]], tip: '' };
+  }
+  const rows: Row[] = [['Clean', b.overrun ? 'overrun' : percent(share)]];
+  if (share < 1) rows.push(['Scrubbing costs', String(scrubCost(b))]);
+  if (b.kind === 'chair') {
+    rows.push(['Guest', b.seated ? 'seated' : inviting(b) ? 'on the way' : 'refuses to sit here']);
+    if (b.seated) rows.push(['Pays', `${payOf(siege, tile)} every ${PAY_EVERY} s`]);
+    if (!atTable(siege, tile, b.facing)) return { title: spec.name, about: 'Turn it towards a table and it pays double.', rows, tip: '' };
+  }
+  if (!b.overrun) rows.push(['Sells for', String(Math.floor(spec.cost * SELL_SHARE))]);
+  return { title: spec.name, about: spec.about, rows, tip: '' };
+}
+
+let shownInfo = '';
+function info(): void {
+  const b = hover && siege.buildings[hover.tile];
+  const text = peek ? describe(peek) : b ? inspect(b, hover!.tile) : describe(tool);
+  const key = JSON.stringify(text);
+  if (key === shownInfo) return;
+  shownInfo = key;
+  const panel = find('info');
+  panel.replaceChildren();
+  add(panel, 'h3', text.title);
+  add(panel, 'p', text.about);
+  for (const [label, value] of text.rows) {
+    const row = add(panel, 'div', '');
+    add(row, 'span', label);
+    add(row, 'b', value);
+  }
+  if (text.tip) add(panel, 'p', text.tip, 'tip');
+}
+
 function status(): void {
   const { level } = siege;
+  const now = seconds(siege);
   const next = nextFlock(siege);
-  const wait = next ? Math.ceil(next.at - seconds(siege)) : 0;
+  const wait = next ? Math.ceil(next.at - now) : 0;
   const flock = next
     ? wait <= WARNING
       ? `${next.size} from the ${next.sides.length === 4 ? 'whole sky' : next.sides.join(' and ')} in ${wait} s`
-      : `Next flock in ${wait} s`
-    : `Hold out ${Math.ceil(level.end - seconds(siege))} s`;
-  const clean = Math.ceil((siege.buildings[siege.core]!.hp / SPECS.core.hp) * 100);
-  const text = `${clock()} · Money ${siege.money} (+${income(siege).toFixed(1)}/s) · ${level.core} ${clean}% · ${flock}`;
-  if (find('stats').textContent !== text) find('stats').textContent = text;
+      : `next flock in ${wait} s`
+    : `hold out ${Math.ceil(level.end - now)} s`;
+  const share = Math.max(0, siege.buildings[siege.core]!.hp) / SPECS.core.hp;
+  write('money', String(siege.money));
+  write('income', `+${income(siege).toFixed(1)}/s`);
+  write('clock', `${level.name} · ${clock()} · ${flock}`);
+  write('core', `${level.core} ${Math.ceil(share * 100)}%`);
+  find('left').style.width = `${share * 100}%`;
+  find('left').style.background = colour(share);
+  find('passed').style.width = `calc(${Math.min(1, now / level.end) * 100}% - 2px)`;
+  find('line').querySelectorAll('span').forEach((el, i) => el.classList.toggle('past', level.flocks[i].at <= now));
 
-  const under = hover && siege.buildings[hover.tile];
-  const about =
-    under && under.kind !== 'core' && under.hp < SPECS[under.kind].hp
-      ? isNest(under)
-        ? `A nest. Clearing it costs ${scrubCost(under)}. Building management takes in the eggs and is not pleased.`
-        : `${SPECS[under.kind].name}: scrubbing costs ${scrubCost(under)}.`
-      : '';
-  const line = phase !== 'running' ? '' : message || about || hint(siege) || (paused ? 'Paused. You can still build.' : '');
-  if (find('message').textContent !== line) find('message').textContent = line;
-  for (const el of find('tools').children as HTMLCollectionOf<HTMLElement>) {
-    const cost = SPECS[el.dataset.tool as Buildable]?.cost ?? 0;
-    el.style.opacity = siege.money < cost ? '0.5' : '1';
+  const news = next && wait <= WARNING ? `Building management reports ${next.size} pigeons approaching. Please remain seated.` : 'Building management has nothing to report.';
+  write('message', phase === 'running' ? message || (paused ? 'Paused. You can still build.' : hint(siege) || news) : 'Building management wishes you a pleasant stay.');
+  for (const el of find('tools').querySelectorAll<HTMLElement>('.slot')) {
+    const id = el.dataset.tool as Tool;
+    if (!isAction(id)) el.classList.toggle('poor', siege.money < SPECS[id].cost);
+    if (id !== 'clap') continue;
+    const left = (siege.clapReady - siege.tick) / TPS;
+    const text = left > 0 ? `${Math.min(CLAP_EVERY, left).toFixed(1)} s` : 'ready';
+    if (el.lastElementChild!.textContent !== text) el.lastElementChild!.textContent = text;
   }
+  info();
+}
+
+/** Which way the item in hand would face on the tile under the mouse. */
+function facing(): Facing {
+  if (turned !== null) return turned;
+  if (tool === 'chair') return (hover && towardsTable(siege, hover.tile)) ?? 0;
+  // The first pigeons come from below.
+  return tool === 'hose' ? 1 : 0;
+}
+
+/** Turns what is under the mouse, or else what is in hand. False if there is nothing to turn. */
+function rotate(by: 1 | -1): boolean {
+  if (phase !== 'running') return false;
+  const b = hover && siege.buildings[hover.tile];
+  if (b && SPECS[b.kind].turns) {
+    turn(siege, hover!.tile, by);
+    return true;
+  }
+  if (isAction(tool) || !SPECS[tool].turns) return false;
+  turned = ((facing() + by + 4) % 4) as Facing;
+  return true;
 }
 
 function point(event: PointerEvent): typeof hover {
@@ -224,8 +351,14 @@ function use(dragging: boolean): void {
   }
   // Dragging is for rows of planters and for scrubbing, and skips what does not fit.
   if (dragging && tool !== 'planter' && tool !== 'scrub') return;
+  const { tile } = hover;
   const problem =
-    tool === 'scrub' ? scrub(siege, hover.tile) : tool === 'sell' ? sell(siege, hover.tile) : place(siege, tool, hover.tile);
+    tool === 'scrub' ? scrub(siege, tile)
+    : tool === 'sell' ? sell(siege, tile)
+    : tool === 'turn' ? turn(siege, tile)
+    : place(siege, tool, tile, facing());
+  // The next chair finds its table by itself again. A hose keeps its direction.
+  if (tool === 'chair' && !problem) turned = null;
   if (dragging) return;
   message = problem ?? '';
   messageAge = 0;
@@ -251,14 +384,21 @@ canvas.addEventListener('contextmenu', (event) => {
   event.preventDefault();
   pick('clap');
 });
+canvas.addEventListener('wheel', (event) => {
+  if (rotate(event.deltaY > 0 ? 1 : -1)) event.preventDefault();
+}, { passive: false });
 window.addEventListener('keydown', (event) => {
+  // Leaves the browser's own shortcuts alone, such as reloading.
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.code === 'Space') {
     if (phase !== 'running') return;
     event.preventDefault();
     if (!event.repeat) togglePause();
     return;
   }
-  const chosen = tools()[Number(event.key) - 1];
+  const key = event.key.toUpperCase();
+  if (key === 'R' && rotate(1)) return;
+  const chosen = siege.level.items[Number(key) - 1] ?? (Object.keys(ACTIONS) as Action[]).find((id) => ACTIONS[id].key === key);
   if (chosen) pick(chosen);
 });
 document.addEventListener('visibilitychange', () => {
@@ -266,10 +406,13 @@ document.addEventListener('visibilitychange', () => {
 });
 
 function resize(): void {
-  // Large windows show more, but never larger than three times. The controls need about 210 pixels.
-  const height = Math.max(640, window.innerHeight - 210);
-  const room = Math.min(3, find('stage').clientWidth / canvas.width, height / canvas.height);
-  const scale = sharpScale(room, window.devicePixelRatio);
+  const wide = document.querySelector('main')!.clientWidth - 24;
+  const high = Math.max(860, window.innerHeight);
+  // The panel goes beside the picture unless the picture gets larger without it. Never more than three times.
+  const size = (w: number, h: number): number => sharpScale(Math.min(3, w / canvas.width, h / canvas.height), window.devicePixelRatio);
+  const [beside, below] = [size(wide - 300, high - 200), size(wide, Math.max(640, high - 390))];
+  find('middle').classList.toggle('beside', beside >= below && wide > 760);
+  const scale = Math.max(beside, below);
   canvas.style.width = `${canvas.width * scale}px`;
   canvas.style.height = `${canvas.height * scale}px`;
 }
@@ -305,10 +448,18 @@ function loop(time: number): void {
   } else {
     const next = nextFlock(siege);
     const warning = phase === 'running' && next && next.at - seconds(siege) <= WARNING ? next.sides : [];
-    draw(ctx, { siege, effects, hover: phase === 'running' ? hover : null, tool, warning, time: time / 1000, before });
+    draw(ctx, { siege, effects, hover: phase === 'running' ? hover : null, tool, facing: facing(), warning, time: time / 1000, before });
   }
   status();
   requestAnimationFrame(loop);
+}
+
+function coin(): HTMLCanvasElement {
+  const small = document.createElement('canvas');
+  small.width = 9;
+  small.height = 9;
+  small.getContext('2d')!.drawImage(icon('coin'), -5, -6);
+  return small;
 }
 
 function leave(elapsed: number): void {
@@ -320,5 +471,6 @@ function leave(elapsed: number): void {
   }
 }
 
+find('purse').prepend(coin());
 open(openLevels(progress).at(-1)!);
 requestAnimationFrame(loop);

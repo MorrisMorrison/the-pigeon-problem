@@ -17,6 +17,8 @@ export interface Level {
   rows: number;
   /** Scenery around the field, in tiles. Must come to whole pixels. Nothing can be built there. */
   margin?: { top: number; side: number; bottom: number };
+  /** Column and row where guests come in. */
+  door: [number, number];
   /** Column and row of the core. */
   centre: [number, number];
   /** Seconds to hold out. One second is one minute on the clock. */
@@ -46,12 +48,13 @@ export const LEVELS: Level[] = [
     cols: 11,
     rows: 7,
     margin: { top: 3, side: 2, bottom: 3 },
+    door: [5, 0],
     centre: [5, 2],
     end: 240,
-    startMoney: 120,
-    items: ['chair', 'sprinkler'],
+    startMoney: 150,
+    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose'],
     sides: ['south'],
-    trickle: [0.06, 0.25],
+    trickle: [0.06, 0.2],
     special: [],
     flocks: [
       { at: 60, size: 5, sides: 1 },
@@ -61,7 +64,7 @@ export const LEVELS: Level[] = [
     floor: 'balcony',
     intro: [
       'Breakfast is served on the balcony. Defend it until 12:00. The pigeons have been informed.',
-      'Chairs bring paying guests. That money buys sprinklers.',
+      'Every clean chair brings a guest, and guests pay. Facing a table they order twice as much. That money buys your defences.',
       'Anything that gets overrun stops working, and an overrun chair sends out more pigeons. Scrub it to win it back.',
     ],
     won: 'The balcony is yours. Building management notes that you also have a roof.',
@@ -74,24 +77,25 @@ export const LEVELS: Level[] = [
     cols: 19,
     rows: 13,
     margin: { top: 1.5, side: 2, bottom: 0.5 },
+    door: [9, 0],
     centre: [9, 6],
     end: 360,
-    startMoney: 130,
-    items: ['chair', 'table', 'sprinkler', 'owl', 'planter'],
+    startMoney: 200,
+    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat'],
     sides: ['north', 'east', 'south', 'west'],
-    trickle: [0.25, 0.4],
+    trickle: [0.2, 0.32],
     special: [{ breed: 'fat', from: 150, share: 0.08 }],
     flocks: [
       { at: 60, size: 8, sides: 1 },
       { at: 120, size: 18, sides: 1 },
-      { at: 180, size: 32, sides: 1 },
-      { at: 240, size: 50, sides: 2 },
-      { at: 300, size: 85, sides: 4 },
+      { at: 180, size: 36, sides: 1 },
+      { at: 240, size: 65, sides: 2 },
+      { at: 300, size: 120, sides: 4 },
     ],
     floor: 'roof',
     intro: [
       'Your balcony is now one small part of the roof terrace. Defend it until 14:00.',
-      'New: café tables pay more than chairs, owls unsettle everyone close by, and planters block the way.',
+      'New: planters block the way, and a cat has moved in. It mostly naps.',
       'Up here they come from all sides. Some of them have been eating well.',
     ],
     won: 'The roof terrace is yours. Building management is reviewing its opinion of you.',
@@ -104,12 +108,13 @@ export const LEVELS: Level[] = [
     cols: 23,
     rows: 15,
     margin: { top: 2, side: 2, bottom: 1 },
+    door: [5, 0],
     centre: [11, 7],
     end: 420,
-    startMoney: 180,
-    items: ['chair', 'table', 'sprinkler', 'owl', 'planter', 'radio'],
+    startMoney: 280,
+    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio'],
     sides: ['north', 'east', 'south', 'west'],
-    trickle: [0.25, 0.3],
+    trickle: [0.2, 0.25],
     special: [
       { breed: 'fat', from: 150, share: 0.08 },
       { breed: 'builder', from: 60, share: 0.25 },

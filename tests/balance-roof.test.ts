@@ -1,0 +1,5 @@
+import { LEVELS } from '../src/levels';
+import { balance } from './balance';
+import { ORDINARY } from './player';
+
+balance(LEVELS[1], { person: ORDINARY, people: 9, oneSided: 4, idle: 30 });

@@ -4,6 +4,8 @@ A small browser game about a breakfast, its furniture, and the pigeons who disag
 
 So far there are three levels: the balcony, the roof terrace and the courtyard.
 
+Guests sit on clean chairs and pay, twice as much when the chair faces a table. Keys 1 to 9 pick items, C claps, S scrubs, X sells, R or the mouse wheel turns, space pauses.
+
 ## Play
 
 ```
@@ -16,6 +18,6 @@ Then open `dist/index.html` with a double-click. It needs no server and no inter
 ## Develop
 
 - `npm test` runs all tests, including simulated players that check the balance.
-- Items and pigeons are in `src/data.ts`, levels in `src/levels.ts`.
+- Items and pigeons are in `src/data.ts`, levels in `src/levels.ts`, pictures in `src/art.ts`.
 - Design: `docs/superpowers/specs/`. Plans: `docs/superpowers/plans/`.
 - The earlier, calm version is on the branch `stage-1-prototype`.

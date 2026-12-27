@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import type { Level } from '../src/levels';
+import { seconds } from '../src/sim';
+import { play, playAs, type Person, type Style } from './player';
+
+const GAMES = 12;
+
+/**
+ * Checks how many of 12 games simulated players win. The first level forgives a
+ * beginner everything except doing nothing. Later ones expect an ordinary
+ * person who balances. Nothing is carried over from earlier levels.
+ * Each level has its own test file, so that they run at the same time.
+ */
+export function balance(level: Level, { person, people, oneSided, idle }: { person: Person; people: number; oneSided: number; idle: number }): void {
+  const games = (style: Style) => Array.from({ length: GAMES }, (_, i) => play(level, i + 1, style));
+  const wins = (style: Style): number => games(style).filter((s) => s.outcome === 'won').length;
+
+  describe(level.name, { timeout: 60000 }, () => {
+    it('is usually won by investing in furniture and defending it', () => {
+      expect(wins({ furniture: 0.5, claps: true })).toBeGreaterThanOrEqual(9);
+      expect(wins({ furniture: 0.65, claps: true })).toBeGreaterThanOrEqual(9);
+    });
+
+    it('can be won at the speed of a person', () => {
+      const won = Array.from({ length: GAMES }, (_, i) => playAs(person, level, i + 1)).filter((s) => s.outcome === 'won');
+      expect(won.length).toBeGreaterThanOrEqual(people);
+    });
+
+    it('is never won by clapping alone', () => {
+      expect(wins({ furniture: 0, claps: true, builds: false })).toBe(0);
+    });
+
+    it('does not reward only furniture or only defences, except in the first level', () => {
+      expect(wins({ furniture: 2, claps: true })).toBeLessThanOrEqual(oneSided);
+      expect(wins({ furniture: 0, claps: true })).toBeLessThanOrEqual(oneSided);
+    });
+
+    it('gives a player who does nothing some time to understand', () => {
+      for (const s of games({ furniture: 0, claps: false, builds: false })) expect(seconds(s)).toBeGreaterThan(idle);
+    });
+  });
+}

@@ -38,11 +38,16 @@ All numbers are starting values, to be tuned by playing and by simulated players
 | Build | Any free tile. Costs money at once and works at once. |
 | Scrub | Makes an item fully clean again for 40% of its price, at least 4 |
 | Sell | Returns half the price. Not possible for the protected tile or anything overrun. |
+| Turn | Turns a chair or a hose by a quarter: R, the mouse wheel or the button. Free. |
 | Clap | Free. Scares every pigeon within 1.8 tiles of the mouse, then needs 2 seconds. |
 
 ## 3. Money and dirt
 
-- Working furniture pays every 4 seconds, with a visible coin. The protected tile pays too.
+- Only guests and the protected tile pay, every 4 seconds, with a visible number.
+- Every chair that is at least 35% clean attracts one guest. Guests come in through the door, walk around things and sit down. A chair pays only while its guest sits.
+- A chair that faces a working table pays double. New chairs turn towards a table by themselves, and so do waiting chairs when a table arrives.
+- If a chair gets too dirty, its guest leaves. A new one comes once it is scrubbed. Pigeons and guests ignore each other.
+- Tables pay nothing themselves but count as furniture: overrun, they are roosts too.
 - A pigeon next to an item soils it. When an item is completely dirty it is **overrun** and stops working.
 - Overrun furniture becomes a **roost** and sends out a pigeon every 5 seconds until scrubbed.
 - Overrun defences stand idle until scrubbed. Overrun planters are gone.
@@ -52,10 +57,13 @@ All numbers are starting values, to be tuned by playing and by simulated players
 
 | Item | Cost | What it does | From level |
 |---|---|---|---|
-| Chair | 30 | Pays 2 every 4 s | 1 |
-| Sprinkler | 60 | Long range, one pigeon at a time | 1 |
-| Café table | 100 | Pays 6 every 4 s | 2 |
-| Plastic owl | 45 | Short range, unsettles all pigeons close by | 2 |
+| Chair | 30 | A guest pays 2 every 4 s, 4 at a table | 1 |
+| Table | 30 | Doubles every chair that faces it | 1 |
+| Strips | 20 | Pigeons within 2.5 tiles walk at half speed | 1 |
+| Plastic owl | 45 | Short range, unsettles all pigeons close by | 1 |
+| Sprinkler | 50 | Long range, one pigeon at a time | 1 |
+| Garden hose | 80 | Sprays everyone in a straight line of 5 tiles, in the direction it is turned | 1 |
+| Cat | 110 | Naps for 5 s, then runs into the thickest crowd within 5 tiles, scares everyone there and goes back to nap. Jumps over walls. | 2 |
 | Planter | 8 | Blocks the way. Pigeons walk around it, or through it if the detour is too long. | 2 |
 | Radio | 170 | Scares a whole crowd every 2.5 s | 3 |
 | Disinfectant | +80 on a sprinkler | Section 5, glowing pigeons. That sprinkler hits 20% less hard. | 4 |
@@ -92,15 +100,15 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 
 | | Place | Protects | Minutes | Pigeons come from | New |
 |---|---|---|---|---|---|
-| 1 | Balcony, 11 × 7 tiles | Breakfast | 4 | The railing side only | Chair, sprinkler, clap, scrub |
-| 2 | Roof terrace, 19 × 13 | The balcony | 6 | All sides | Café table, owl, planter, fat pigeons |
+| 1 | Balcony, 11 × 7 tiles | Breakfast | 4 | The railing side only | Chair, table, strips, owl, sprinkler, hose, clap, scrub |
+| 2 | Roof terrace, 19 × 13 | The balcony | 6 | All sides | Planter, cat, fat pigeons |
 | 3 | Courtyard, 23 × 15 | The terrace | 7 | Four gateways between walls | Radio, builders, nests, fixed walls |
 | 4 | District, 27 × 17 | The courtyard and three cafés | 8 | All sides | Glowing pigeons, disinfectant |
 | 5 | City, 31 × 19 | The district | 10 | All sides at once | Nothing new, but everything together, and one enormous last flock |
 
-- **Level 1 teaches the game.** It is small and forgiving. One-line hints appear when they matter: furniture pays, clap at the first pigeon, a sprinkler before the first flock, scrub what is overrun, three sprinklers before the last flock.
+- **Level 1 teaches the game.** It is small and forgiving. One-line hints appear when they matter: guests pay, a table doubles it, clap at the first pigeon, a sprinkler before the first flock, scrub what is overrun, four defences before the last flock.
 - **Level 3** has fixed walls that nothing can cross and nobody can build on, so narrow passages can be closed. Water, music and clapping reach over walls, and frightened pigeons fly over them.
-- **Level 4** is lost if the courtyard is overrun, or if all three cafés are overrun at the same moment. A single café can be won back by scrubbing for 60. Cafés pay like a café table.
+- **Level 4** is lost if the courtyard is overrun, or if all three cafés are overrun at the same moment. A single café can be won back by scrubbing for 60. Cafés pay 6 every 4 seconds.
 - After level 5 the game is finished, with a closing letter. All levels stay replayable.
 
 ## 7. Zooming out
@@ -121,11 +129,13 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 - Pixel art with 16-pixel tiles, scaled by whole numbers except while the camera moves. If the window is too small for that, the picture shrinks.
 - Everything inside the picture, numbers and circles included, is drawn in whole pixels, and display scaling in Windows is taken into account.
 - Each place is surrounded by scenery that cannot be built on. Balcony: the house with its door, the railing, the street below. Roof terrace: chimneys, solar panels, the stairs, a low wall. Courtyard: the four houses around it. Decoration inside the field is flat, because anything can be built there.
+- The top bar shows money, the day with every flock marked on it, and the state of the protected tile. The item bar shows pictures and prices in three groups. A panel explains whatever is picked or under the mouse. It sits beside the picture, or below it in narrow windows.
+- Keys: 1 to 9 pick items, C, S, X and R clap, scrub, sell and turn, space pauses, right-click picks clapping.
 - Large windows show the picture at up to three times its size.
 - Each place has its own floor and edges: balcony tiles and railing, roof gravel, courtyard cobbles, streets, city blocks.
 - Overrun items stand on purple. Radioactive things glow green. Flock warnings flash at the edge they come from.
 - Completely serious about a silly problem, in letters from the building management. Text is in English.
-- For a desktop window of 700 pixels or wider. Mouse alone is enough; keys 1 to 9, space and right-click are shortcuts.
+- For a desktop window of 700 pixels or wider. Mouse alone is enough.
 
 ## 9. Saving
 
@@ -159,7 +169,7 @@ When this version is built, the calm version's page and code are removed from th
 - **Simulated players**, for every level, with 0% carried over:
   - an attentive player who invests first wins most games
   - a slow person (one action every 3 seconds, imprecise) wins level 1 almost always, an ordinary one (every 1.5 seconds) wins most games of the later levels. These two set the difficulty: the first real player could not win a balcony tuned for the attentive one.
-  - from level 2 on, only furniture never wins, and neither does only defences. Level 1 forgives both.
+  - from level 2 on, only furniture never wins. Only defences wins at most a third of the games in level 2 and none in level 3. Level 1 forgives both.
   - doing nothing leaves at least 30 seconds, and 40 in level 1
   - clapping alone never wins
 - **Speed:** at least 60 frames per second with the largest flock of each level.

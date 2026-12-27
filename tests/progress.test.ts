@@ -23,7 +23,12 @@ it('survives saving and loading', () => {
   const progress = record({}, won());
   expect(save(store, progress)).toBe(true);
   expect(load(store)).toEqual({ progress, note: '' });
-  expect(progress[1].place).toContainEqual([3, 'chair', 1]);
+  expect(progress[1].place).toContainEqual([3, 'chair', 1, 0]);
+});
+
+it('still reads saves from before chairs could be turned', () => {
+  expect(parse('{"version":1,"best":{"1":{"clean":1,"place":[[3,"chair",1]]}}}')).not.toBeNull();
+  expect(parse('{"version":1,"best":{"1":{"clean":1,"place":[[3,"chair",1,7]]}}}')).toBeNull();
 });
 
 it('opens a level only after the one before it was won', () => {

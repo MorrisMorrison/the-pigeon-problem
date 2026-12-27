@@ -1,60 +1,28 @@
+import { COLOURS, LOCAL, OUTFITS, type Colours } from './art';
 import { balcony } from './balcony';
 import { courtyard } from './courtyard';
-import { CLAP_RADIUS, HATCH, SPECS, TPS, type Buildable, type Kind, type Side } from './data';
+import { AHEAD, CLAP_RADIUS, HATCH, JET, SPECS, TPS, type Buildable, type Facing, type Kind, type Side } from './data';
 import { gate, isWall, type Level } from './levels';
 import type { Item } from './progress';
 import { isHatched, isNest, type Building, type Effect, type Siege } from './sim';
 import { roof } from './roof';
-import { TILE, type Ctx } from './scenery';
-import { DAY, SPRITES, type Palette } from './sprites';
+import { speck, TILE, type Ctx } from './scenery';
+import { DAY, SPRITES } from './sprites';
 import type { Camera } from './zoom';
 
 export { TILE };
 
-/** Small enough that two hundred of them still read as a crowd. */
-export const LOCAL = {
-  walkA: ['.....kk..', '....kddk.', '.k..kdroo', 'kdkkkttk.', '.kdgggtk.', '..kgddgk.', '...kggk..', '...o..o..'],
-  walkB: ['.....kk..', '....kddk.', '.k..kdroo', 'kdkkkttk.', '.kdgggtk.', '..kgddgk.', '...kggk..', '....oo...'],
-  flyA: ['..kk.......', '..kggk.....', '.k.kggkkk..', 'kdkkgggdrk.', '.kdggggtkoo', '...kkkkk...'],
-  flyB: ['.k.....kkk.', 'kdkkkkkddrk', '.kdgggggtoo', '..kgddkkk..', '..kdk......', '...k.......'],
-  breakfast: [
-    '...s..s.......', '..s..s........', '...s..s..nnn..', '.wwwwww.nbnbn.', '.wbbbbwwnnnnn.', '.wwwwwww.nnn..',
-    '.wwwwww.......', '..wwww..wwwww.', 'kkkkkkkkkkkkkk', 'krwrwrwrwrwrwk', 'kwrwrwrwrwrwrk', 'kkkkkkkkkkkkkk', '.kb........bk.', '.kk........kk.',
-  ],
-  planter: [
-    '...t...t..t...', '.t.tt.tt.tt.t.', '.tttttttttttt.', 'tttktttttkttt.', '.tttttktttttt.', 'kkkkkkkkkkkkkk',
-    'knnnnnnnnnnnnk', 'kbbbbbbbbbbbbk', 'kbbbbbbbbbbbbk', 'kkkkkkkkkkkkkk',
-  ],
-  sprinkler: [
-    '....sssss...', '...s..s..s..', '......k.....', '...kkkkkkk..', '..koooooook.', '...kkkkkkk..', '.....kk.....',
-    '.....kk.....', '....kttk....', '...kttttk...', '..kttttttk..', '..kkkkkkkk..',
-  ],
-  radio: [
-    '..........s...', '.........s....', '........s.....', '.kkkkkkkkkkkk.', 'krrrrrrrrrrrrk', 'krkkkkrrwwwwrk',
-    'krkddkrrwkwwrk', 'krkddkrrrrrrrk', 'krkkkkrrorrork', 'krrrrrrrrrrrrk', '.kkkkkkkkkkkk.', '..kk......kk..',
-  ],
-  twigs: ['...n....b.....', '.b..bn.n..n...', '..nbbnbbnbb.b.', 'bbnnbbnnbbnnb.'],
-  eggs: [
-    '..ww..........', '.wwww..ww..ww.', '.wwwwlwwwwlwww', 'wwwwwlwwwwlwww', 'bwwwwlwwwwlwwb', 'nbnnbbnnbbnnbn', 'bnbbnnbbnnbbnb',
-    'nbnnbbnnbbnnbn', '.nbbnnbbnnbbn.', '..bnbbnbbnbb..',
-  ],
-  hatched: [
-    '..kk......kk..', '.kllk....kllk.', '.klrloo..klrlo', '.kllk.....kllk', '.kllkk...kkllk', 'nbnnbbnnbbnnbn', 'bnbbnnbbnnbbnb',
-    'nbnnbbnnbbnnbn', '.nbbnnbbnnbbn.', '..bnbbnbbnbb..',
-  ],
-} as const;
-
-const ALL = { ...SPRITES, ...LOCAL };
-type Name = keyof typeof ALL;
+const ALL = { ...SPRITES, ...LOCAL, cat: LOCAL.cushion };
+export type Name = keyof typeof ALL;
 
 /** Residents never knew another colour than that of the walls. */
-const RESIDENT: Palette = { ...DAY, g: '#b98a68', d: '#7d4f3a', l: '#dcbd9c' };
+const RESIDENT: Colours = { ...COLOURS, g: '#b98a68', d: '#7d4f3a', l: '#dcbd9c' };
 
 const cache = new Map<string, HTMLCanvasElement>();
 
 /** Drawing hundreds of pigeons pixel by pixel would be slow, so each picture is painted once. */
-function picture(name: Name, flip: boolean, scale = 1, colours = DAY): HTMLCanvasElement {
-  const key = `${name}${flip}${scale}${colours.g}`;
+function picture(name: Name, flip: boolean, scale = 1, colours = COLOURS): HTMLCanvasElement {
+  const key = `${name}${flip}${scale}${colours.g}${colours.u}`;
   const known = cache.get(key);
   if (known) return known;
   const rows: readonly string[] = ALL[name];
@@ -67,7 +35,7 @@ function picture(name: Name, flip: boolean, scale = 1, colours = DAY): HTMLCanva
     for (let x = 0; x < width; x++) {
       const letter = line[flip ? width - 1 - x : x];
       if (letter === '.') continue;
-      ctx.fillStyle = colours[letter as keyof Palette];
+      ctx.fillStyle = colours[letter as keyof Colours];
       ctx.fillRect(x * scale, y * scale, scale, scale);
     }
   });
@@ -75,9 +43,19 @@ function picture(name: Name, flip: boolean, scale = 1, colours = DAY): HTMLCanva
   return canvas;
 }
 
-function sprite(ctx: Ctx, name: Name, centreX: number, bottomY: number, flip = false, scale = 1, colours = DAY): void {
+function sprite(ctx: Ctx, name: Name, centreX: number, bottomY: number, flip = false, scale = 1, colours = COLOURS): void {
   const img = picture(name, flip, scale, colours);
   ctx.drawImage(img, Math.round(centreX - img.width / 2), Math.round(bottomY - img.height));
+}
+
+/** A picture for a button. */
+export function icon(name: Name): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = 18;
+  canvas.height = 15;
+  sprite(canvas.getContext('2d')!, name === 'cat' ? 'catNap' : name, 9, name === 'cat' ? 13 : 15);
+  if (name === 'hose') nozzle(canvas.getContext('2d')!, 9, 15, 0);
+  return canvas;
 }
 
 /** Size of the whole picture, and where the field starts in it, in pixels. */
@@ -112,12 +90,59 @@ function nest(ctx: Ctx, b: Building, x: number, y: number): void {
   sprite(ctx, isHatched(b) ? 'hatched' : 'eggs', x, y);
 }
 
-function building(ctx: Ctx, kind: Kind, x: number, y: number, share: number, overrun: boolean, blink: boolean): void {
+/** The end of the hose, pointing where the water goes. */
+function nozzle(ctx: Ctx, x: number, y: number, facing: Facing): void {
+  const [dx, dy] = AHEAD[facing];
+  for (const [colour, from, to, half] of [['#2b2b3a', 1, 8, 2], ['#f0913a', 2, 6, 1], ['#d8dbe6', 6, 8, 1]] as const) {
+    ctx.fillStyle = colour;
+    for (let k = from; k < to; k++) ctx.fillRect(x + dx * k - (dy ? half : 0), y - 5 + dy * k - (dx ? half : 0), dy ? half * 2 : 1, dx ? half * 2 : 1);
+  }
+}
+
+/** One item, turned the right way, without dirt. */
+function item(ctx: Ctx, kind: Exclude<Kind, 'core'>, x: number, y: number, facing: Facing): void {
+  if (kind === 'chair') sprite(ctx, (['chair', 'chairFront', 'chair', 'chairBack'] as const)[facing], x, y, facing === 2);
+  else sprite(ctx, kind, x, y);
+  if (kind === 'hose') nozzle(ctx, x, y, facing);
+}
+
+function seatedGuest(ctx: Ctx, x: number, y: number, facing: Facing, look: number): void {
+  const clothes = OUTFITS[look % OUTFITS.length];
+  if (facing === 1) sprite(ctx, 'guestFront', x, y, false, 1, clothes);
+  else if (facing === 3) {
+    sprite(ctx, 'guestBack', x, y - 5, false, 1, clothes);
+    sprite(ctx, 'chairBack', x, y);
+  } else sprite(ctx, 'guestSide', x + (facing === 2 ? -1 : 1), y - 1, facing === 2, 1, clothes);
+}
+
+/** A pale area on the floor. */
+function zone(ctx: Ctx, x: number, y: number, radius: number, colour: string, strength: number): void {
+  const r = Math.round(radius * TILE);
+  ctx.globalAlpha = strength;
+  ctx.fillStyle = colour;
+  for (let dy = -r; dy < r; dy++) {
+    const half = Math.round(Math.sqrt(r * r - dy * dy));
+    ctx.fillRect(Math.round(x * TILE) - half, Math.round(y * TILE) + dy, half * 2, 1);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Where the water of a hose goes: left, top, width and height in pixels. */
+function jet(tile: number, cols: number, facing: Facing, half: number): [number, number, number, number] {
+  const [dx, dy] = AHEAD[facing];
+  const x = (tile % cols) * TILE + 8;
+  const y = Math.floor(tile / cols) * TILE + 8;
+  const long = (SPECS.hose.radius + 0.5) * TILE;
+  if (dx) return [dx > 0 ? x + 8 : x - long, y - half, long - 8, half * 2];
+  return [x - half, dy > 0 ? y + 8 : y - long, half * 2, long - 8];
+}
+
+function building(ctx: Ctx, kind: Kind, x: number, y: number, share: number, overrun: boolean, blink: boolean, facing: Facing = 0): void {
   if (overrun) {
     ctx.fillStyle = blink ? '#7c3b52' : '#92465f';
     ctx.fillRect(x - 8, y - 15, TILE, TILE);
   }
-  if (kind !== 'core') sprite(ctx, kind, x, y);
+  if (kind !== 'core') item(ctx, kind, x, y, facing);
   if (share < 0.7) sprite(ctx, 'droppings', x - 1, y + 1);
   if (share < 0.35) sprite(ctx, 'droppings', x + 1, y - 6, true);
 }
@@ -134,11 +159,12 @@ function placePicture(level: Level, items: Item[], before: HTMLCanvasElement | n
   const ctx = canvas.getContext('2d')!;
   ctx.drawImage(background(level), 0, 0);
   ctx.translate(left, top);
-  for (const [tile, kind, share] of items) {
+  for (const [tile, kind, share, facing] of items) {
     const x = (tile % level.cols) * TILE + TILE / 2;
     const y = Math.floor(tile / level.cols) * TILE + TILE - 1;
     if (kind === 'core') core(ctx, x - TILE / 2, y - TILE + 1, before);
-    building(ctx, kind, x, y, share, share === 0, false);
+    building(ctx, kind, x, y, share, share === 0, false, facing);
+    if (kind === 'cat') sprite(ctx, 'catNap', x, y - 2);
   }
   return canvas;
 }
@@ -196,7 +222,9 @@ export interface View {
   effects: Shown[];
   /** Tile under the mouse, and the exact point in tiles. */
   hover: { tile: number; x: number; y: number } | null;
-  tool: Buildable | 'clap' | 'scrub' | 'sell';
+  tool: Buildable | 'clap' | 'scrub' | 'sell' | 'turn';
+  /** Which way a new item would face. */
+  facing: Facing;
   warning: Side[];
   time: number;
   /** See corePicture. */
@@ -250,7 +278,7 @@ function bar(ctx: Ctx, x: number, y: number, share: number, colour: string): voi
   ctx.fillRect(x - 6, y - 14, Math.ceil(12 * share), 1);
 }
 
-export function draw(ctx: Ctx, { siege, effects, hover, tool, warning, time, before }: View): void {
+export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, time, before }: View): void {
   const pal = DAY;
   const { cols, rows } = siege.level;
   const width = cols * TILE;
@@ -261,19 +289,32 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, warning, time, bef
   ctx.translate(left, top);
 
   siege.buildings.forEach((b, i) => {
+    if (b?.kind === 'strips' && !b.overrun) zone(ctx, (i % cols) + 0.5, Math.floor(i / cols) + 0.5, SPECS.strips.radius, '#bfe8ff', 0.12);
+  });
+  const looks = new Map(siege.guests.filter((g) => g.mood === 'seated').map((g) => [g.chair, g.look]));
+
+  siege.buildings.forEach((b, i) => {
     if (!b) return;
     const x = (i % cols) * TILE + TILE / 2;
     const y = Math.floor(i / cols) * TILE + TILE - 1;
     const share = b.hp / SPECS[b.kind].hp;
     if (b.kind === 'core') core(ctx, x - TILE / 2, y - TILE + 1, before);
     if (isNest(b)) nest(ctx, b, x, y);
-    else building(ctx, b.kind, x, y, share, b.overrun, Math.floor(time * 2) % 2 === 1);
+    else building(ctx, b.kind, x, y, share, b.overrun, Math.floor(time * 2) % 2 === 1, b.facing);
+    if (b.seated && looks.has(i)) seatedGuest(ctx, x, y, b.facing, looks.get(i)!);
+    if (b.cat?.mood === 'nap' && !b.overrun) sprite(ctx, 'catNap', x, y - 2);
     // Two twigs mean that the next one makes a nest.
     for (let k = 0; k < b.twigs && !isNest(b); k++) sprite(ctx, 'twigs', x, y - k * 4, k === 1);
     // A nest shows how close its eggs are to hatching.
     if (isNest(b) && !isHatched(b)) bar(ctx, x, y, b.nestAge / (HATCH * TPS), '#ffffff');
     else if (share < 1 && !isNest(b)) bar(ctx, x, y, share, share > 0.5 ? '#7fe0a0' : share > 0.25 ? '#ffc75a' : '#ff5a3c');
   });
+
+  for (const g of siege.guests) {
+    if (g.mood === 'seated') continue;
+    const beat = Math.floor((siege.tick + g.look * 3) / (g.mood === 'leaving' ? 2 : 4)) % 2 === 0;
+    sprite(ctx, beat ? 'guestA' : 'guestB', g.x * TILE, g.y * TILE + 6, g.left, 1, OUTFITS[g.look % OUTFITS.length]);
+  }
 
   for (const p of siege.pigeons) {
     const x = p.x * TILE;
@@ -283,13 +324,20 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, warning, time, bef
     const beat = Math.floor((siege.tick + p.ox * 40) / (flies ? 2 : 4)) % 2 === 0;
     // While it soils something it bobs up and down.
     const name = flies ? (beat ? 'flyA' : 'flyB') : beat ? 'walkA' : 'walkB';
-    sprite(ctx, name, x, y + (p.soiling && beat ? 1 : 0), p.left, p.breed === 'fat' ? 2 : 1, p.breed === 'resident' ? RESIDENT : DAY);
+    sprite(ctx, name, x, y + (p.soiling && beat ? 1 : 0), p.left, p.breed === 'fat' ? 2 : 1, p.breed === 'resident' ? RESIDENT : COLOURS);
     if (p.breed === 'builder' && !flies) {
       ctx.fillStyle = pal.b;
       ctx.fillRect(Math.round(x) + (p.left ? -7 : 2), Math.round(y) - 5, 5, 1);
       ctx.fillRect(Math.round(x) + (p.left ? -6 : 5), Math.round(y) - 6, 1, 1);
     }
   }
+
+  siege.buildings.forEach((b, i) => {
+    if (!b?.cat || b.cat.mood === 'nap') return;
+    const { x, y, toX, mood } = b.cat;
+    const right = mood === 'out' ? toX > x : x < 0;
+    sprite(ctx, Math.floor(siege.tick / 2) % 2 ? 'catRunA' : 'catRunB', ((i % cols) + 0.5 + x) * TILE, (Math.floor(i / cols) + 0.5 + y) * TILE + 6, !right);
+  });
 
   for (const { effect, age } of effects) {
     if (effect.type === 'pay') {
@@ -299,6 +347,13 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, warning, time, bef
       number(ctx, `+${effect.amount}`, x, y, '#ffe08a');
     } else if (effect.type === 'water' && age < 0.15) {
       line(ctx, (effect.tile % cols) * TILE + 8, Math.floor(effect.tile / cols) * TILE + 5, effect.x * TILE, effect.y * TILE, '#bfe8ff');
+    } else if (effect.type === 'jet' && age < 0.3) {
+      const [left, top, wide, high] = jet(effect.tile, cols, effect.facing, Math.round(JET * TILE));
+      for (let k = 0; k < 46; k++) {
+        ctx.fillStyle = k % 3 ? '#bfe8ff' : '#ffffff';
+        const [a, b] = [speck(k * 3 + Math.floor(age * 20) * 101), speck(k * 7 + 5)];
+        ctx.fillRect(Math.floor(left + a * wide), Math.floor(top + b * high), wide > high ? 4 : 1, wide > high ? 1 : 4);
+      }
     } else if (effect.type === 'ring' && age < 0.35) {
       ctx.globalAlpha = 1 - age / 0.35;
       range(ctx, effect.x, effect.y, effect.radius * Math.min(1, 0.3 + age * 3), '#ffffff');
@@ -322,16 +377,25 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, warning, time, bef
   const x = hover.tile % cols;
   const y = Math.floor(hover.tile / cols);
   const there = siege.buildings[hover.tile];
-  if (there && SPECS[there.kind].radius) range(ctx, x + 0.5, y + 0.5, SPECS[there.kind].radius, '#ffffff');
+  const reach = (kind: Kind, way: Facing): void => {
+    if (kind === 'hose') {
+      ctx.globalAlpha = 0.3;
+      ctx.fillStyle = '#bfe8ff';
+      ctx.fillRect(...jet(hover.tile, cols, way, Math.round(JET * TILE)));
+      ctx.globalAlpha = 1;
+    } else if (SPECS[kind].radius) range(ctx, x + 0.5, y + 0.5, SPECS[kind].radius, '#ffffff');
+  };
+  if (there) reach(there.kind, there.facing);
   if (tool === 'clap') {
     range(ctx, hover.x, hover.y, CLAP_RADIUS, siege.tick >= siege.clapReady ? '#ffffff' : '#6b5a50');
     return;
   }
-  if (tool !== 'scrub' && tool !== 'sell' && !there && !isWall(siege.level, hover.tile)) {
+  if (tool !== 'scrub' && tool !== 'sell' && tool !== 'turn' && !there && !isWall(siege.level, hover.tile)) {
     ctx.globalAlpha = siege.money >= SPECS[tool].cost ? 0.7 : 0.25;
-    sprite(ctx, tool, x * TILE + 8, y * TILE + 15);
+    item(ctx, tool, x * TILE + 8, y * TILE + 15, facing);
+    if (tool === 'cat') sprite(ctx, 'catNap', x * TILE + 8, y * TILE + 13);
     ctx.globalAlpha = 1;
-    if (SPECS[tool].radius) range(ctx, x + 0.5, y + 0.5, SPECS[tool].radius, '#ffffff');
+    reach(tool, facing);
   }
   ctx.lineWidth = 1;
   ctx.strokeStyle = '#ffffff';

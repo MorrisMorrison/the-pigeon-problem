@@ -1,9 +1,9 @@
-import { SPECS, type Kind } from './data';
+import { SPECS, type Facing, type Kind } from './data';
 import { LEVELS, type Level } from './levels';
 import { cleanliness, type Siege } from './sim';
 
-/** One item of a defended place, kept for its picture: tile, kind, how clean from 0 to 1. */
-export type Item = [tile: number, kind: Kind, clean: number];
+/** One item of a defended place, kept for its picture: tile, kind, how clean from 0 to 1, and where it faces. Older saves lack the last. */
+export type Item = [tile: number, kind: Kind, clean: number, facing?: Facing];
 export interface Best {
   clean: number;
   place: Item[];
@@ -29,7 +29,8 @@ function isBest(value: unknown, level: Level): value is Best {
         Array.isArray(item) &&
         Number.isInteger(item[0]) && item[0] >= 0 && item[0] < level.cols * level.rows &&
         typeof item[1] === 'string' && Object.hasOwn(SPECS, item[1]) &&
-        isShare(item[2]),
+        isShare(item[2]) &&
+        (item[3] === undefined || [0, 1, 2, 3].includes(item[3])),
     )
   );
 }
@@ -86,7 +87,7 @@ export function record(progress: Progress, s: Siege): Progress {
   const before = progress[s.level.id];
   if (before && before.clean >= clean) return progress;
   const place = s.buildings.flatMap((b, tile): Item[] =>
-    b ? [[tile, b.kind, Math.max(0, b.hp) / SPECS[b.kind].hp]] : [],
+    b ? [[tile, b.kind, Math.max(0, b.hp) / SPECS[b.kind].hp, b.facing]] : [],
   );
   return { ...progress, [s.level.id]: { clean, place } };
 }

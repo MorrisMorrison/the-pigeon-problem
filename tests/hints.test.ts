@@ -7,8 +7,10 @@ import { clap, newSiege, place, step } from '../src/sim';
 it('explains chair, clap, sprinkler, scrubbing and the last flock when they matter', () => {
   const s = newSiege(LEVELS[0], 1);
   s.money = 1000;
-  expect(hint(s)).toMatch(/Chairs pay/);
+  expect(hint(s)).toMatch(/Guests pay/);
   place(s, 'chair', 0);
+  expect(hint(s)).toMatch(/table/);
+  place(s, 'table', 11);
   expect(hint(s)).toBe('');
   while (s.pigeons.length === 0) step(s);
   expect(hint(s)).toMatch(/clap/);
@@ -21,9 +23,10 @@ it('explains chair, clap, sprinkler, scrubbing and the last flock when they matt
   expect(hint(s)).toMatch(/Scrub/);
   s.buildings[0]!.overrun = false;
   s.tick = 130 * TPS;
-  expect(hint(s)).toMatch(/three sprinklers/);
+  expect(hint(s)).toMatch(/four defences/);
   place(s, 'sprinkler', 2);
-  place(s, 'sprinkler', 3);
+  place(s, 'strips', 3);
+  place(s, 'owl', 4);
   expect(hint(s)).toBe('');
 });
 
