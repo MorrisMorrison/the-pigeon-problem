@@ -1,7 +1,7 @@
 import { SPECS, TPS, type Buildable, type Facing } from '../src/data';
 import { isWall, type Level } from '../src/levels';
 import { createRng } from '../src/rng';
-import { ahead, clap, newSiege, nextFlock, place, scrub, scrubCost, seconds, step, type Siege } from '../src/sim';
+import { ahead, clap, disinfect, newSiege, nextFlock, place, scrub, scrubCost, seconds, step, type Siege } from '../src/sim';
 
 export interface Style {
   /** Share of all spending that goes into furniture. */
@@ -18,12 +18,14 @@ export interface Person {
   miss: number;
   /** Chairs around each table. */
   chairs: number;
+  /** Nobody looks after more defences than this. */
+  most: number;
 }
 
 /** Reads every hint first and is still looking for the right button. */
-export const BEGINNER: Person = { pace: 3, miss: 1, chairs: 2 };
+export const BEGINNER: Person = { pace: 3, miss: 1, chairs: 2, most: 30 };
 /** Knows the buttons, but has two eyes and one mouse. */
-export const ORDINARY: Person = { pace: 1.5, miss: 0.6, chairs: 3 };
+export const ORDINARY: Person = { pace: 1.5, miss: 0.6, chairs: 3, most: 30 };
 
 const DIR = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] } as const;
 const FACINGS: Facing[] = [0, 1, 2, 3];
@@ -36,6 +38,20 @@ class Ground {
   far(t: number): number {
     const { cols, centre } = this.s.level;
     return Math.hypot((t % cols) - centre[0], Math.floor(t / cols) - centre[1]);
+  }
+  /** Distance to the closest place that must not fall: the middle or a café. */
+  away(t: number): number {
+    const { cols } = this.s.level;
+    return Math.min(...[this.s.core, ...this.s.cafes].map((p) => Math.hypot((t % cols) - (p % cols), Math.floor(t / cols) - Math.floor(p / cols))));
+  }
+  /** Things that glow and can be scrubbed. Only disinfectant helps the protected tile. */
+  glowing = (): number => this.s.buildings.findIndex((b, t) => b?.glows && t !== this.s.core && b.kind !== 'planter' && this.s.money >= scrubCost(b));
+  /** The sprinkler closest to the middle that is still without disinfectant, once glowing pigeons are announced. */
+  upgrade(most: number): number | undefined {
+    const { level, buildings } = this.s;
+    const from = level.special.find((x) => x.breed === 'glowing')?.from ?? Infinity;
+    if (!level.disinfectant || seconds(this.s) < from - 60 || buildings.filter((b) => b?.treated).length >= most) return undefined;
+    return buildings.flatMap((b, t) => (b?.kind === 'sprinkler' && !b.treated && !b.overrun ? [t] : [])).sort((a, b) => this.far(a) - this.far(b))[0];
   }
   /** Seats for the tables there are, or else a new table with room around it. */
   furniture(chairs: number, choose: (tiles: number[]) => number | undefined, reach = Infinity): [Buildable, number] | undefined {
@@ -59,7 +75,7 @@ class Ground {
 }
 
 /** Plays like a person: slowly, one thing at a time, with a rough idea of where things go. */
-export function playAs({ pace, miss, chairs }: Person, level: Level, seed: number): Siege {
+export function playAs({ pace, miss, chairs, most }: Person, level: Level, seed: number): Siege {
   const s = newSiege(level, seed);
   const ground = new Ground(s);
   const rng = createRng(seed + 1000);
@@ -75,14 +91,26 @@ export function playAs({ pace, miss, chairs }: Person, level: Level, seed: numbe
       scrub(s, dirty);
       return;
     }
+    const glowing = ground.glowing();
+    if (glowing >= 0) {
+      scrub(s, glowing);
+      return;
+    }
+    const sprinkler = ground.upgrade(2);
+    if (sprinkler !== undefined) {
+      disinfect(s, sprinkler);
+      return;
+    }
     // A table with two chairs first, then as much for defences as for furniture.
     if (nice < 100 || nice <= defended) {
       const wish = ground.furniture(chairs, any, 3.5);
       if (wish && place(s, ...wish) === null) nice += SPECS[wish[0]].cost;
-      return;
+      // Once the middle is full of furniture, the rest of the money goes into defences.
+      if (wish) return;
     }
+    if (s.buildings.filter((b) => b && defences.includes(b.kind as Buildable)).length >= most) return;
     const kind = defences[0];
-    const tile = any(s.buildings.map((_, t) => t).filter((t) => ground.free(t) && ground.far(t) >= 1.5 && ground.far(t) <= 4));
+    const tile = any(s.buildings.map((_, t) => t).filter((t) => ground.free(t) && ground.away(t) >= 1.5 && ground.away(t) <= 4));
     if (tile === undefined || place(s, kind, tile, ground.outwards(tile)) !== null) return;
     defended += SPECS[kind].cost;
     defences.push(defences.shift()!);
@@ -115,6 +143,9 @@ export function play(level: Level, seed: number, style: Style, until = Infinity)
         (b, i) => b && i !== s.core && b.kind !== 'planter' && b.hp < SPECS[b.kind].hp * 0.35 && s.money >= scrubCost(b),
       );
       if (dirty >= 0) scrub(s, dirty);
+      else if (ground.glowing() >= 0) scrub(s, ground.glowing());
+      const sprinkler = ground.upgrade(3);
+      if (sprinkler !== undefined && style.builds !== false) disinfect(s, sprinkler);
       const nice = spentNice < style.furniture * (spentAll + 1);
       if (style.builds !== false && nice) {
         const next = ground.furniture(3, nearest);
