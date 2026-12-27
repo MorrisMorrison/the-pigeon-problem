@@ -25,6 +25,10 @@ export const LOCAL = {
     '....sssss...', '...s..s..s..', '......k.....', '...kkkkkkk..', '..koooooook.', '...kkkkkkk..', '.....kk.....',
     '.....kk.....', '....kttk....', '...kttttk...', '..kttttttk..', '..kkkkkkkk..',
   ],
+  radio: [
+    '..........s...', '.........s....', '........s.....', '.kkkkkkkkkkkk.', 'krrrrrrrrrrrrk', 'krkkkkrrwwwwrk',
+    'krkddkrrwkwwrk', 'krkddkrrrrrrrk', 'krkkkkrrorrork', 'krrrrrrrrrrrrk', '.kkkkkkkkkkkk.', '..kk......kk..',
+  ],
 } as const;
 
 const ALL = { ...SPRITES, ...LOCAL };

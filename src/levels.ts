@@ -28,7 +28,9 @@ export interface Level {
   /** Special pigeons: from this second on, this share of all arrivals. */
   special: { breed: Breed; from: number; share: number }[];
   flocks: Flock[];
-  floor: 'balcony' | 'roof';
+  floor: 'balcony' | 'roof' | 'courtyard';
+  /** One text per row, # is a wall. Pigeons enter through the gaps at the edge. Without it there are no walls. */
+  walls?: string[];
   intro: string[];
   won: string;
   lost: string;
@@ -91,4 +93,66 @@ export const LEVELS: Level[] = [
     won: 'The roof terrace is yours. Building management is reviewing its opinion of you.',
     lost: 'Building management has seen the balcony and prefers not to comment.',
   },
+  {
+    id: 3,
+    name: 'The courtyard',
+    core: 'Terrace',
+    cols: 23,
+    rows: 15,
+    centre: [11, 7],
+    end: 420,
+    startMoney: 180,
+    items: ['chair', 'table', 'sprinkler', 'owl', 'planter', 'radio'],
+    sides: ['north', 'east', 'south', 'west'],
+    trickle: [0.25, 0.3],
+    special: [{ breed: 'fat', from: 150, share: 0.08 }],
+    flocks: [
+      { at: 60, size: 12, sides: 1 },
+      { at: 120, size: 30, sides: 1 },
+      { at: 180, size: 55, sides: 1 },
+      { at: 240, size: 100, sides: 2 },
+      { at: 300, size: 180, sides: 2 },
+      { at: 360, size: 400, sides: 4 },
+    ],
+    floor: 'courtyard',
+    walls: [
+      '####...################',
+      '#.....................#',
+      '#.....................#',
+      '#.....###......###.....',
+      '#.....#..........#.....',
+      '#.....#..........#.....',
+      '#.....................#',
+      '#.....................#',
+      '#.....................#',
+      '.....#..........#.....#',
+      '.....#..........#.....#',
+      '.....###......###.....#',
+      '#.....................#',
+      '#.....................#',
+      '################...####',
+    ],
+    intro: [
+      'Your roof terrace now overlooks the courtyard. Defend it until 15:00. There are four gateways, and nobody has a key.',
+      'New: a radio scares a whole crowd at once. Planters can close a gateway for a while.',
+      'Some pigeons carry twigs. They take them to anything overrun that used to pay you. Three twigs make a nest, and the eggs hatch after 30 seconds. Scrub early: clearing a nest costs the full price.',
+    ],
+    won: 'The courtyard is yours. Building management has started to greet you first.',
+    lost: 'Building management has received a change of address from several hundred pigeons.',
+  },
 ];
+
+const EDGE: Record<Side, (level: Level, i: number) => number> = {
+  north: (_, i) => i,
+  south: ({ cols, rows }, i) => (rows - 1) * cols + i,
+  west: ({ cols }, i) => i * cols,
+  east: ({ cols }, i) => i * cols + cols - 1,
+};
+
+export const isWall = ({ walls, cols }: Level, tile: number): boolean => walls?.[Math.floor(tile / cols)][tile % cols] === '#';
+
+/** Where one can get in on this side, as columns (north, south) or rows (west, east). */
+export function gate(level: Level, side: Side): number[] {
+  const length = side === 'north' || side === 'south' ? level.cols : level.rows;
+  return Array.from({ length }, (_, i) => i).filter((i) => !isWall(level, EDGE[side](level, i)));
+}

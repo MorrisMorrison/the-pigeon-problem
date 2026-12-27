@@ -1,7 +1,7 @@
 import { createRng, type Rng } from './rng';
 import * as D from './data';
 import { BIRDS, SPECS, TPS, type Breed, type Buildable, type Kind, type Side } from './data';
-import type { Level } from './levels';
+import { gate, isWall, type Level } from './levels';
 
 export interface Building {
   kind: Kind;
@@ -97,6 +97,7 @@ export const nextFlock = (s: Siege): Siege['flocks'][number] | undefined => s.fl
 
 /** Each returns null if it worked, otherwise the reason it did not. */
 export function place(s: Siege, kind: Buildable, tile: number): string | null {
+  if (isWall(s.level, tile)) return 'That is a wall.';
   if (s.buildings[tile]) return 'Something is already there.';
   if (s.money < SPECS[kind].cost) return `Not enough money. ${SPECS[kind].name} costs ${SPECS[kind].cost}.`;
   s.money -= SPECS[kind].cost;
@@ -168,9 +169,11 @@ function neighbours(tile: number, cols: number, tiles: number): number[] {
 
 /**
  * Cheapest way from every tile to the closest working thing. Planters are not
- * a target, but walking through one costs as much as a detour of 10 tiles.
+ * a target, but walking through one costs as much as a detour of 10
+ * tiles. Nobody walks through walls.
  */
-export function flowField(buildings: (Building | null)[], cols: number): Int16Array {
+export function flowField({ buildings, level }: Pick<Siege, 'buildings' | 'level'>): Int16Array {
+  const { cols } = level;
   const tiles = buildings.length;
   const cost = new Float64Array(tiles).fill(Infinity);
   const next = new Int16Array(tiles).fill(-1);
@@ -187,6 +190,7 @@ export function flowField(buildings: (Building | null)[], cols: number): Int16Ar
     const tile = open.splice(best, 1)[0];
     const step = buildings[tile]?.kind === 'planter' ? 11 : 1;
     for (const n of neighbours(tile, cols, tiles)) {
+      if (isWall(level, n)) continue;
       if (cost[tile] + step < cost[n]) {
         if (cost[n] === Infinity) open.push(n);
         cost[n] = cost[tile] + step;
@@ -199,9 +203,11 @@ export function flowField(buildings: (Building | null)[], cols: number): Int16Ar
 
 function spawn(s: Siege, side: Side, back: number, breed: Breed): void {
   const { cols, rows } = s.level;
-  const along = s.rng();
-  const x = side === 'west' ? -0.5 - back : side === 'east' ? cols + 0.5 + back : along * cols;
-  const y = side === 'north' ? -0.5 - back : side === 'south' ? rows + 0.5 + back : along * rows;
+  const open = gate(s.level, side);
+  const spot = s.rng() * open.length;
+  const along = open[Math.floor(spot)] + (spot % 1);
+  const x = side === 'west' ? -0.5 - back : side === 'east' ? cols + 0.5 + back : along;
+  const y = side === 'north' ? -0.5 - back : side === 'south' ? rows + 0.5 + back : along;
   addPigeon(s, x, y, breed);
 }
 
@@ -297,7 +303,10 @@ function work(s: Siege, b: Building, tile: number): void {
   }
   if (spec.radius === 0 || b.timer < spec.every * TPS) return;
   if (spec.all) {
-    if (hitAll(s, x, y, spec.radius, spec.hit)) b.timer = 0;
+    if (!hitAll(s, x, y, spec.radius, spec.hit)) return;
+    b.timer = 0;
+    // The owl works all the time, so a ring for each hit would only flicker.
+    if (b.kind === 'radio') s.effects.push({ type: 'ring', x, y, radius: spec.radius });
     return;
   }
   let nearest: Pigeon | null = null;
@@ -321,7 +330,7 @@ export function step(s: Siege): void {
   if (s.outcome !== 'playing') return;
   s.tick++;
   arrivals(s);
-  s.flow ??= flowField(s.buildings, s.level.cols);
+  s.flow ??= flowField(s);
   const before = s.buildings[s.core]!.hp;
   for (const p of s.pigeons) movePigeon(s, p, s.flow);
   s.pigeons = s.pigeons.filter((p) => !p.fleeing || p.y > -2);

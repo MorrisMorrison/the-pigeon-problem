@@ -1,7 +1,7 @@
 export const TPS = 20;
 
 /** The core is what the level is about: breakfast first, later the place defended before. */
-export type Kind = 'core' | 'chair' | 'table' | 'planter' | 'owl' | 'sprinkler';
+export type Kind = 'core' | 'chair' | 'table' | 'planter' | 'owl' | 'sprinkler' | 'radio';
 export type Buildable = Exclude<Kind, 'core'>;
 export type Side = 'north' | 'east' | 'south' | 'west';
 
@@ -32,6 +32,7 @@ export const SPECS: Record<Kind, Spec> = {
   planter: { ...plain, name: 'Planter', hint: 'Blocks the way', cost: 8, hp: 100 },
   owl: { ...plain, name: 'Plastic owl', hint: 'Unsettles all close by', cost: 45, hp: 60, radius: 1.9, hit: 2, every: 0.5, all: true },
   sprinkler: { ...plain, name: 'Sprinkler', hint: 'Long range, one at a time', cost: 60, hp: 45, radius: 4, hit: 5, every: 0.5 },
+  radio: { ...plain, name: 'Radio', hint: 'Scares a whole crowd', cost: 170, hp: 60, radius: 3, hit: 8, every: 2.5, all: true },
 };
 
 export const PAY_EVERY = 4;

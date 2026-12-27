@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { BIRDS, SPECS, TPS, type Breed } from '../src/data';
-import { LEVELS } from '../src/levels';
+import { isWall, LEVELS } from '../src/levels';
 import { clap, cleanliness, flowField, income, newSiege as start, nextFlock, place, scrub, sell, step, type Siege } from '../src/sim';
 
-const [BALCONY, ROOF] = LEVELS;
+const [BALCONY, ROOF, COURTYARD] = LEVELS;
 const COLS = ROOF.cols;
 const newSiege = (seed: number): Siege => start(ROOF, seed);
 const CENTRE = newSiege(1).core;
@@ -11,6 +11,13 @@ const START_MONEY = ROOF.startMoney;
 
 const run = (s: Siege, secs: number): void => {
   for (let i = 0; i < secs * TPS; i++) step(s);
+};
+/** As run, but the core never falls. */
+const hold = (s: Siege, secs: number): void => {
+  for (let i = 0; i < secs * TPS; i++) {
+    s.buildings[s.core]!.hp = SPECS.core.hp;
+    step(s);
+  }
 };
 const pigeonAt = (s: Siege, x: number, y: number, breed: Breed = 'regular'): void => {
   s.pigeons.push({ x, y, ox: 0, oy: 0, nerve: BIRDS[breed].nerve, breed, fleeing: false, soiling: false, left: false });
@@ -47,10 +54,10 @@ describe('siege', () => {
     const s = newSiege(1);
     s.money = 1000;
     place(s, 'planter', CENTRE - 2);
-    let flow = flowField(s.buildings, COLS);
+    let flow = flowField(s);
     expect(flow[CENTRE - 3]).not.toBe(CENTRE - 2);
     for (const d of [-1, 1, -COLS, COLS]) place(s, 'planter', CENTRE + d);
-    flow = flowField(s.buildings, COLS);
+    flow = flowField(s);
     expect([-1, 1, -COLS, COLS].map((d) => flow[CENTRE + d])).toEqual(Array(4).fill(CENTRE));
   });
 
@@ -156,5 +163,49 @@ describe('siege', () => {
     }
     expect(seen.size).toBeGreaterThan(200);
     expect([...seen].every((p) => p.breed === 'regular')).toBe(true);
+  });
+});
+
+describe('courtyard', () => {
+  /** Column and row to tile. */
+  const at = (col: number, row: number): number => row * COURTYARD.cols + col;
+  /** Nobody arrives by themselves, and there is money for everything. */
+  const quiet = (): Siege => {
+    const s = start(COURTYARD, 1);
+    s.spawnDebt = -1000;
+    s.money = 1000;
+    return s;
+  };
+  it('does not allow building on a wall', () => {
+    const s = quiet();
+    expect(place(s, 'planter', at(0, 0))).toMatch(/wall/);
+    expect(s.money).toBe(1000);
+  });
+
+  it('keeps walking pigeons out of the walls', () => {
+    const s = start(COURTYARD, 4);
+    let steps = 0;
+    for (let i = 0; i < 135 * TPS; i++) {
+      hold(s, 1 / TPS);
+      for (const p of s.pigeons) {
+        const [c, r] = [Math.floor(p.x), Math.floor(p.y)];
+        if (p.fleeing || c < 0 || r < 0 || c >= COURTYARD.cols || r >= COURTYARD.rows) continue;
+        steps++;
+        if (isWall(COURTYARD, at(c, r))) throw new Error(`pigeon in the wall at ${c}, ${r}`);
+      }
+    }
+    expect(steps).toBeGreaterThan(1000);
+  });
+
+  it('scares a whole crowd with a radio, but not all the time', () => {
+    const s = quiet();
+    place(s, 'radio', at(3, 7));
+    for (let i = 0; i < 3; i++) pigeonAt(s, 3.5, 5.5);
+    run(s, 2.5);
+    expect(s.pigeons.map((p) => p.nerve)).toEqual(Array(3).fill(BIRDS.regular.nerve - SPECS.radio.hit));
+    run(s, 2.4);
+    expect(s.scared).toBe(0);
+    run(s, 0.1);
+    expect(s.scared).toBe(3);
   });
 });
