@@ -1,0 +1,96 @@
+import { SPECS, type Kind } from './data';
+import { LEVELS, type Level } from './levels';
+import { cleanliness, type Siege } from './sim';
+
+/** One item of a defended place, kept for its picture: tile, kind, how clean from 0 to 1. */
+export type Item = [tile: number, kind: Kind, clean: number];
+export interface Best {
+  clean: number;
+  place: Item[];
+}
+/** Best result per level id. A level without an entry has not been won. */
+export type Progress = Record<number, Best>;
+
+/** The part of localStorage that is needed, so tests can pass their own. */
+export type Store = Pick<Storage, 'getItem' | 'setItem'>;
+
+export const KEY = 'the-pigeon-problem';
+export const BROKEN_KEY = 'the-pigeon-problem.broken';
+
+const isShare = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 1;
+
+function isBest(value: unknown, level: Level): value is Best {
+  const { clean, place } = (value ?? {}) as Partial<Best>;
+  return (
+    isShare(clean) &&
+    Array.isArray(place) &&
+    place.every(
+      (item) =>
+        Array.isArray(item) &&
+        Number.isInteger(item[0]) && item[0] >= 0 && item[0] < level.cols * level.rows &&
+        typeof item[1] === 'string' && Object.hasOwn(SPECS, item[1]) &&
+        isShare(item[2]),
+    )
+  );
+}
+
+/** Null if the text is not a complete, valid save. */
+export function parse(text: string): Progress | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const { version, best } = (data ?? {}) as { version?: unknown; best?: unknown };
+  if (version !== 1 || typeof best !== 'object' || best === null) return null;
+  const progress: Progress = {};
+  for (const [id, value] of Object.entries(best)) {
+    const level = LEVELS.find((l) => String(l.id) === id);
+    if (!level || !isBest(value, level)) return null;
+    progress[level.id] = value;
+  }
+  return progress;
+}
+
+/** Damaged data is set aside, never thrown away. */
+export function load(store: Store | null): { progress: Progress; note: string } {
+  const refused = 'This browser does not store anything here, so progress is lost when you close the page.';
+  if (!store) return { progress: {}, note: refused };
+  try {
+    const text = store.getItem(KEY);
+    if (text === null) return { progress: {}, note: '' };
+    const progress = parse(text);
+    if (progress) return { progress, note: '' };
+    store.setItem(BROKEN_KEY, text);
+    return { progress: {}, note: 'Your saved progress could not be read. It was set aside, and the game starts from the beginning.' };
+  } catch {
+    return { progress: {}, note: refused };
+  }
+}
+
+/** False if the browser refused. */
+export function save(store: Store | null, progress: Progress): boolean {
+  try {
+    if (!store) return false;
+    store.setItem(KEY, JSON.stringify({ version: 1, best: progress }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Progress after a win. A worse result than before changes nothing. */
+export function record(progress: Progress, s: Siege): Progress {
+  const clean = cleanliness(s);
+  const before = progress[s.level.id];
+  if (before && before.clean >= clean) return progress;
+  const place = s.buildings.flatMap((b, tile): Item[] =>
+    b ? [[tile, b.kind, Math.max(0, b.hp) / SPECS[b.kind].hp]] : [],
+  );
+  return { ...progress, [s.level.id]: { clean, place } };
+}
+
+/** A level is open if it is the first or the one before it has been won. */
+export const openLevels = (progress: Progress): Level[] =>
+  LEVELS.filter((level) => level.id === 1 || progress[level.id - 1] !== undefined);

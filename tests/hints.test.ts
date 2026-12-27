@@ -1,0 +1,24 @@
+import { expect, it } from 'vitest';
+import { TPS } from '../src/data';
+import { hint } from '../src/hints';
+import { LEVELS } from '../src/levels';
+import { clap, newSiege, place, step } from '../src/sim';
+
+it('explains chair, clap and sprinkler in turn, then keeps quiet', () => {
+  const s = newSiege(LEVELS[0], 1);
+  s.money = 1000;
+  expect(hint(s)).toMatch(/Chairs pay/);
+  place(s, 'chair', 0);
+  expect(hint(s)).toBe('');
+  while (s.pigeons.length === 0) step(s);
+  expect(hint(s)).toMatch(/clap/);
+  clap(s, 0, 0);
+  s.tick = 30 * TPS;
+  expect(hint(s)).toMatch(/sprinkler/);
+  place(s, 'sprinkler', 1);
+  expect(hint(s)).toBe('');
+});
+
+it('says nothing in later levels', () => {
+  expect(hint(newSiege(LEVELS[1], 1))).toBe('');
+});
