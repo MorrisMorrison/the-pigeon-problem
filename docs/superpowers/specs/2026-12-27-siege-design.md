@@ -52,6 +52,7 @@ All numbers are starting values, to be tuned by playing and by simulated players
 - Every pigeon within 2.5 tiles costs 5% per second, at most five of them count. Anything overrun or contaminated within 2.5 tiles costs 5% per second, at most three.
 - Noise within 3 tiles costs mood each time: sprinkler 5%, hose 8%, clapping 12%, cat's leap 10%, radio 24%. Owl, strips, planters and a napping cat are silent.
 - Walls and planters shelter guests from all of this if they stand in between.
+- **Reputation** decides how many guests come at the same time: between 40% and all of the 10, 14, 18, 20 or 26 a level can have. It starts at 60%, moves a little towards the mood of every guest who pays, and loses 5% for everyone who leaves in anger. The top bar shows guests present and wanted.
 - From 80% on a guest pays 1.5 times as much, below 35% half. At 0% they leave, and the chair stays empty for 15 seconds.
 - In level 4 guests come out of the closest working café instead. A café counts as a table for the chairs next to it.
 - Tables pay nothing themselves but count as furniture: overrun, they are roosts too.
@@ -74,6 +75,8 @@ All numbers are starting values, to be tuned by playing and by simulated players
 | Planter | 8 | Blocks the way. Pigeons walk around it, or through it if the detour is too long. | 2 |
 | Radio | 170 | Scares a whole crowd every 2.5 s | 3 |
 | Disinfectant | +80 on a sprinkler | Section 5, glowing pigeons. That sprinkler hits 20% less hard. | 4 |
+
+Cats and radios are limited to the number of the level, hoses to twice that.
 
 Once available, an item stays available in all later levels.
 
@@ -118,7 +121,8 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 - **Level 1 teaches the game.** It is small and forgiving. One-line hints appear when they matter: guests pay, a table doubles it, clap at the first pigeon, a sprinkler before the first flock, scrub what is overrun, four defences before the last flock.
 - **Level 3** has fixed walls that nothing can cross and nobody can build on, so narrow passages can be closed. Water, music and clapping reach over walls, and frightened pigeons fly over them.
 - **Level 4** is lost if the courtyard is overrun, or if all three cafés are overrun at the same moment. A single café can be won back by scrubbing for 60. Cafés pay 6 every 4 seconds. Overrun, a café is a roost like any other furniture.
-- After level 5 the game is finished, with a closing letter. All levels stay replayable.
+- **Level 5** is a park between towers. By now the player is expected to keep guests and defences apart. It is lost if the district is overrun.
+- After level 5 the game is finished, with a closing letter that lists the best score of every level and their sum. It can be read again from the start card. All levels stay replayable.
 
 ## 7. Zooming out
 
@@ -145,7 +149,7 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 - Each place is surrounded by scenery that cannot be built on. Balcony: the house with its door, the railing, the street below. Roof terrace: chimneys, solar panels, the stairs, a low wall. Courtyard: the four houses around it. Decoration inside the field is flat, because anything can be built there.
 - The top bar shows money, the day with every flock marked on it, and the state of the protected tile. The item bar shows pictures and prices in three groups. A panel explains whatever is picked or under the mouse. It sits beside the picture, or below it in narrow windows.
 - Keys: 1 to 9 pick items, C, S, X, R and D clap, scrub, sell, turn and disinfect, space pauses, M turns the sound off and on, right-click picks clapping.
-- Sounds are made by the game itself, without sound files: cooing that grows with the crowd, wings and two notes when a flock arrives, clapping, water, coins, the cat, the radio, building, scrubbing, winning and losing. The same sound is never repeated in quick succession. Whether the sound is off is remembered.
+- Sounds are made by the game itself, without sound files: cooing that grows with the crowd, wings and two notes when a flock arrives, clapping, water, the cat, the radio, building, scrubbing, winning and losing. Payments are silent, and everything that happens all the time is quiet and rare, so that nothing gets on the player's nerves. Whether the sound is off is remembered.
 - Large windows show the picture at up to three times its size.
 - Each place has its own floor and edges: balcony tiles and railing, roof gravel, courtyard cobbles, streets, city blocks.
 - Overrun items stand on purple. Radioactive things glow green. Flock warnings flash at the edge they come from.
@@ -186,7 +190,7 @@ When this version is built, the calm version's page and code are removed from th
 - **Repeatability:** the same seed and actions give the same level.
 - **Simulated players**, for every level, with 0% carried over:
   - an attentive player who invests first wins most games
-  - a slow person (one action every 3 seconds, imprecise) wins level 1 almost always, an ordinary one (every 1.5 seconds) wins most games of the later levels. These two set the difficulty: the first real player could not win a balcony tuned for the attentive one.
+  - a slow person (one action every 3 seconds, imprecise) wins level 1 almost always, an ordinary one (every 1.5 seconds) wins most games of the later levels. The city expects an experienced one, who is as quick as the ordinary one but keeps guests and defences apart. These set the difficulty: the first real player could not win a balcony tuned for the attentive one.
   - keeping guests and defences apart earns more than mixing them, in every level
   - from level 2 on, only furniture never wins. Only defences wins at most a third of the games in level 2 and none in levels 3 and 4. Level 1 forgives both.
   - doing nothing leaves at least 30 seconds, and 40 in level 1
