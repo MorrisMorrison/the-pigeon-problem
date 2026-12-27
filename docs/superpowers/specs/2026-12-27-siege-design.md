@@ -79,6 +79,9 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 - A hatched nest sends out a resident every 4 seconds, on top of the roost's own pigeons.
 - Scrubbing works on a nest at any time but costs the item's full price instead of 40%. The eggs are taken in by the building management, which is not pleased.
 - Without roosts, builders behave like regular pigeons. Keeping furniture clean is therefore the defence against nests.
+- Only overrun furniture is a roost. Overrun defences attract no builders.
+- After its delivery a builder behaves like a regular pigeon. A finished nest takes no more twigs.
+- Builders walk around working items. Only if a roost is completely enclosed do they soil their way through.
 
 ### Radioactive droppings
 - When a glowing pigeon soils an item, the item becomes **contaminated**: it keeps getting dirtier by 1 per second after the pigeon has left.
@@ -96,7 +99,7 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 | 5 | City, 31 × 19 | The district | 10 | All sides at once | Nothing new, but everything together, and one enormous last flock |
 
 - **Level 1 teaches the game.** It is small and forgiving. Three one-line hints appear when they matter: furniture pays, clap at the first pigeon, a sprinkler before the first flock.
-- **Level 3** has fixed walls that nothing can cross and nobody can build on, so narrow passages can be closed.
+- **Level 3** has fixed walls that nothing can cross and nobody can build on, so narrow passages can be closed. Water, music and clapping reach over walls, and frightened pigeons fly over them.
 - **Level 4** is lost if the courtyard is overrun, or if all three cafés are overrun at the same moment. A single café can be won back by scrubbing for 60. Cafés pay like a café table.
 - After level 5 the game is finished, with a closing letter. All levels stay replayable.
 
