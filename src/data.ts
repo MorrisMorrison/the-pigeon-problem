@@ -1,42 +1,61 @@
-export const COLS = 6;
-export const ROWS = 4;
-export const TILE_COUNT = COLS * ROWS;
+export const TPS = 20;
 
-export const START_MONEY = 100;
-export const ALLOWANCE = 10;
-export const FREE_SCRUBS = 3;
-export const SCRUB_COST = 5;
+/** The core is what the level is about: breakfast first, later the place defended before. */
+export type Kind = 'core' | 'chair' | 'table' | 'planter' | 'owl' | 'sprinkler';
+export type Buildable = Exclude<Kind, 'core'>;
+export type Side = 'north' | 'east' | 'south' | 'west';
 
-export const BASE_PIGEONS = 4;
-export const BARE_ATTRACTION = 0.5;
-export const DIRTY_ATTRACTION = 1;
-export const STRIPS_CAP = 1;
-
-export const TICKS_PER_SECOND = 20;
-export const WAVE_TICKS = 45 * TICKS_PER_SECOND;
-export const SPAWN_TICKS = 25 * TICKS_PER_SECOND;
-export const FLIGHT_TICKS = 30;
-export const STAY_TICKS = 6 * TICKS_PER_SECOND;
-export const DROP_TICKS = 3 * TICKS_PER_SECOND;
-export const EXIT_TICKS = 20;
-
-export type ItemKind = 'chair' | 'table' | 'owl' | 'strips';
-
-export interface ItemDef {
+export interface Spec {
   name: string;
-  cost: number;
-  earns: number;
-  attraction: number;
-  scare: number;
-  radius: number;
   hint: string;
+  cost: number;
+  /** How much dirt it can take before it is overrun. */
+  hp: number;
+  /** Money every PAY_EVERY seconds. */
+  pay: number;
+  /** Range in tiles. 0 means it does not defend. */
+  radius: number;
+  /** Nerve taken per hit. */
+  hit: number;
+  /** Seconds between hits. */
+  every: number;
+  /** Hits every pigeon in range instead of the nearest one. */
+  all: boolean;
 }
 
-export const ITEMS: Record<ItemKind, ItemDef> = {
-  chair: { name: 'Chair', cost: 20, earns: 4, attraction: 1, scare: 0, radius: 0, hint: 'Earns 4' },
-  table: { name: 'Café table', cost: 80, earns: 18, attraction: 4, scare: 0, radius: 0, hint: 'Earns 18, drops crumbs' },
-  owl: { name: 'Plastic owl', cost: 30, earns: 0, attraction: 0, scare: 3, radius: 1, hint: 'Strong, wears off. Move it.' },
-  strips: { name: 'Reflective strips', cost: 15, earns: 0, attraction: 0, scare: 1, radius: 2, hint: 'Weak and wide' },
+const plain = { pay: 0, radius: 0, hit: 0, every: 0, all: false };
+
+export const SPECS: Record<Kind, Spec> = {
+  core: { ...plain, name: 'Core', hint: '', cost: 0, hp: 200, pay: 4 },
+  chair: { ...plain, name: 'Chair', hint: 'Pays 2 every 4 s', cost: 30, hp: 40, pay: 2 },
+  table: { ...plain, name: 'Café table', hint: 'Pays 6 every 4 s', cost: 100, hp: 60, pay: 6 },
+  planter: { ...plain, name: 'Planter', hint: 'Blocks the way', cost: 8, hp: 100 },
+  owl: { ...plain, name: 'Plastic owl', hint: 'Unsettles all close by', cost: 45, hp: 60, radius: 1.9, hit: 2, every: 0.5, all: true },
+  sprinkler: { ...plain, name: 'Sprinkler', hint: 'Long range, one at a time', cost: 60, hp: 45, radius: 4, hit: 5, every: 0.5 },
 };
 
-export const PIGEON = { nerve: 2, maxLandings: 3 };
+export const PAY_EVERY = 4;
+/** What a perfectly clean earlier place adds to the pay of the core. */
+export const CLEAN_BONUS = 4;
+
+export const NERVE = 10;
+export const FAT_NERVE = 45;
+export const WALK = 1.1;
+export const FAT_WALK = 0.7;
+export const FLEE = 9;
+/** Dirt per second on whatever the pigeon stands next to. */
+export const SOIL = 3;
+export const FAT_SOIL = 9;
+
+/** An overrun piece of furniture sends out a pigeon this often. */
+export const ROOST_EVERY = 5;
+export const SCRUB_SHARE = 0.4;
+export const SELL_SHARE = 0.5;
+
+export const CLAP_RADIUS = 1.8;
+export const CLAP_HIT = 10;
+export const CLAP_EVERY = 2;
+
+/** The first single pigeon does not come earlier than this. */
+export const FIRST_PIGEON = 4;
+export const WARNING = 20;
