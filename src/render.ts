@@ -222,7 +222,7 @@ export interface View {
   effects: Shown[];
   /** Tile under the mouse, and the exact point in tiles. */
   hover: { tile: number; x: number; y: number } | null;
-  tool: Buildable | 'clap' | 'scrub' | 'sell' | 'turn';
+  tool: Buildable | 'clap' | 'scrub' | 'sell' | 'turn' | 'disinfect';
   /** Which way a new item would face. */
   facing: Facing;
   warning: Side[];
@@ -390,7 +390,7 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     range(ctx, hover.x, hover.y, CLAP_RADIUS, siege.tick >= siege.clapReady ? '#ffffff' : '#6b5a50');
     return;
   }
-  if (tool !== 'scrub' && tool !== 'sell' && tool !== 'turn' && !there && !isWall(siege.level, hover.tile)) {
+  if (tool !== 'scrub' && tool !== 'sell' && tool !== 'turn' && tool !== 'disinfect' && !there && !isWall(siege.level, hover.tile)) {
     ctx.globalAlpha = siege.money >= SPECS[tool].cost ? 0.7 : 0.25;
     item(ctx, tool, x * TILE + 8, y * TILE + 15, facing);
     if (tool === 'cat') sprite(ctx, 'catNap', x * TILE + 8, y * TILE + 13);

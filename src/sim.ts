@@ -18,6 +18,9 @@ export interface Building {
   facing: Facing;
   /** Soiled by a glowing pigeon: gets dirtier by itself. */
   glows: boolean;
+  /** A sprinkler with disinfectant, and the steps since it last cleaned something. */
+  treated: boolean;
+  cleaned: number;
   /** A guest sits here. Only then a chair pays. */
   seated: boolean;
   /** Where the cat is, seen from its cushion, and where it runs to. */
@@ -41,6 +44,7 @@ export interface Pigeon {
 export type Effect =
   | { type: 'pay'; tile: number; amount: number }
   | { type: 'water'; tile: number; x: number; y: number }
+  | { type: 'clean'; from: number; tile: number }
   | { type: 'jet'; tile: number; facing: Facing }
   | { type: 'ring'; x: number; y: number; radius: number }
   | { type: 'overrun'; tile: number };
@@ -79,7 +83,7 @@ interface Flow {
 }
 
 const build = (kind: Kind, facing: Facing = 0): Building => ({
-  kind, hp: SPECS[kind].hp, overrun: false, timer: 0, twigs: 0, nestAge: 0, facing, glows: false, seated: false,
+  kind, hp: SPECS[kind].hp, overrun: false, timer: 0, twigs: 0, nestAge: 0, facing, glows: false, treated: false, cleaned: 0, seated: false,
   cat: kind === 'cat' ? { mood: 'nap', x: 0, y: 0, toX: 0, toY: 0 } : null,
 });
 
@@ -191,8 +195,25 @@ export function scrub(s: Siege, tile: number): string | null {
   const cost = scrubCost(b);
   if (s.money < cost) return `Not enough money. Scrubbing this costs ${cost}.`;
   s.money -= cost;
-  s.buildings[tile] = build(b.kind, b.facing);
+  s.buildings[tile] = { ...build(b.kind, b.facing), treated: b.treated };
   s.flow = null;
+  return null;
+}
+
+export const sellPrice = (b: Building): number =>
+  Math.floor((SPECS[b.kind].cost + (b.treated ? D.DISINFECTANT.cost : 0)) * D.SELL_SHARE);
+
+/** Fills a sprinkler with disinfectant. */
+export function disinfect(s: Siege, tile: number): string | null {
+  const b = s.buildings[tile];
+  const { cost } = D.DISINFECTANT;
+  if (!s.level.disinfectant) return 'There is no disinfectant here.';
+  if (b?.kind !== 'sprinkler') return 'Disinfectant goes into a sprinkler.';
+  if (b.overrun) return 'Scrub it first.';
+  if (b.treated) return 'This one already has disinfectant.';
+  if (s.money < cost) return `Not enough money. Disinfectant costs ${cost}.`;
+  s.money -= cost;
+  b.treated = true;
   return null;
 }
 
@@ -201,7 +222,7 @@ export function sell(s: Siege, tile: number): string | null {
   if (!b) return 'Nothing to sell here.';
   if (b.kind === 'core' || b.kind === 'cafe') return 'This is not for sale.';
   if (b.overrun) return 'Nobody buys it in this state. Scrub it first.';
-  s.money += Math.floor(SPECS[b.kind].cost * D.SELL_SHARE);
+  s.money += sellPrice(b);
   s.buildings[tile] = null;
   s.flow = null;
   return null;
@@ -353,6 +374,7 @@ function work(s: Siege, b: Building, tile: number): void {
     s.money += amount;
     s.effects.push({ type: 'pay', tile, amount });
   }
+  if (b.treated) clean(s, b, tile);
   if (b.cat) {
     prowl(s, b, b.cat, x, y);
     return;
@@ -392,9 +414,25 @@ function work(s: Siege, b: Building, tile: number): void {
   }
   if (nearest) {
     b.timer = 0;
-    unsettle(s, nearest, spec.hit);
+    const { weaker, glowing } = D.DISINFECTANT;
+    unsettle(s, nearest, b.treated ? spec.hit * weaker * (nearest.breed === 'glowing' ? glowing : 1) : spec.hit);
     s.effects.push({ type: 'water', tile, x: nearest.x, y: nearest.y });
   }
+}
+
+/** Ends the glow of the closest thing in reach, now and then. */
+function clean(s: Siege, b: Building, tile: number): void {
+  b.cleaned++;
+  if (b.cleaned < D.DISINFECTANT.every * TPS) return;
+  const { cols } = s.level;
+  const far = (t: number): number => Math.hypot((t % cols) - (tile % cols), Math.floor(t / cols) - Math.floor(tile / cols));
+  const [closest] = s.buildings
+    .flatMap((x, t) => (x?.glows && !x.overrun && far(t) <= SPECS.sprinkler.radius ? [t] : []))
+    .sort((p, q) => far(p) - far(q));
+  if (closest === undefined) return;
+  b.cleaned = 0;
+  s.buildings[closest]!.glows = false;
+  s.effects.push({ type: 'clean', from: tile, tile: closest });
 }
 
 /** The cat naps, runs to where the most pigeons are, scares them and walks back. */

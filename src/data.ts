@@ -93,6 +93,16 @@ export const FLEE = 9;
 /** Dirt per second on anything that glows. */
 export const GLOW = 1;
 
+/** An upgrade for one sprinkler. */
+export const DISINFECTANT = {
+  cost: 80,
+  /** That sprinkler hits this much less hard, but glowing pigeons so many times harder. */
+  weaker: 0.8,
+  glowing: 2,
+  /** Cleans one glowing thing in its reach every so many seconds. */
+  every: 3,
+};
+
 /** An overrun piece of furniture sends out a pigeon this often. */
 export const ROOST_EVERY = 5;
 /** So many deliveries turn a roost into a nest. */

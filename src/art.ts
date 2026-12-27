@@ -74,5 +74,6 @@ export const LOCAL = {
   clap: ['.....k..k.....', '..w.kfkkfk.w..', '...kfkffkfk...', '.wkfkffffkfkw.', '..kfffffffffk.', '..kffffffffFk.', '..kfffffffFk..', '...kffffFFk...', '....kkkkkk....', '....kuuuuk....', '....kkkkkk....'],
   scrub: ['..........kk..', '.........knnk.', '........knnk..', '.......knnk...', '......knnk....', '..kkkknnk.....', '.kbnnnnk......', '.kkkkkkkk.....', '.kwwswwswk....', '..kwswwswwk...', '..kwwkwwkwk...', '...kk.kk.kk...'],
   sell: ['.kkkkkk.......', '.kyyyyykk.....', '.kykkyyyYk....', '.kykkyyyyYk...', '.kyyyykkyyYk..', '.kyyykyyyyyYk.', '..kyyykkyyyyYk', '...kyyyykyyYk.', '....kykkyyYk..', '.....kyyyYk...', '......kyYk....', '.......kk.....'],
+  disinfect: ['.....kkkk...', '.....kwwk...', '...kkkkkk...', '..kyk.......', '..kkkkkkkk..', '.kvvvvvvvvk.', '.kvwwwwwwvk.', '.kvwttttwvk.', '.kvwtwwtwvk.', '.kvwttttwvk.', '.kvwwwwwwvk.', '.kvvvvvvvvk.', '..kkkkkkkk..'],
   turn: ['....kkkkk..k..', '...kwwwwwkkwk.', '..kwwkkkwwwwk.', '.kwwk...kwwwk.', '.kwk...kwwwwk.', '.kwk....kkkkk.', '.kwk..........', '.kwwk....kwk..', '..kwwkkkkwwk..', '...kwwwwwwk...', '....kkkkkk....'],
 } as const;

@@ -1,14 +1,14 @@
 import './style.css';
-import { AT_TABLE, CLAP_EVERY, NOTICE, PAY_EVERY, SELL_SHARE, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
+import { AT_TABLE, CLAP_EVERY, DISINFECTANT, NOTICE, PAY_EVERY, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
 import { hint } from './hints';
 import { LEVELS, type Level } from './levels';
 import { load, openLevels, record, save, type Progress, type Store } from './progress';
 import { inviting } from './guests';
 import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
-import { atTable, clap, cleanliness, income, isNest, lostCafes, newSiege, nextFlock, payOf, place, scrub, scrubCost, seconds, sell, step, towardsTable, turn, type Building, type Siege } from './sim';
+import { atTable, clap, cleanliness, disinfect, income, isNest, lostCafes, newSiege, nextFlock, payOf, place, scrub, scrubCost, seconds, sell, sellPrice, step, towardsTable, turn, type Building, type Siege } from './sim';
 import { sharpScale, ZOOM_SECONDS, zoomCamera } from './zoom';
 
-type Action = 'clap' | 'scrub' | 'sell' | 'turn';
+type Action = 'clap' | 'scrub' | 'sell' | 'turn' | 'disinfect';
 type Tool = Buildable | Action;
 
 const find = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -50,8 +50,12 @@ const ACTIONS: Record<Action, { name: string; key: string; about: string }> = {
   clap: { name: 'Clap', key: 'C', about: 'Free. Scares every pigeon in the circle, then your hands need a moment. A right-click picks it as well.' },
   scrub: { name: 'Scrub', key: 'S', about: 'Makes a dirty item clean again. Hold the button to scrub several.' },
   sell: { name: 'Sell', key: 'X', about: 'Gives half the price back.' },
+  disinfect: { name: 'Disinfect', key: 'D', about: `Fills one sprinkler with disinfectant. It then cleans a glowing thing in its reach every ${DISINFECTANT.every} seconds, and glowing pigeons hate it. Others mind it a little less than water.` },
   turn: { name: 'Turn', key: 'R', about: 'Turns chairs and hoses. R or the mouse wheel do it without picking this first.' },
 };
+/** What the player can do in this level besides building. */
+const actions = (): Action[] => (Object.keys(ACTIONS) as Action[]).filter((id) => id !== 'disinfect' || siege.level.disinfectant);
+const priceOf = (id: Tool): number => (id === 'disinfect' ? DISINFECTANT.cost : isAction(id) ? 0 : SPECS[id].cost);
 const isAction = (id: Tool): id is Action => id in ACTIONS;
 
 function button(label: string, onClick: () => void): HTMLButtonElement {
@@ -86,7 +90,7 @@ function slot(id: Tool, key: string): HTMLButtonElement {
   add(el, 'kbd', key);
   el.append(icon(id));
   add(el, 'span', isAction(id) ? ACTIONS[id].name : SPECS[id].name.replace('Plastic owl', 'Owl').replace('Garden hose', 'Hose'));
-  add(el, 'b', isAction(id) ? '' : String(SPECS[id].cost));
+  add(el, 'b', priceOf(id) ? String(priceOf(id)) : '');
   el.addEventListener('pointerenter', () => (peek = id));
   el.addEventListener('pointerleave', () => (peek = null));
   return el;
@@ -99,7 +103,7 @@ function controls(): void {
   const groups: [string, HTMLButtonElement[]][] = [
     ['Guests', items.filter((id) => SPECS[id].furniture).map((id) => slot(id, String(items.indexOf(id) + 1)))],
     ['Defence', items.filter((id) => !SPECS[id].furniture).map((id) => slot(id, String(items.indexOf(id) + 1)))],
-    ['Actions', (Object.keys(ACTIONS) as Action[]).map((id) => slot(id, ACTIONS[id].key))],
+    ['Actions', actions().map((id) => slot(id, ACTIONS[id].key))],
   ];
   find('tools').replaceChildren(
     ...groups.map(([title, slots]) => {
@@ -230,7 +234,7 @@ type Row = [label: string, value: string];
 
 /** What the info panel says about something that could be built or done. */
 function describe(id: Tool): { title: string; about: string; rows: Row[]; tip: string } {
-  if (isAction(id)) return { title: ACTIONS[id].name, about: ACTIONS[id].about, rows: [], tip: '' };
+  if (isAction(id)) return { title: ACTIONS[id].name, about: ACTIONS[id].about, rows: priceOf(id) ? [['Price', String(priceOf(id))]] : [], tip: '' };
   const { name, about, cost, pay, radius, every, hit, turns } = SPECS[id];
   const rows: Row[] = [['Price', String(cost)]];
   if (pay) rows.push(['Pays', `${pay} every ${PAY_EVERY} s`], ['At a table', `${pay * AT_TABLE} every ${PAY_EVERY} s`]);
@@ -258,7 +262,8 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
     if (!atTable(siege, tile, b.facing)) return { title: spec.name, about: 'Turn it towards a table and it pays double.', rows, tip: '' };
   }
   if (b.kind === 'cafe') rows.push(['Pays', `${payOf(siege, tile)} every ${PAY_EVERY} s`]);
-  else if (!b.overrun) rows.push(['Sells for', String(Math.floor(spec.cost * SELL_SHARE))]);
+  else if (!b.overrun) rows.push(['Sells for', String(sellPrice(b))]);
+  if (b.treated) rows.push(['Disinfectant', 'yes']);
   return { title: spec.name, about: spec.about, rows, tip: '' };
 }
 
@@ -307,7 +312,7 @@ function status(): void {
   write('message', phase === 'running' ? message || (paused ? 'Paused. You can still build.' : hint(siege) || news) : 'Building management wishes you a pleasant stay.');
   for (const el of find('tools').querySelectorAll<HTMLElement>('.slot')) {
     const id = el.dataset.tool as Tool;
-    if (!isAction(id)) el.classList.toggle('poor', siege.money < SPECS[id].cost);
+    el.classList.toggle('poor', siege.money < priceOf(id));
     if (id !== 'clap') continue;
     const left = (siege.clapReady - siege.tick) / TPS;
     const text = left > 0 ? `${Math.min(CLAP_EVERY, left).toFixed(1)} s` : 'ready';
@@ -360,6 +365,7 @@ function use(dragging: boolean): void {
     tool === 'scrub' ? scrub(siege, tile)
     : tool === 'sell' ? sell(siege, tile)
     : tool === 'turn' ? turn(siege, tile)
+    : tool === 'disinfect' ? disinfect(siege, tile)
     : place(siege, tool, tile, facing());
   // The next chair finds its table by itself again. A hose keeps its direction.
   if (tool === 'chair' && !problem) turned = null;
@@ -402,7 +408,7 @@ window.addEventListener('keydown', (event) => {
   }
   const key = event.key.toUpperCase();
   if (key === 'R' && rotate(1)) return;
-  const chosen = siege.level.items[Number(key) - 1] ?? (Object.keys(ACTIONS) as Action[]).find((id) => ACTIONS[id].key === key);
+  const chosen = siege.level.items[Number(key) - 1] ?? actions().find((id) => ACTIONS[id].key === key);
   if (chosen) pick(chosen);
 });
 document.addEventListener('visibilitychange', () => {

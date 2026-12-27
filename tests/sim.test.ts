@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BIRDS, SPECS, TPS, type Breed } from '../src/data';
 import { isWall, LEVELS } from '../src/levels';
 import { flowField } from '../src/paths';
-import { clap, cleanliness, income, isHatched, isNest, lostCafes, newSiege as start, nextFlock, payOf, place, scrub, scrubCost, sell, step, turn, type Siege } from '../src/sim';
+import { clap, cleanliness, disinfect, income, isHatched, isNest, lostCafes, newSiege as start, nextFlock, payOf, place, scrub, scrubCost, sell, step, turn, type Siege } from '../src/sim';
 
 const [BALCONY, ROOF, COURTYARD, DISTRICT] = LEVELS;
 const COLS = ROOF.cols;
@@ -455,5 +455,61 @@ describe('district', () => {
     const { special, notices } = DISTRICT;
     const from = special.find((x) => x.breed === 'glowing')!.from;
     expect(notices!.some((n) => n.at <= from - 60 && /glow/.test(n.text))).toBe(true);
+  });
+
+  it('upgrades only a clean enough sprinkler, only once and only where there is disinfectant', () => {
+    const s = quiet();
+    const tile = s.core + 2;
+    expect(disinfect(s, tile)).toMatch(/sprinkler/);
+    place(s, 'sprinkler', tile);
+    s.buildings[tile]!.overrun = true;
+    expect(disinfect(s, tile)).toMatch(/Scrub/);
+    scrub(s, tile);
+    s.buildings[tile]!.overrun = false;
+    s.money = 79;
+    expect(disinfect(s, tile)).toMatch(/Not enough/);
+    s.money = 200;
+    expect(disinfect(s, tile)).toBeNull();
+    expect(s.money).toBe(120);
+    expect(disinfect(s, tile)).toMatch(/already/);
+    s.buildings[tile]!.hp = 5;
+    scrub(s, tile);
+    expect(s.buildings[tile]!.treated).toBe(true);
+    const { money } = s;
+    sell(s, tile);
+    expect(s.money).toBe(money + (SPECS.sprinkler.cost + 80) / 2);
+    const early = start(COURTYARD, 1);
+    early.money = 1000;
+    place(early, 'sprinkler', early.core + 2);
+    expect(disinfect(early, early.core + 2)).toMatch(/no disinfectant/);
+  });
+
+  it('cleans one glowing thing in reach every 3 seconds, the courtyard included', () => {
+    const s = quiet();
+    const tile = s.core + 2;
+    place(s, 'sprinkler', tile);
+    disinfect(s, tile);
+    place(s, 'planter', tile + 1);
+    for (const t of [s.core, tile + 1, s.cafes[0]]) s.buildings[t]!.glows = true;
+    const glowing = (): number => s.buildings.filter((b) => b?.glows).length;
+    run(s, 3);
+    expect(glowing()).toBe(2);
+    run(s, 3);
+    expect(glowing()).toBe(1);
+    run(s, 6);
+    expect(s.buildings[s.cafes[0]]!.glows).toBe(true);
+  });
+
+  it('scares glowing pigeons twice as fast, and others a little less', () => {
+    const nerves = (breed: Breed): number => {
+      const s = quiet();
+      place(s, 'sprinkler', s.core + 2);
+      disinfect(s, s.core + 2);
+      pigeonAt(s, 17.5, 8.5, breed);
+      run(s, 0.5);
+      return BIRDS[breed].nerve - s.pigeons[0].nerve;
+    };
+    expect(nerves('regular')).toBeCloseTo(4);
+    expect(nerves('glowing')).toBeCloseTo(8);
   });
 });
