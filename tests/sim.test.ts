@@ -422,4 +422,38 @@ describe('district', () => {
     run(s, 0.5);
     expect(s.cafes.slice(1)).toContain(s.guests[0].path[0]);
   });
+
+  it('keeps things glowing after a glowing pigeon has left, until they are scrubbed', () => {
+    const s = quiet();
+    const tile = s.cafes[0] + 1;
+    place(s, 'chair', tile);
+    run(s, 4);
+    expect(s.buildings[tile]!.seated).toBe(true);
+    pigeonAt(s, (tile % DISTRICT.cols) + 0.5, Math.floor(tile / DISTRICT.cols) + 0.5, 'glowing');
+    step(s);
+    s.pigeons = [];
+    const { hp } = s.buildings[tile]!;
+    run(s, 10);
+    expect(s.buildings[tile]!.hp).toBeCloseTo(hp - 10);
+    expect(s.buildings[tile]!.seated).toBe(false);
+    expect(scrub(s, tile)).toBeNull();
+    run(s, 5);
+    expect(s.buildings[tile]).toMatchObject({ hp: SPECS.chair.hp, glows: false, seated: true });
+  });
+
+  it('does not let the courtyard recover while it glows', () => {
+    const s = quiet();
+    Object.assign(s.buildings[s.core]!, { hp: 100, glows: true });
+    run(s, 10);
+    expect(s.buildings[s.core]!.hp).toBeCloseTo(90);
+    s.buildings[s.core]!.glows = false;
+    run(s, 10);
+    expect(s.buildings[s.core]!.hp).toBeCloseTo(100);
+  });
+
+  it('announces glowing pigeons a full minute ahead', () => {
+    const { special, notices } = DISTRICT;
+    const from = special.find((x) => x.breed === 'glowing')!.from;
+    expect(notices!.some((n) => n.at <= from - 60 && /glow/.test(n.text))).toBe(true);
+  });
 });

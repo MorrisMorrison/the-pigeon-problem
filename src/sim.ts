@@ -16,6 +16,8 @@ export interface Building {
   /** Steps since it became a nest. */
   nestAge: number;
   facing: Facing;
+  /** Soiled by a glowing pigeon: gets dirtier by itself. */
+  glows: boolean;
   /** A guest sits here. Only then a chair pays. */
   seated: boolean;
   /** Where the cat is, seen from its cushion, and where it runs to. */
@@ -77,7 +79,7 @@ interface Flow {
 }
 
 const build = (kind: Kind, facing: Facing = 0): Building => ({
-  kind, hp: SPECS[kind].hp, overrun: false, timer: 0, twigs: 0, nestAge: 0, facing, seated: false,
+  kind, hp: SPECS[kind].hp, overrun: false, timer: 0, twigs: 0, nestAge: 0, facing, glows: false, seated: false,
   cat: kind === 'cat' ? { mood: 'nap', x: 0, y: 0, toX: 0, toY: 0 } : null,
 });
 
@@ -320,6 +322,7 @@ function movePigeon(s: Siege, p: Pigeon, flow: Flow, strips: [x: number, y: numb
     p.soiling = true;
     p.left = target === here ? p.left : col(target) + 0.5 < p.x;
     b.hp -= soil / TPS;
+    if (p.breed === 'glowing') b.glows = true;
     // Step up close instead of stopping in the middle of the neighbouring tile.
     if (target !== here && Math.hypot(col(target) + 0.5 - p.x, row(target) + 0.5 - p.y) > 0.9) {
       moveTo(p, col(target) + 0.5, row(target) + 0.5, speed);
@@ -453,6 +456,7 @@ export function step(s: Siege): void {
   s.pigeons = s.pigeons.filter((p) => !p.fleeing || p.y > sky);
   s.buildings.forEach((b, tile) => {
     if (!b) return;
+    if (b.glows && !b.overrun) b.hp -= D.GLOW / TPS;
     if (!b.overrun && b.hp <= 0) {
       s.flow = null;
       s.effects.push({ type: 'overrun', tile });

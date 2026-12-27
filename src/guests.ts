@@ -16,9 +16,9 @@ export interface Guest {
   look: number;
 }
 
-/** Nobody sits down on just anything. */
+/** Nobody sits down on just anything, and certainly not on anything that glows. */
 export const inviting = (b: Building | null): boolean =>
-  b?.kind === 'chair' && !b.overrun && b.hp >= SPECS.chair.hp * TOO_DIRTY;
+  b?.kind === 'chair' && !b.overrun && !b.glows && b.hp >= SPECS.chair.hp * TOO_DIRTY;
 
 /** Walks towards a point. True once it is reached. */
 function walk(g: Guest, x: number, y: number, speed: number): boolean {

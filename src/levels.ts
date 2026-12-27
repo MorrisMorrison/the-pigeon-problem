@@ -34,6 +34,8 @@ export interface Level {
   /** Special pigeons: from this second on, this share of all arrivals. */
   special: { breed: Breed; from: number; share: number }[];
   flocks: Flock[];
+  /** Announcements: from this second on, for NOTICE seconds. */
+  notices?: { at: number; text: string }[];
   floor: 'balcony' | 'roof' | 'courtyard' | 'district';
   /** One text per row, # is a wall. Pigeons enter through the gaps at the edge. Without it there are no walls. */
   walls?: string[];
@@ -173,6 +175,11 @@ export const LEVELS: Level[] = [
     special: [
       { breed: 'fat', from: 60, share: 0.08 },
       { breed: 'builder', from: 60, share: 0.2 },
+      { breed: 'glowing', from: 120, share: 0.2 },
+    ],
+    notices: [
+      { at: 55, text: 'Building management has noticed a faint glow above the power station. It is expected here in about a minute.' },
+      { at: 120, text: 'The first glowing pigeons are here. What they soil keeps getting dirtier until it is scrubbed.' },
     ],
     flocks: [
       { at: 60, size: 10, sides: 1 },

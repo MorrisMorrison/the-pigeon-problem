@@ -66,7 +66,7 @@ export const PAY_EVERY = 4;
 /** What a perfectly clean earlier place adds to the pay of the core. */
 export const CLEAN_BONUS = 4;
 
-export type Breed = 'regular' | 'fat' | 'builder' | 'resident';
+export type Breed = 'regular' | 'fat' | 'builder' | 'resident' | 'glowing';
 
 export interface Bird {
   /** How much it can take before it flies away. */
@@ -86,8 +86,12 @@ export const BIRDS: Record<Breed, Bird> = {
   builder: regular,
   /** Hatched here. */
   resident: { ...regular, nerve: 20 },
+  /** Whatever it soils keeps glowing. */
+  glowing: regular,
 };
 export const FLEE = 9;
+/** Dirt per second on anything that glows. */
+export const GLOW = 1;
 
 /** An overrun piece of furniture sends out a pigeon this often. */
 export const ROOST_EVERY = 5;
@@ -106,3 +110,5 @@ export const CLAP_EVERY = 2;
 /** The first single pigeon does not come earlier than this. */
 export const FIRST_PIGEON = 4;
 export const WARNING = 20;
+/** Seconds an announcement stays. */
+export const NOTICE = 15;

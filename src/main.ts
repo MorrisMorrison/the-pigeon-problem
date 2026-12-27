@@ -1,5 +1,5 @@
 import './style.css';
-import { AT_TABLE, CLAP_EVERY, PAY_EVERY, SELL_SHARE, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
+import { AT_TABLE, CLAP_EVERY, NOTICE, PAY_EVERY, SELL_SHARE, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
 import { hint } from './hints';
 import { LEVELS, type Level } from './levels';
 import { load, openLevels, record, save, type Progress, type Store } from './progress';
@@ -244,12 +244,13 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
   const spec = SPECS[b.kind];
   const share = Math.max(0, b.hp) / spec.hp;
   if (b.kind === 'core') {
-    return { title: siege.level.core, about: 'If this is overrun, the level is lost. It recovers by itself once it is left alone.', rows: [['Clean', percent(share)], ['Pays', `${siege.corePay} every ${PAY_EVERY} s`]], tip: '' };
+    return { title: siege.level.core, about: 'If this is overrun, the level is lost. It recovers by itself once it is left alone.', rows: [['Clean', percent(share)], ['Pays', `${siege.corePay} every ${PAY_EVERY} s`], ...(b.glows ? [['Glows', 'cannot recover'] as Row] : [])], tip: '' };
   }
   if (isNest(b)) {
     return { title: 'A nest', about: 'Building management takes in the eggs and is not pleased.', rows: [['Clearing it costs', String(scrubCost(b))]], tip: '' };
   }
   const rows: Row[] = [['Clean', b.overrun ? 'overrun' : percent(share)]];
+  if (b.glows) rows.push(['Glows', 'gets dirtier by itself']);
   if (share < 1) rows.push(['Scrubbing costs', String(scrubCost(b))]);
   if (b.kind === 'chair') {
     rows.push(['Guest', b.seated ? 'seated' : inviting(b) ? 'on the way' : 'refuses to sit here']);
@@ -301,7 +302,8 @@ function status(): void {
   find('passed').style.width = `calc(${Math.min(1, now / level.end) * 100}% - 2px)`;
   find('line').querySelectorAll('span').forEach((el, i) => el.classList.toggle('past', level.flocks[i].at <= now));
 
-  const news = next && wait <= WARNING ? `Building management reports ${next.size} pigeons approaching. Please remain seated.` : 'Building management has nothing to report.';
+  const notice = level.notices?.find(({ at }) => at <= now && now < at + NOTICE)?.text;
+  const news = notice ?? (next && wait <= WARNING ? `Building management reports ${next.size} pigeons approaching. Please remain seated.` : 'Building management has nothing to report.');
   write('message', phase === 'running' ? message || (paused ? 'Paused. You can still build.' : hint(siege) || news) : 'Building management wishes you a pleasant stay.');
   for (const el of find('tools').querySelectorAll<HTMLElement>('.slot')) {
     const id = el.dataset.tool as Tool;
