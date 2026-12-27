@@ -2,8 +2,9 @@ import { COLOURS, LOCAL, OUTFITS, type Colours } from './art';
 import { balcony } from './balcony';
 import { courtyard } from './courtyard';
 import { district } from './district';
-import { AHEAD, CLAP_RADIUS, HATCH, JET, SPECS, TPS, type Buildable, type Facing, type Kind, type Side } from './data';
+import { AHEAD, BOTHER, CLAP_RADIUS, HATCH, JET, SPECS, TPS, type Buildable, type Facing, type Kind, type Side } from './data';
 import { gate, isWall, type Level } from './levels';
+import { feeling, type Feeling } from './moods';
 import type { Item } from './progress';
 import { isHatched, isNest, type Building, type Effect, type Siege } from './sim';
 import { roof } from './roof';
@@ -127,6 +128,26 @@ function seatedGuest(ctx: Ctx, x: number, y: number, facing: Facing, look: numbe
     sprite(ctx, 'guestBack', x, y - 5, false, 1, clothes);
     sprite(ctx, 'chairBack', x, y);
   } else sprite(ctx, 'guestSide', x + (facing === 2 ? -1 : 1), y - 1, facing === 2, 1, clothes);
+}
+
+const FACES: Record<Feeling, [colour: string, dots: [number, number][]]> = {
+  happy: ['#7fe0a0', [[2, 2], [4, 2], [1, 4], [5, 4], [2, 5], [3, 5], [4, 5]]],
+  content: ['#ffe08a', [[2, 2], [4, 2], [2, 4], [3, 4], [4, 4]]],
+  annoyed: ['#ff7a5c', [[2, 2], [4, 2], [2, 4], [3, 4], [4, 4], [1, 5], [5, 5]]],
+};
+
+/** How a guest feels, above their head. */
+function face(ctx: Ctx, x: number, y: number, joy: number): void {
+  const [colour, dots] = FACES[feeling(joy)];
+  const [left, top] = [x - 3, y - 24];
+  ctx.fillStyle = DAY.k;
+  ctx.fillRect(left, top - 1, 7, 9);
+  ctx.fillRect(left - 1, top, 9, 7);
+  ctx.fillStyle = colour;
+  ctx.fillRect(left + 1, top, 5, 7);
+  ctx.fillRect(left, top + 1, 7, 5);
+  ctx.fillStyle = DAY.k;
+  for (const [dx, dy] of dots) ctx.fillRect(left + dx, top + dy, 1, 1);
 }
 
 /** A pale area on the floor. */
@@ -329,6 +350,10 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     else if (share < 1 && !isNest(b)) bar(ctx, x, y, share, share > 0.5 ? '#7fe0a0' : share > 0.25 ? '#ffc75a' : '#ff5a3c');
   });
 
+  siege.buildings.forEach((b, i) => {
+    if (b?.seated) face(ctx, (i % cols) * TILE + TILE / 2, Math.floor(i / cols) * TILE + TILE - 1, b.joy);
+  });
+
   for (const g of siege.guests) {
     if (g.mood === 'seated') continue;
     const beat = Math.floor((siege.tick + g.look * 3) / (g.mood === 'leaving' ? 2 : 4)) % 2 === 0;
@@ -402,6 +427,7 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
   const y = Math.floor(hover.tile / cols);
   const there = siege.buildings[hover.tile];
   const reach = (kind: Kind, way: Facing): void => {
+    if (SPECS[kind].noise && kind !== 'cat') range(ctx, x + 0.5, y + 0.5, BOTHER.noiseReach, '#ff9a5c');
     if (kind === 'hose') {
       ctx.globalAlpha = 0.3;
       ctx.fillStyle = '#bfe8ff';

@@ -60,6 +60,8 @@ describe('siege', () => {
     place(s, 'chair', 42 - COLS, 0);
     expect([41, 43, 42 + COLS, 42 - COLS].map((t) => s.buildings[t]!.facing)).toEqual([0, 2, 3, 0]);
     run(s, 12);
+    // Neither happy nor annoyed.
+    for (const b of s.buildings) if (b) b.joy = 0.6;
     expect(income(s)).toBe(1 + (3 * 4 + 2) / 4);
     expect(turn(s, 42 - COLS)).toBeNull();
     expect(income(s)).toBe(1 + 4);

@@ -1,4 +1,4 @@
-import { GUEST_FLEE, GUEST_WALK, SPECS, TPS, TOO_DIRTY } from './data';
+import { GUEST_FLEE, GUEST_WALK, MOOD, SPECS, TPS, TOO_DIRTY } from './data';
 import { flowField } from './paths';
 import type { Building, Siege } from './sim';
 
@@ -18,7 +18,7 @@ export interface Guest {
 
 /** Nobody sits down on just anything, and certainly not on anything that glows. */
 export const inviting = (b: Building | null): boolean =>
-  b?.kind === 'chair' && !b.overrun && !b.glows && b.hp >= SPECS.chair.hp * TOO_DIRTY;
+  b?.kind === 'chair' && !b.overrun && !b.glows && b.sulk === 0 && b.hp >= SPECS.chair.hp * TOO_DIRTY;
 
 /** Walks towards a point. True once it is reached. */
 function walk(g: Guest, x: number, y: number, speed: number): boolean {
@@ -79,6 +79,7 @@ export function moveGuests(s: Siege): void {
     else {
       g.mood = 'seated';
       chair!.seated = true;
+      chair!.joy = MOOD.arrives;
       s.served++;
       chair!.timer = 0;
     }

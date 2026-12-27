@@ -71,6 +71,7 @@ export const LEVELS: Level[] = [
     intro: [
       'Breakfast is served on the balcony. Defend it until 12:00. The pigeons have been informed.',
       'Every clean chair brings a guest, and guests pay. Facing a table they order twice as much. That money buys your defences.',
+      'Guests want peace. Left alone they pay more, but pigeons and noisy defences close by annoy them until they leave.',
       'Anything that gets overrun stops working, and an overrun chair sends out more pigeons. Scrub it to win it back.',
     ],
     won: 'The balcony is yours. Building management notes that you also have a roof.',
@@ -101,7 +102,7 @@ export const LEVELS: Level[] = [
     floor: 'roof',
     intro: [
       'Your balcony is now one small part of the roof terrace. Defend it until 14:00.',
-      'New: planters block the way, and a cat has moved in. It mostly naps.',
+      'New: planters block the way, the view and the noise. Guests behind them have their peace. A cat has moved in as well. It mostly naps.',
       'Up here they come from all sides. Some of them have been eating well.',
     ],
     won: 'The roof terrace is yours. Building management is reviewing its opinion of you.',

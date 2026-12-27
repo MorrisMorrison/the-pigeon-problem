@@ -28,23 +28,25 @@ export interface Spec {
   hit: number;
   /** Seconds between hits. */
   every: number;
+  /** How much of their mood guests nearby lose each time it works. */
+  noise: number;
 }
 
-const plain = { furniture: false, turns: false, pay: 0, radius: 0, hit: 0, every: 0 };
+const plain = { furniture: false, turns: false, pay: 0, radius: 0, hit: 0, every: 0, noise: 0 };
 
 export const SPECS: Record<Kind, Spec> = {
   core: { ...plain, name: 'Core', about: '', cost: 0, hp: 200, pay: 4 },
   /** Stands there from the start. The price only decides what scrubbing costs. */
   cafe: { ...plain, name: 'Café', about: 'Pays by itself, sends out guests and counts as a table for chairs next to it. If all cafés are overrun at once, the level is lost.', cost: 150, hp: 120, pay: 6, furniture: true },
-  chair: { ...plain, name: 'Chair', about: 'A guest sits down and pays. Facing a table, they order twice as much.', cost: 30, hp: 40, pay: 2, furniture: true, turns: true },
+  chair: { ...plain, name: 'Chair', about: 'A guest sits down and pays. Facing a table, they order twice as much. In peace and quiet they get generous.', cost: 30, hp: 40, pay: 2, furniture: true, turns: true },
   table: { ...plain, name: 'Table', about: 'Pays nothing by itself, but doubles every chair that faces it.', cost: 30, hp: 60, furniture: true },
   strips: { ...plain, name: 'Strips', about: 'Flutter in the wind. Pigeons close by walk at half speed.', cost: 20, hp: 40, radius: 2.5 },
   owl: { ...plain, name: 'Plastic owl', about: 'Stares. Unsettles every pigeon close by, all the time.', cost: 45, hp: 60, radius: 1.9, hit: 3, every: 0.5 },
-  sprinkler: { ...plain, name: 'Sprinkler', about: 'Long range, but only one pigeon at a time.', cost: 50, hp: 45, radius: 4, hit: 5, every: 0.5 },
-  hose: { ...plain, name: 'Garden hose', about: 'Sprays everyone in a straight line. Turn it towards the crowd.', cost: 80, hp: 50, radius: 5, hit: 8, every: 0.6, turns: true },
-  planter: { ...plain, name: 'Planter', about: 'Blocks the way. Pigeons walk around it if they can.', cost: 8, hp: 100 },
-  cat: { ...plain, name: 'Cat', about: 'Naps, then leaps into the thickest crowd, scares up to six pigeons there and naps again.', cost: 110, hp: 60, radius: 5, hit: 15, every: 5 },
-  radio: { ...plain, name: 'Radio', about: 'Scares a whole crowd at once with the shipping forecast.', cost: 170, hp: 60, radius: 3, hit: 8, every: 2.5 },
+  sprinkler: { ...plain, name: 'Sprinkler', about: 'Long range, but only one pigeon at a time.', cost: 50, hp: 45, radius: 4, hit: 5, every: 0.5, noise: 0.05 },
+  hose: { ...plain, name: 'Garden hose', about: 'Sprays everyone in a straight line. Turn it towards the crowd.', cost: 80, hp: 50, radius: 5, hit: 8, every: 0.6, turns: true, noise: 0.08 },
+  planter: { ...plain, name: 'Planter', about: 'Blocks the way, the view and the noise. Pigeons walk around it, and guests behind it have their peace.', cost: 8, hp: 100 },
+  cat: { ...plain, name: 'Cat', about: 'Naps, then leaps into the thickest crowd, scares up to six pigeons there and naps again.', cost: 110, hp: 60, radius: 5, hit: 15, every: 5, noise: 0.1 },
+  radio: { ...plain, name: 'Radio', about: 'Scares a whole crowd at once with the shipping forecast.', cost: 170, hp: 60, radius: 3, hit: 8, every: 2.5, noise: 0.24 },
 };
 
 /** Pigeons near strips walk this much slower. */
@@ -61,6 +63,14 @@ export const CAT_MOST = 6;
 export const AT_TABLE = 2;
 /** Guests leave a chair that is less clean than this. */
 export const TOO_DIRTY = 0.35;
+/** Moods go from 0 to 1. This is how guests arrive, and what they regain per second. */
+export const MOOD = { arrives: 0.6, recovers: 0.03 };
+export const HAPPY = { from: 0.8, pays: 1.5 };
+export const ANNOYED = { below: 0.35, pays: 0.5 };
+/** What costs guests their mood per second, within reach. Noise is part of each item. */
+export const BOTHER = { reach: 2.5, pigeon: 0.05, mostPigeons: 5, dirt: 0.05, mostDirt: 3, noiseReach: 3, clap: 0.12 };
+/** Seconds a chair stays empty after somebody left it in anger. */
+export const SULK = 15;
 export const GUEST_WALK = 2.5;
 export const GUEST_FLEE = 4;
 

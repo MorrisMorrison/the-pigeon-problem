@@ -9,6 +9,8 @@ export interface Style {
   claps: boolean;
   /** False: never builds anything. */
   builds?: boolean;
+  /** Tiles between the middle, where the guests are, and the closest defence. */
+  apart?: number;
 }
 
 export interface Person {
@@ -159,7 +161,7 @@ export function play(level: Level, seed: number, style: Style, until = Infinity)
         const [sx, sy] = side ? DIR[side] : [0, 0];
         const facing = (t: number): boolean =>
           wish % 2 === 0 || ((t % cols) - centre[0]) * sx + (Math.floor(t / cols) - centre[1]) * sy > 0.7 * ground.far(t);
-        const spot = nearest(s.buildings.map((_, t) => t).filter((t) => ground.free(t) && ground.far(t) >= 2.2 && facing(t)));
+        const spot = nearest(s.buildings.map((_, t) => t).filter((t) => ground.free(t) && ground.far(t) >= (style.apart ?? 2.2) && facing(t)));
         if (spot !== undefined) {
           place(s, kind, spot);
           spentAll += SPECS[kind].cost;

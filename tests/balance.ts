@@ -21,6 +21,12 @@ export function balance(level: Level, { person, people, oneSided, idle, furnitur
       expect(wins({ furniture, claps: true })).toBeGreaterThanOrEqual(9);
     });
 
+    it('pays off to keep guests and defences apart', () => {
+      const earned = (apart: number): number =>
+        [1, 2, 3, 4].reduce((sum, seed) => sum + play(level, seed, { furniture: 0.5, claps: true, apart }).earned, 0);
+      expect(earned(4.5)).toBeGreaterThan(earned(2.2));
+    });
+
     it('can be won at the speed of a person', () => {
       const won = Array.from({ length: GAMES }, (_, i) => playAs(person, level, i + 1)).filter((s) => s.outcome === 'won');
       expect(won.length).toBeGreaterThanOrEqual(people);

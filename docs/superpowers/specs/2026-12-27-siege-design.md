@@ -47,7 +47,12 @@ All numbers are starting values, to be tuned by playing and by simulated players
 - Only guests, cafés and the protected tile pay, every 4 seconds, with a visible number.
 - Every chair that is at least 35% clean attracts one guest. Guests come in through the door, walk around things and sit down. A chair pays only while its guest sits.
 - A chair that faces a working table pays double. New chairs turn towards a table by themselves, and so do waiting chairs when a table arrives.
-- If a chair gets too dirty, its guest leaves. A new one comes once it is scrubbed. Pigeons and guests ignore each other.
+- If a chair gets too dirty, its guest leaves. A new one comes once it is scrubbed. Pigeons walk past guests without a look.
+- Each guest has a **mood** from 0 to 100%, shown as a face. Guests arrive at 60% and gain 3% per second.
+- Every pigeon within 2.5 tiles costs 5% per second, at most five of them count. Anything overrun or contaminated within 2.5 tiles costs 5% per second, at most three.
+- Noise within 3 tiles costs mood each time: sprinkler 5%, hose 8%, clapping 12%, cat's leap 10%, radio 24%. Owl, strips, planters and a napping cat are silent.
+- Walls and planters shelter guests from all of this if they stand in between.
+- From 80% on a guest pays 1.5 times as much, below 35% half. At 0% they leave, and the chair stays empty for 15 seconds.
 - In level 4 guests come out of the closest working café instead. A café counts as a table for the chairs next to it.
 - Tables pay nothing themselves but count as furniture: overrun, they are roosts too.
 - A pigeon next to an item soils it. When an item is completely dirty it is **overrun** and stops working.
@@ -129,8 +134,8 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 - **Every level can be won with 0% carried over.** Cleanliness is a head start, never a requirement.
 
 ### Summary and score
-- Every level ends with a summary: pigeons persuaded to leave, money earned, cleanliness, how often something was overrun, guests served, claps, things scrubbed.
-- A win is scored: 5 points per pigeon, 1 per money earned (selling does not count), up to 1000 for cleanliness, minus 50 each time something is overrun, never below 0. A lost level shows the numbers without points.
+- Every level ends with a summary: pigeons persuaded to leave, money earned, cleanliness, how satisfied guests were on average, how often something was overrun, guests served, claps, things scrubbed.
+- A win is scored: 5 points per pigeon, 1 per money earned (selling does not count), up to 1000 for cleanliness, up to 1000 for satisfied guests, minus 50 each time something is overrun, never below 0. A lost level shows the numbers without points.
 - The highest score of each level is remembered, separately from the cleanest place, and shown next to the new one.
 
 ## 8. Look and tone
@@ -163,6 +168,7 @@ TypeScript and Vite, one HTML file, opened with a double-click. No server, no in
 | `data` | Items, pigeons and shared numbers | nothing |
 | `levels` | One table entry per level: size, walls, entrances, flocks, items, start money, texts | `data` |
 | `sim` | A running level: state, player actions, fixed steps of 1/20 s. No drawing, no clock. | `data`, `levels` |
+| `moods` | How guests feel, and what bothers them | `sim` state, `levels` |
 | `score` | Lines of the summary, points | `sim` state (read only) |
 | `progress` | Unlocked levels, cleanliness, pictures; loading and saving | `levels` |
 | `render` | Draws a level and its effects | `sim` state (read only) |
@@ -181,6 +187,7 @@ When this version is built, the calm version's page and code are removed from th
 - **Simulated players**, for every level, with 0% carried over:
   - an attentive player who invests first wins most games
   - a slow person (one action every 3 seconds, imprecise) wins level 1 almost always, an ordinary one (every 1.5 seconds) wins most games of the later levels. These two set the difficulty: the first real player could not win a balcony tuned for the attentive one.
+  - keeping guests and defences apart earns more than mixing them, in every level
   - from level 2 on, only furniture never wins. Only defences wins at most a third of the games in level 2 and none in levels 3 and 4. Level 1 forgives both.
   - doing nothing leaves at least 30 seconds, and 40 in level 1
   - clapping alone never wins

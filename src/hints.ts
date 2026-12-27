@@ -1,12 +1,16 @@
+import { feeling } from './moods';
 import { nextFlock, seconds, type Siege } from './sim';
 
 /** One line of help at the moment it matters. Only in the first level. */
 export function hint(s: Siege): string {
+  const annoyed = s.buildings.some((b) => b?.seated && feeling(b.joy) === 'annoyed');
+  if (s.level.id === 2 && annoyed) return 'A guest is annoyed and pays half. Planters keep pigeons and noise out of sight.';
   if (s.level.id !== 1) return '';
   const count = (...kinds: string[]): number => s.buildings.filter((b) => b && kinds.includes(b.kind)).length;
   if (count('chair') === 0) return 'Guests pay. Pick the chair and put one on the balcony.';
   if (s.claps === 0 && s.pigeons.length > 0) return 'A pigeon. Press C or right-click to get ready, then click next to it to clap.';
   if (s.buildings.some((b) => b?.overrun)) return 'Something is overrun and attracts more pigeons. Pick Scrub and click it.';
+  if (annoyed) return 'A guest is annoyed and pays half. Pigeons and noisy defences belong further away from the chairs.';
   if (count('table') === 0) return 'Put a table next to the chair. Guests who face a table pay double.';
   const next = nextFlock(s);
   const defences = count('sprinkler', 'owl', 'hose', 'strips');

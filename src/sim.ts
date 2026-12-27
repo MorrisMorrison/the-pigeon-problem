@@ -2,6 +2,7 @@ import { createRng, type Rng } from './rng';
 import * as D from './data';
 import { AHEAD, BIRDS, SPECS, TPS, type Breed, type Buildable, type Facing, type Kind, type Side } from './data';
 import { moveGuests, type Guest } from './guests';
+import { feel, generosity, noise, type Bother } from './moods';
 import { gate, isWall, type Level } from './levels';
 import { flowField } from './paths';
 
@@ -23,6 +24,11 @@ export interface Building {
   cleaned: number;
   /** A guest sits here. Only then a chair pays. */
   seated: boolean;
+  /** Mood of the guest from 0 to 1, and what spoils it. */
+  joy: number;
+  bother: Bother | null;
+  /** Steps until somebody dares to sit here again. */
+  sulk: number;
   /** Where the cat is, seen from its cushion, and where it runs to. */
   cat: { mood: 'nap' | 'out' | 'back'; x: number; y: number; toX: number; toY: number } | null;
 }
@@ -72,6 +78,11 @@ export interface Siege {
   served: number;
   overruns: number;
   scrubs: number;
+  /** Moods of all paying guests added up, and how often one paid. */
+  joys: number;
+  visits: number;
+  /** What was loud since guests were asked last. */
+  noises: { x: number; y: number; loud: number }[];
   flocks: { at: number; size: number; sides: Side[] }[];
   effects: Effect[];
   rng: Rng;
@@ -88,7 +99,7 @@ interface Flow {
 }
 
 const build = (kind: Kind, facing: Facing = 0): Building => ({
-  kind, hp: SPECS[kind].hp, overrun: false, timer: 0, twigs: 0, nestAge: 0, facing, glows: false, treated: false, cleaned: 0, seated: false,
+  kind, hp: SPECS[kind].hp, overrun: false, timer: 0, twigs: 0, nestAge: 0, facing, glows: false, treated: false, cleaned: 0, seated: false, joy: 0, bother: null, sulk: 0,
   cat: kind === 'cat' ? { mood: 'nap', x: 0, y: 0, toX: 0, toY: 0 } : null,
 });
 
@@ -116,7 +127,7 @@ export function newSiege(level: Level, seed: number, cleanliness = 0): Siege {
   return {
     level, core, cafes, corePay: SPECS.core.pay + Math.round(D.CLEAN_BONUS * cleanliness),
     tick: 0, money: level.startMoney, buildings, pigeons: [], guests: [], guestCount: 0, outcome: 'playing', clapReady: 0, scared: 0, claps: 0,
-    earned: 0, served: 0, overruns: 0, scrubs: 0,
+    earned: 0, served: 0, overruns: 0, scrubs: 0, joys: 0, visits: 0, noises: [],
     flocks, effects: [], rng, spawnDebt: 0, flow: null,
   };
 }
@@ -145,7 +156,7 @@ export function payOf(s: Siege, tile: number): number {
   if (b.kind === 'core') return s.corePay;
   if (b.kind === 'cafe') return SPECS.cafe.pay;
   if (!b.seated) return 0;
-  return SPECS[b.kind].pay * (atTable(s, tile, b.facing) ? D.AT_TABLE : 1);
+  return SPECS[b.kind].pay * (atTable(s, tile, b.facing) ? D.AT_TABLE : 1) * generosity(b.joy);
 }
 
 /** Money per second from everything that still works. */
@@ -202,7 +213,8 @@ export function scrub(s: Siege, tile: number): string | null {
   if (s.money < cost) return `Not enough money. Scrubbing this costs ${cost}.`;
   s.money -= cost;
   s.scrubs++;
-  s.buildings[tile] = { ...build(b.kind, b.facing), treated: b.treated };
+  // Whoever sits there stays.
+  s.buildings[tile] = { ...build(b.kind, b.facing), treated: b.treated, seated: b.seated, joy: b.joy, bother: b.bother, sulk: b.sulk };
   s.flow = null;
   return null;
 }
@@ -241,6 +253,7 @@ export function clap(s: Siege, x: number, y: number): boolean {
   s.clapReady = s.tick + D.CLAP_EVERY * TPS;
   s.effects.push({ type: 'ring', by: 'clap', x, y, radius: D.CLAP_RADIUS });
   hitAll(s, x, y, D.CLAP_RADIUS, D.CLAP_HIT);
+  noise(s, x, y, D.BOTHER.clap);
   return true;
 }
 
@@ -380,6 +393,10 @@ function work(s: Siege, b: Building, tile: number): void {
     const amount = payOf(s, tile);
     s.money += amount;
     s.earned += amount;
+    if (b.seated) {
+      s.joys += b.joy;
+      s.visits++;
+    }
     s.effects.push({ type: 'pay', tile, amount });
   }
   if (b.treated) clean(s, b, tile);
@@ -400,6 +417,7 @@ function work(s: Siege, b: Building, tile: number): void {
     }
     if (any) {
       b.timer = 0;
+      noise(s, x, y, spec.noise);
       s.effects.push({ type: 'jet', tile, facing: b.facing });
     }
     return;
@@ -407,6 +425,7 @@ function work(s: Siege, b: Building, tile: number): void {
   if (b.kind !== 'sprinkler') {
     if (!hitAll(s, x, y, spec.radius, spec.hit)) return;
     b.timer = 0;
+    noise(s, x, y, spec.noise);
     // The owl works all the time, so a ring for each hit would only flicker.
     if (b.kind === 'radio') s.effects.push({ type: 'ring', by: 'radio', x, y, radius: spec.radius });
     return;
@@ -424,6 +443,7 @@ function work(s: Siege, b: Building, tile: number): void {
     b.timer = 0;
     const { weaker, glowing } = D.DISINFECTANT;
     unsettle(s, nearest, b.treated ? spec.hit * weaker * (nearest.breed === 'glowing' ? glowing : 1) : spec.hit);
+    noise(s, x, y, spec.noise);
     s.effects.push({ type: 'water', tile, x: nearest.x, y: nearest.y });
   }
 }
@@ -482,6 +502,7 @@ function prowl(s: Siege, b: Building, cat: NonNullable<Building['cat']>, x: numb
       .slice(0, D.CAT_MOST)
       .forEach((p) => unsettle(s, p, hit));
     s.effects.push({ type: 'ring', by: 'cat', x: x + cat.x, y: y + cat.y, radius: D.POUNCE });
+    noise(s, x + cat.x, y + cat.y, SPECS.cat.noise);
     cat.mood = 'back';
   } else {
     cat.mood = 'nap';
@@ -523,6 +544,7 @@ export function step(s: Siege): void {
     }
     work(s, b, tile);
   });
+  feel(s);
   moveGuests(s);
   const core = s.buildings[s.core]!;
   if (core.overrun || lostCafes(s)) s.outcome = 'lost';
