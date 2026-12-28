@@ -253,6 +253,34 @@ export function drawZoom(ctx: Ctx, level: Level, before: HTMLCanvasElement | nul
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
+/** One small arrow in the middle of every entrance on that side, pointing the way the next flock will walk. It fades in and drifts a little. */
+function arrows(ctx: Ctx, level: Level, side: Side, strength: number, time: number): void {
+  const open = gate(level, side);
+  const drift = Math.round(Math.sin(time * 2) + 1);
+  ctx.globalAlpha = 0.65 * strength;
+  for (const first of open.filter((i) => !open.includes(i - 1))) {
+    let last = first;
+    while (open.includes(last + 1)) last++;
+    const along = Math.round(((first + last + 1) / 2) * TILE);
+    // Its tip lies this far inside, and each step back from the tip makes it wider. The dark edge comes first.
+    for (const [colour, edge] of [[DAY.k, 1], ['#fff3d6', 0]] as const) {
+      ctx.fillStyle = colour;
+      for (let back = 0; back < 5; back++) {
+        for (const beside of [-back, back]) {
+          const [x, y] = {
+            north: [along + beside, 9 + drift - back],
+            south: [along + beside, level.rows * TILE - 10 - drift + back],
+            west: [9 + drift - back, along + beside],
+            east: [level.cols * TILE - 10 - drift + back, along + beside],
+          }[side];
+          ctx.fillRect(x - edge, y - edge, 2 + 2 * edge, 2 + 2 * edge);
+        }
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
 export interface Shown {
   effect: Effect;
   age: number;
@@ -266,7 +294,7 @@ export interface View {
   tool: Buildable | 'clap' | 'scrub' | 'sell' | 'turn' | 'disinfect';
   /** Which way a new item would face. */
   facing: Facing;
-  warning: Side[];
+  warning: { sides: Side[]; age: number } | null;
   time: number;
   /** See corePicture. */
   before: HTMLCanvasElement | null;
@@ -322,8 +350,6 @@ function bar(ctx: Ctx, x: number, y: number, share: number, colour: string): voi
 export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, time, before }: View): void {
   const pal = DAY;
   const { cols, rows } = siege.level;
-  const width = cols * TILE;
-  const height = rows * TILE;
   const { left, top } = frame(siege.level);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(background(siege.level), 0, 0);
@@ -460,17 +486,7 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     ctx.globalAlpha = 1;
   }
 
-  if (warning.length && Math.floor(time * 3) % 2 === 0) {
-    ctx.fillStyle = '#ff5a3c';
-    for (const side of warning) {
-      for (const i of gate(siege.level, side)) {
-        if (side === 'north') ctx.fillRect(i * TILE, 0, TILE, 3);
-        if (side === 'south') ctx.fillRect(i * TILE, height - 3, TILE, 3);
-        if (side === 'west') ctx.fillRect(0, i * TILE, 3, TILE);
-        if (side === 'east') ctx.fillRect(width - 3, i * TILE, 3, TILE);
-      }
-    }
-  }
+  if (warning) for (const side of warning.sides) arrows(ctx, siege.level, side, Math.min(1, warning.age / 2), time);
 
   if (!hover) return;
   const x = hover.tile % cols;

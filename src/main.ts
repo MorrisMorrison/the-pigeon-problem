@@ -686,7 +686,8 @@ function loop(time: number): void {
     drawZoom(ctx, siege.level, before, zoomCamera(zoomed / ZOOM_SECONDS, picture.width, picture.height, TILE, core));
   } else {
     const next = nextFlock(siege);
-    const warning = phase === 'running' && next && next.at - seconds(siege) <= WARNING ? next.sides : [];
+    const age = next ? seconds(siege) - (next.at - WARNING) : -1;
+    const warning = phase === 'running' && next && age >= 0 ? { sides: next.sides, age } : null;
     draw(ctx, { siege, effects, hover: phase === 'running' ? hover : null, tool, facing: facing(), warning, time: time / 1000, before });
   }
   enlarge();

@@ -169,7 +169,7 @@ The game starts with a menu: continue, how to play, sound, and all five levels w
 - Sounds are made by the game itself, without sound files: cooing that grows with the crowd, wings and two notes when a flock arrives, clapping, water, the cat, the radio, building, scrubbing, winning and losing. Payments are silent, and everything that happens all the time is quiet and rare, so that nothing gets on the player's nerves. Whether the sound is off is remembered.
 - Large windows show the picture at up to three times its size.
 - Each place has its own floor and edges: balcony tiles and railing, roof gravel, courtyard cobbles, streets, city blocks.
-- Overrun items stand on purple. Radioactive things glow green. Flock warnings flash at the edge they come from.
+- Overrun items stand on purple. Radioactive things glow green. A small pale arrow at each entrance shows where the next flock comes from.
 - Completely serious about a silly problem, in letters from the building management. Text is in English.
 - For a desktop window of 700 pixels or wider. Mouse alone is enough.
 

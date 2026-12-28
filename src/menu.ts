@@ -118,7 +118,7 @@ export class Menu {
       if (s.tick > 400 * TPS) s.tick = 20 * TPS;
       for (const p of s.pigeons) if (p.soiling && s.rng() < 0.01) p.fleeing = true;
     }
-    draw(this.scene.getContext('2d')!, { siege: s, effects: [], hover: null, tool: 'chair', facing: 0, warning: [], time, before: null });
+    draw(this.scene.getContext('2d')!, { siege: s, effects: [], hover: null, tool: 'chair', facing: 0, warning: null, time, before: null });
   }
 
   /** Whole pixels, and large enough to cover the window. */
