@@ -1,5 +1,6 @@
 import { COLOURS, LOCAL, OUTFITS, type Colours } from './art';
 import { balcony } from './balcony';
+import { city } from './city';
 import { courtyard } from './courtyard';
 import { district } from './district';
 import { AHEAD, BOTHER, CLAP_RADIUS, HATCH, JET, SPECS, TPS, type Buildable, type Facing, type Kind, type Side } from './data';
@@ -85,6 +86,7 @@ function background(level: Level): HTMLCanvasElement {
   const edge = { top, side: left, bottom: height - top - level.rows * TILE };
   if (level.floor === 'courtyard') courtyard(ctx, level, edge);
   else if (level.floor === 'district') district(ctx, level, edge);
+  else if (level.floor === 'city') city(ctx, level, edge);
   else (level.floor === 'roof' ? roof : balcony)(ctx, level.cols * TILE, level.rows * TILE, edge);
   backgrounds.set(level.id, canvas);
   return canvas;

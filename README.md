@@ -2,7 +2,7 @@
 
 A small browser game about a breakfast, its furniture, and the pigeons who disagree. Build, clap and hold out. Win, and the camera zooms out: the place you defended becomes one tile of a larger one.
 
-So far there are four levels: the balcony, the roof terrace, the courtyard and the district. Each ends with a summary and a score.
+There are five levels: the balcony, the roof terrace, the courtyard, the district and the city. Each ends with a summary and a score.
 
 Guests sit on clean chairs and pay, twice as much when the chair faces a table. Pigeons and noisy defences close by spoil their mood, peace and quiet makes them generous. Keys 1 to 9 pick items, C claps, S scrubs, X sells, D disinfects, R or the mouse wheel turns, space pauses, M turns the sound off and on.
 

@@ -18,7 +18,7 @@ export function district(ctx: Ctx, level: Level, edge: Edge): void {
   for (const [c, r, w, h] of blocks(level)) house(ctx, box, level, edge, c, r, w, h);
 }
 
-function pavement(box: Box, width: number, height: number, { top, side, bottom }: Edge): void {
+export function pavement(box: Box, width: number, height: number, { top, side, bottom }: Edge): void {
   box('#a3aaa0', -side, -top, width + 2 * side, height + top + bottom);
   for (let y = -top; y < height + bottom; y += 8) {
     box('#969d93', -side, y + 7, width + 2 * side, 1);
@@ -26,7 +26,7 @@ function pavement(box: Box, width: number, height: number, { top, side, bottom }
   }
 }
 
-function road(box: Box, x: number, y: number, w: number, h: number, across: boolean): void {
+export function road(box: Box, x: number, y: number, w: number, h: number, across: boolean): void {
   box('#c3c8bf', x, y, w, h);
   if (across) box('#6f7682', x, y + 2, w, h - 4);
   else box('#6f7682', x + 2, y, w - 4, h);
@@ -36,7 +36,7 @@ function road(box: Box, x: number, y: number, w: number, h: number, across: bool
   }
 }
 
-function crossing(box: Box, x: number, y: number): void {
+export function crossing(box: Box, x: number, y: number): void {
   for (let k = 0; k < 24; k += 6) box('#d5d9d6', x + k + 1, y, 3, 11);
 }
 
@@ -64,7 +64,7 @@ function square(ctx: Ctx, box: Box, { centre }: Level): void {
 }
 
 /** The walls of the level as rectangles: column, row, width and height. */
-function blocks(level: Level): [number, number, number, number][] {
+export function blocks(level: Level): [number, number, number, number][] {
   const { cols, rows } = level;
   const wall = (c: number, r: number): boolean => c >= 0 && r >= 0 && c < cols && r < rows && isWall(level, r * cols + c);
   const found: [number, number, number, number][] = [];

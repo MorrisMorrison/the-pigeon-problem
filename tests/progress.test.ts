@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { LEVELS } from '../src/levels';
-import { BROKEN_KEY, KEY, load, openLevels, parse, record, save, type Store } from '../src/progress';
+import { BROKEN_KEY, finished, KEY, load, openLevels, parse, record, save, tally, type Store } from '../src/progress';
 import { newSiege, place } from '../src/sim';
 
 const memory = (start: Record<string, string> = {}): Store & { data: Record<string, string> } => {
@@ -85,4 +85,13 @@ it('adds a score to a save from before there were scores, and refuses a broken o
   expect(old[1].score).toBeUndefined();
   expect(record(old, won(0.5))[1].score).toBeGreaterThan(0);
   expect(parse('{"version":1,"best":{"1":{"clean":1,"place":[],"score":"many"}}}')).toBeNull();
+});
+
+it('adds up the best scores for the last letter', () => {
+  const place: [] = [];
+  const progress = { 1: { clean: 1, place, score: 3000 }, 2: { clean: 1, place }, 3: { clean: 1, place, score: 500 } };
+  expect(tally(progress).total).toBe(3500);
+  expect(tally(progress).levels[1]).toEqual({ name: LEVELS[1].name, score: undefined });
+  expect(finished(progress)).toBe(false);
+  expect(finished(Object.fromEntries(LEVELS.map((l) => [l.id, { clean: 1, place }])))).toBe(true);
 });

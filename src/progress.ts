@@ -97,6 +97,14 @@ export function record(progress: Progress, s: Siege): Progress {
   return { ...progress, [s.level.id]: { clean, place, score: best } };
 }
 
+/** Best score of every level, and their sum. A level won before there were scores has none. */
+export function tally(progress: Progress): { levels: { name: string; score?: number }[]; total: number } {
+  const levels = LEVELS.map(({ id, name }) => ({ name, score: progress[id]?.score }));
+  return { levels, total: levels.reduce((sum, { score }) => sum + (score ?? 0), 0) };
+}
+
+export const finished = (progress: Progress): boolean => LEVELS.every(({ id }) => progress[id] !== undefined);
+
 /** A level is open if it is the first or the one before it has been won. */
 export const openLevels = (progress: Progress): Level[] =>
   LEVELS.filter((level) => level.id === 1 || progress[level.id - 1] !== undefined);

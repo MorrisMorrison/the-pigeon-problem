@@ -2,7 +2,7 @@ import './style.css';
 import { AT_TABLE, BOTHER, CLAP_EVERY, DISINFECTANT, NOTICE, PAY_EVERY, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
 import { hint } from './hints';
 import { LEVELS, type Level } from './levels';
-import { load, openLevels, record, save, type Progress, type Store } from './progress';
+import { finished, load, openLevels, record, save, tally, type Progress, type Store } from './progress';
 import { inviting } from './guests';
 import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
 import { crowd, feeling } from './moods';
@@ -207,6 +207,7 @@ function letter(): void {
       note = '';
       find('card').replaceChildren();
     }],
+    ...(finished(progress) ? [['The last letter', farewell] as [string, () => void]] : []),
     ...others.map((l): [string, () => void] => [`Go to ${l.id}. ${l.name}`, () => open(l)]),
   ]);
 }
@@ -245,8 +246,27 @@ function finish(): void {
   const lines = [level.won, results(true), total, best];
   if (!save(store, progress)) lines.push('This browser did not store your progress.');
   const next = LEVELS.find((l) => l.id === level.id + 1);
-  if (!next) lines.push('That is as far as the building goes for now.');
-  card(`${clock()}. ${level.name} has been defended.`, lines, next ? [['Zoom out', () => zoomTo(next)], again] : [again]);
+  card(`${clock()}. ${level.name} has been defended.`, lines, next ? [['Zoom out', () => zoomTo(next)], again] : [['Read the last letter', farewell], again]);
+}
+
+/** The end of the game, with the best score of every level. */
+function farewell(): void {
+  const { levels, total } = tally(progress);
+  const table = document.createElement('dl');
+  for (const { name, score: points } of levels) {
+    add(table, 'dt', name);
+    add(table, 'dd', points === undefined ? 'won' : String(points));
+  }
+  const sum = document.createElement('p');
+  sum.className = 'score';
+  add(sum, 'span', 'Total');
+  add(sum, 'b', String(total));
+  card('To whom it may concern', [
+    'It began with one breakfast on one balcony. The pigeons have since been asked to leave a roof terrace, a courtyard, a district and a city. All of them left in good health, and most of them left something behind.',
+    'Building management thanks you for your service and considers the pigeon problem solved. The pigeons have been informed. They have asked where you will be having breakfast tomorrow.',
+    table,
+    sum,
+  ], LEVELS.map((l): [string, () => void] => [`Play ${l.id}. ${l.name}`, () => open(l)]));
 }
 
 function zoomTo(level: Level): void {
