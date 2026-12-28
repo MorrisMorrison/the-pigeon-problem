@@ -30,6 +30,16 @@ it('explains chair, clap, sprinkler, scrubbing and the last flock when they matt
   expect(hint(s)).toBe('');
 });
 
+it('explains cafés and parking lots', () => {
+  const s = newSiege(LEVELS[4], 1);
+  expect(hint(s)).toMatch(/café/);
+  place(s, 'cafe', s.core + 2);
+  expect(hint(s)).toMatch(/parking lot/);
+  place(s, 'lot', s.core + 4);
+  expect(hint(s)).toBe('');
+  expect(hint(newSiege(LEVELS[3], 1))).toMatch(/parking lot/);
+});
+
 it('says nothing in later levels', () => {
   expect(hint(newSiege(LEVELS[1], 1))).toBe('');
 });

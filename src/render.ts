@@ -3,7 +3,8 @@ import { balcony } from './balcony';
 import { city } from './city';
 import { courtyard } from './courtyard';
 import { district } from './district';
-import { AHEAD, BOTHER, CLAP_RADIUS, HATCH, JET, SPECS, TPS, type Buildable, type Facing, type Kind, type Side } from './data';
+import { AHEAD, BOTHER, CAFE, CLAP_RADIUS, HATCH, JET, SPECS, TPS, type Buildable, type Facing, type Kind, type Side } from './data';
+import { cars } from './guests';
 import { gate, isWall, type Level } from './levels';
 import { feeling, type Feeling } from './moods';
 import type { Item } from './progress';
@@ -61,6 +62,7 @@ export function icon(name: Name): HTMLCanvasElement {
   canvas.width = 18;
   canvas.height = 15;
   sprite(canvas.getContext('2d')!, name === 'cat' ? 'catNap' : name, 9, name === 'cat' ? 13 : 15);
+  if (name === 'lot') for (const place of [0, 2]) car(canvas.getContext('2d')!, 9, 15, place, place);
   if (name === 'hose') nozzle(canvas.getContext('2d')!, 9, 15, 0);
   return canvas;
 }
@@ -113,6 +115,33 @@ function item(ctx: Ctx, kind: Exclude<Kind, 'core'>, x: number, y: number, facin
   if (kind === 'chair') sprite(ctx, (['chair', 'chairFront', 'chair', 'chairBack'] as const)[facing], x, y, facing === 2);
   else sprite(ctx, kind, x, y);
   if (kind === 'hose') nozzle(ctx, x, y, facing);
+}
+
+/** One car on a parking lot, seen from above. */
+function car(ctx: Ctx, x: number, y: number, place: number, look: number): void {
+  const { u, U } = OUTFITS[look % OUTFITS.length];
+  const [left, top] = [x - 7 + place * 5, y - 12];
+  for (const [colour, dy, height] of [[u, 0, 10], [DAY.pane, 2, 2], [U, 4, 3], [DAY.k, 7, 1]] as const) {
+    ctx.fillStyle = colour;
+    ctx.fillRect(left, top + dy, 4, height);
+  }
+  ctx.fillStyle = COLOURS.y;
+  ctx.fillRect(left, top, 1, 1);
+  ctx.fillRect(left + 3, top, 1, 1);
+}
+
+/** Guests in front of a café. From this far away only heads and shoulders are left of them. */
+function patrons(ctx: Ctx, x: number, y: number, looks: number[]): void {
+  looks.forEach((look, i) => {
+    const { h, f, u } = OUTFITS[look % OUTFITS.length];
+    const left = x - 8 + i * 4;
+    ctx.fillStyle = DAY.k;
+    ctx.fillRect(left, y - 6, 4, 7);
+    for (const [colour, dy, height] of [[h, -5, 1], [f, -4, 2], [u, -2, 3]] as const) {
+      ctx.fillStyle = colour;
+      ctx.fillRect(left + (i ? 0 : 1), y + dy, 3, height);
+    }
+  });
 }
 
 /** The canister of disinfectant next to a sprinkler. */
@@ -382,14 +411,22 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     const share = b.hp / SPECS[b.kind].hp;
     if (b.kind === 'core') core(ctx, x - TILE / 2, y - TILE + 1, before);
     if (isNest(b)) nest(ctx, b, x, y);
-    else building(ctx, b.kind, x, y, share, b.overrun, Math.floor(time * 2) % 2 === 1, b.facing, b.glows);
+    else {
+      // Not open yet, so it is still a little see-through.
+      if (b.opens > 0) ctx.globalAlpha = 0.55;
+      building(ctx, b.kind, x, y, share, b.overrun, Math.floor(time * 2) % 2 === 1, b.facing, b.glows);
+      ctx.globalAlpha = 1;
+    }
+    if (b.kind === 'lot' && !isNest(b)) cars(siege, i).forEach((g, place) => car(ctx, x, y, place, g.look));
+    if (b.kind === 'cafe' && b.seated) patrons(ctx, x, y, siege.guests.filter((g) => g.chair === i && g.mood === 'seated').map((g) => g.look));
     if (b.treated) tank(ctx, x, y);
-    if (b.seated && looks.has(i)) seatedGuest(ctx, x, y, b.facing, looks.get(i)!);
+    if (b.kind === 'chair' && b.seated && looks.has(i)) seatedGuest(ctx, x, y, b.facing, looks.get(i)!);
     if (b.cat?.mood === 'nap' && !b.overrun) sprite(ctx, 'catNap', x, y - 2);
     // Two twigs mean that the next one makes a nest.
     for (let k = 0; k < b.twigs && !isNest(b); k++) sprite(ctx, 'twigs', x, y - k * 4, k === 1);
     // A nest shows how close its eggs are to hatching.
     if (isNest(b) && !isHatched(b)) bar(ctx, x, y, b.nestAge / (HATCH * TPS), '#ffffff');
+    else if (b.opens > 0 && !b.overrun) bar(ctx, x, y, 1 - b.opens / (CAFE.opens * TPS), '#ffffff');
     else if (share < 1 && !isNest(b)) bar(ctx, x, y, share, share > 0.5 ? '#7fe0a0' : share > 0.25 ? '#ffc75a' : '#ff5a3c');
   });
 

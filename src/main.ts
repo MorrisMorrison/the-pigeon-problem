@@ -1,9 +1,9 @@
 import './style.css';
-import { AT_TABLE, BOTHER, DISINFECTANT, DROPPINGS, JANITOR, NOTICE, PAY_EVERY, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
+import { LOT, CAFE, AT_TABLE, BOTHER, DISINFECTANT, DROPPINGS, JANITOR, NOTICE, PAY_EVERY, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
 import { hint } from './hints';
 import { LEVELS, type Level } from './levels';
 import { finished, load, openLevels, record, save, tally, type Progress, type Store } from './progress';
-import { inviting } from './guests';
+import { cars, inviting } from './guests';
 import { Menu } from './menu';
 import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
 import { crowd, feeling } from './moods';
@@ -249,7 +249,7 @@ function prepare(level: Level): void {
   speech = null;
   speaker.hush();
   hover = null;
-  tool = 'chair';
+  tool = level.items[0];
   turned = null;
   picture.width = frame(level).width;
   picture.height = frame(level).height;
@@ -385,6 +385,8 @@ function describe(id: Tool): { title: string; about: string; rows: Row[]; tip: s
   if (rise) rows.push(['Each further one', `+${rise}`]);
   if (id === 'janitor') rows.push(['Wage', `${percent(JANITOR.wage)} of your income`]);
   if (pay) rows.push(['Pays', `${pay} every ${PAY_EVERY} s`], ['At a table', `${pay * AT_TABLE} every ${PAY_EVERY} s`]);
+  if (id === 'cafe') rows.push(['Each guest pays', `${CAFE.pay} every ${PAY_EVERY} s`], ['Opens after', `${CAFE.opens} s`]);
+  if (id === 'lot') rows.push(['Brings', `${LOT.cars} guests`]);
   if (radius) rows.push(['Reach', `${radius} tiles`]);
   if (hit) rows.push(['Works', `every ${every} s`]);
   if (limit(siege, id) < Infinity) rows.push(['Allowed here', `${standing(siege, id)} of ${limit(siege, id)}`]);
@@ -412,8 +414,16 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
     if (b.seated) rows.push(['Pays', `${payOf(siege, tile)} every ${PAY_EVERY} s`]);
     if (!atTable(siege, tile, b.facing)) return { title: spec.name, about: 'Turn it towards a table and it pays double.', rows, tip: '' };
   }
-  if (b.kind === 'cafe') rows.push(['Pays', `${payOf(siege, tile)} every ${PAY_EVERY} s`]);
-  else if (!b.overrun) rows.push(['Sells for', String(sellPrice(siege, b))]);
+  if (b.kind === 'cafe' && b.opens > 0) rows.push(['Opens in', `${Math.ceil(b.opens / TPS)} s`]);
+  else if (b.kind === 'cafe') {
+    rows.push(['Guests', b.sulk > 0 ? 'left in anger' : `${b.guests} of ${CAFE.seats}`]);
+    if (b.seated) rows.push(['Mood', `${feeling(b.joy)}, ${percent(b.joy)}`]);
+    if (b.seated && b.bother) rows.push(['Bothered by', b.bother]);
+    rows.push(['Pays', `${payOf(siege, tile)} every ${PAY_EVERY} s`]);
+  }
+  if (b.kind === 'lot') rows.push(['Cars', `${cars(siege, tile).length} of ${LOT.cars}`]);
+  if (siege.cafes.includes(tile)) return { title: spec.name, about: `Was here before you. If all ${siege.cafes.length} of these are overrun at once, the level is lost.`, rows, tip: '' };
+  if (!b.overrun) rows.push(['Sells for', String(sellPrice(siege, b))]);
   if (b.treated) rows.push(['Disinfectant', 'yes']);
   return { title: spec.name, about: spec.about, rows, tip: '' };
 }

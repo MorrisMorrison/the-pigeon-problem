@@ -1,8 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { BIRDS, DISINFECTANT, DROPPINGS, PAY_EVERY, SPECS, TPS, type Breed } from '../src/data';
+import { BIRDS, CAFE, DISINFECTANT, DROPPINGS, LOT, PAY_EVERY, SPECS, TPS, type Breed } from '../src/data';
 import { isWall, LEVELS } from '../src/levels';
+import { cars } from '../src/guests';
 import { flowField } from '../src/paths';
-import { clap, cleanliness, disinfect, income, isHatched, isNest, lostCafes, newSiege as start, nextFlock, payOf, place, price, remaining, scrub, scrubCost, sell, step, turn, type Siege } from '../src/sim';
+import { clap, cleanliness, disinfect, income, isHatched, isNest, lostCafes, newSiege as start, nextFlock, crumbs, payOf, place, price, remaining, scrub, scrubCost, sell, step, turn, type Siege } from '../src/sim';
 
 const [BALCONY, ROOF, COURTYARD, DISTRICT] = LEVELS;
 const COLS = ROOF.cols;
@@ -499,7 +500,7 @@ describe('district', () => {
   it('starts with three cafés that pay, and that cannot be sold', () => {
     const s = quiet();
     expect(s.cafes).toHaveLength(3);
-    expect(income(s)).toBe((SPECS.core.pay + 3 * SPECS.cafe.pay) / PAY_EVERY);
+    expect(income(s)).toBe((SPECS.core.pay + 3 * CAFE.regulars) / PAY_EVERY);
     expect(sell(s, s.cafes[0])).toMatch(/not for sale/);
   });
 
@@ -509,7 +510,7 @@ describe('district', () => {
     ruin(s, s.cafes[1]);
     step(s);
     expect(s.outcome).toBe('playing');
-    expect(scrubCost(s.buildings[s.cafes[0]]!)).toBe(60);
+    expect(scrubCost(s.buildings[s.cafes[0]]!)).toBe(76);
     expect(scrub(s, s.cafes[0])).toBeNull();
     ruin(s, s.cafes[2]);
     step(s);
@@ -520,27 +521,79 @@ describe('district', () => {
     expect(lostCafes(s)).toBe(true);
   });
 
-  it('treats a café as a table, and lets guests come out of the closest one', () => {
+  it('lets one guest walk to each café, and three more come from a parking lot', () => {
     const s = quiet();
-    const [near] = s.cafes;
-    place(s, 'chair', near + 1);
-    expect(s.buildings[near + 1]!.facing).toBe(2);
+    run(s, 15);
+    expect(s.cafes.map((t) => s.buildings[t]!.guests)).toEqual([1, 1, 1]);
+    const [near, other] = s.cafes;
+    const lot = near + 2;
+    expect(place(s, 'lot', lot)).toBeNull();
     run(s, 0.5);
-    expect(Math.floor(s.guests[0].x) + Math.floor(s.guests[0].y) * DISTRICT.cols).toBe(near);
-    run(s, 3);
-    expect(payOf(s, near + 1)).toBe(4);
-    ruin(s, near);
-    expect(payOf(s, near + 1)).toBe(2);
-    s.guests = [];
-    run(s, 0.5);
-    expect(s.cafes.slice(1)).toContain(s.guests[0].path[0]);
+    expect(s.guests.at(-1)!.path[0]).toBe(lot);
+    run(s, 6);
+    expect(cars(s, lot)).toHaveLength(LOT.cars);
+    expect([near, other].map((t) => s.buildings[t]!.guests)).toEqual([CAFE.seats, 1]);
+    s.buildings[near]!.joy = 0.6;
+    expect(payOf(s, near)).toBe(CAFE.regulars + 4 * CAFE.pay);
+    // Without their cars nobody stays.
+    ruin(s, lot);
+    run(s, 5);
+    expect(cars(s, lot)).toHaveLength(0);
+    expect(s.buildings[near]!.guests).toBe(1);
+  });
+
+  it('opens new cafés after a while. They cost more each time and can be sold', () => {
+    const s = quiet();
+    const tile = s.core + 3;
+    expect(price(s, 'cafe')).toBe(SPECS.cafe.cost);
+    place(s, 'cafe', tile);
+    expect(price(s, 'cafe')).toBe(SPECS.cafe.cost + SPECS.cafe.rise);
+    place(s, 'lot', tile + 2);
+    run(s, CAFE.opens - 1);
+    expect([payOf(s, tile), s.guests.filter((g) => g.chair === tile).length]).toEqual([0, 0]);
+    s.buildings[tile]!.hp = 50;
+    scrub(s, tile);
+    run(s, 8);
+    expect(payOf(s, tile)).toBeGreaterThan(0);
+    expect(sell(s, tile)).toBeNull();
+    run(s, 1);
+    expect(s.guests.every((g) => g.chair !== tile || g.mood === 'leaving')).toBe(true);
+  });
+
+  it('sends everyone home when the café has had enough', () => {
+    const s = quiet();
+    place(s, 'lot', s.cafes[0] + 2);
+    run(s, 15);
+    s.buildings[s.cafes[0]]!.joy = 0.001;
+    s.noises.push({ x: 7.5, y: 4.5, loud: 0.5 });
+    run(s, 1);
+    expect(s.buildings[s.cafes[0]]).toMatchObject({ guests: 0, seated: false });
+    expect(s.buildings[s.cafes[0]]!.sulk).toBeGreaterThan(0);
+  });
+
+  it('attracts more pigeons the more guests there are', () => {
+    const s = quiet();
+    expect(crumbs(s)).toBe(0);
+    run(s, 15);
+    expect(crumbs(s)).toBeCloseTo(3 * CAFE.crumbs);
+  });
+
+  it('soils parked cars faster than anything else', () => {
+    const lost = (kind: 'lot' | 'planter'): number => {
+      const s = quiet();
+      const tile = s.core + 3;
+      place(s, kind, tile);
+      pigeonAt(s, 16.5, 8.5);
+      run(s, 1);
+      return SPECS[kind].hp - s.buildings[tile]!.hp;
+    };
+    expect(lost('lot')).toBeCloseTo(lost('planter') * LOT.soils);
   });
 
   it('keeps things glowing after a glowing pigeon has left, until they are scrubbed', () => {
     const s = quiet();
-    const tile = s.cafes[0] + 1;
-    place(s, 'chair', tile);
-    run(s, 4);
+    const tile = s.cafes[0];
+    run(s, 15);
     expect(s.buildings[tile]!.seated).toBe(true);
     pigeonAt(s, (tile % DISTRICT.cols) + 0.5, Math.floor(tile / DISTRICT.cols) + 0.5, 'glowing');
     step(s);
@@ -550,8 +603,8 @@ describe('district', () => {
     expect(s.buildings[tile]!.hp).toBeCloseTo(hp - 10);
     expect(s.buildings[tile]!.seated).toBe(false);
     expect(scrub(s, tile)).toBeNull();
-    run(s, 5);
-    expect(s.buildings[tile]).toMatchObject({ hp: SPECS.chair.hp, glows: false, seated: true });
+    run(s, 15);
+    expect(s.buildings[tile]).toMatchObject({ hp: SPECS.cafe.hp, glows: false, seated: true });
   });
 
   it('does not let the courtyard recover while it glows', () => {

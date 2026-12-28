@@ -1,4 +1,4 @@
-import { SPECS, TPS, type Buildable, type Facing } from '../src/data';
+import { CAFE, LOT, SPECS, TPS, type Buildable, type Facing } from '../src/data';
 import { isWall, type Level } from '../src/levels';
 import { shaded } from '../src/moods';
 import { createRng } from '../src/rng';
@@ -72,6 +72,7 @@ class Ground {
   /** Seats for the tables there are, or else a new table with room around it. */
   furniture(chairs: number, choose: (tiles: number[]) => number | undefined, reach = Infinity): [Buildable, number] | undefined {
     const tiles = this.s.buildings.map((_, t) => t);
+    if (this.s.level.cars) return this.town(choose, reach);
     for (const t of tiles) {
       if (this.s.buildings[t]?.kind !== 'table') continue;
       const sides = this.around(t);
@@ -88,6 +89,23 @@ class Ground {
     }
     const table = choose(tiles.filter((t) => this.free(t) && this.far(t) <= reach && this.around(t).filter(this.free).length >= Math.min(3, chairs + 1)));
     return table === undefined ? undefined : ['table', table];
+  }
+  /** Parking for the seats there are, or else a new café, until there is room for everybody who could come. Lots go a little further out, where the noise is. */
+  town(choose: (tiles: number[]) => number | undefined, reach = Infinity): [Buildable, number] | undefined {
+    const { s } = this;
+    const [cafes, lots] = [standing(s, 'cafe'), standing(s, 'lot')];
+    const gulls = s.level.special.find((x) => x.breed === 'gull')?.from ?? Infinity;
+    if (s.level.items.includes('parasol') && seconds(s) > gulls - 45) {
+      const bare = s.buildings.findIndex((b, t) => b?.kind === 'cafe' && !shaded(s, t));
+      const spot = bare < 0 ? undefined : this.around(bare).find(this.free);
+      if (spot !== undefined) return ['parasol', spot];
+    }
+    const guests = Math.min(cafes * CAFE.seats, lots * LOT.cars + cafes);
+    if (guests >= s.level.guests) return undefined;
+    const lot = lots * LOT.cars + cafes < cafes * CAFE.seats;
+    const spots = s.buildings.map((_, t) => t).filter((t) => this.free(t) && this.around(t).filter(this.free).length >= 2);
+    const tile = lot ? choose(spots.filter((t) => this.far(t) >= 2 && this.far(t) <= reach + 1.5)) : choose(spots.filter((t) => this.far(t) <= reach));
+    return tile === undefined ? undefined : [lot ? 'lot' : 'cafe', tile];
   }
   /** A glowing pigeon where no disinfectant reaches: treat the closest sprinkler, or put a new one there. True if there is one, even without the money for it. */
   respond(): boolean {
@@ -198,6 +216,12 @@ export function playAs({ pace, miss, chairs, most, ring, cosy }: Person, level: 
   return s;
 }
 
+/** Defences within 3 tiles. */
+function standingNear(s: Siege, tile: number): number {
+  const { cols } = s.level;
+  return s.buildings.filter((b, t) => b && SPECS[b.kind].radius > 0 && Math.hypot((t % cols) - (tile % cols), Math.floor(t / cols) - Math.floor(tile / cols)) <= 3).length;
+}
+
 /** Acts twice a second, like an attentive but unimaginative person. Returns the finished game. */
 export function play(level: Level, seed: number, style: Style, until = level.end + 300): Siege {
   const s = newSiege(level, seed);
@@ -225,12 +249,12 @@ export function play(level: Level, seed: number, style: Style, until = level.end
       const sprinkler = ground.upgrade(3);
       if (sprinkler !== undefined && style.builds !== false) disinfect(s, sprinkler);
       while (standing(s, defences[wish % defences.length]) >= limit(s, defences[wish % defences.length])) wish++;
-      const nice = spentNice < style.furniture * (spentAll + 1);
+      // Once there is room for everybody, the rest goes into defences.
+      const next = spentNice < style.furniture * (spentAll + 1) ? ground.furniture(3, nearest) : undefined;
       if (urgent) {
         // Nothing else is worth the money now.
-      } else if (style.builds !== false && nice) {
-        const next = ground.furniture(3, nearest);
-        const paid = next ? buy(s, ...next) : 0;
+      } else if (style.builds !== false && next) {
+        const paid = buy(s, ...next);
         spentAll += paid;
         spentNice += paid;
       } else if (style.builds !== false && s.money >= price(s, defences[wish % defences.length])) {
@@ -239,7 +263,10 @@ export function play(level: Level, seed: number, style: Style, until = level.end
         const [sx, sy] = side ? DIR[side] : [0, 0];
         const facing = (t: number): boolean =>
           wish % 2 === 0 || ((t % cols) - centre[0]) * sx + (Math.floor(t / cols) - centre[1]) * sy > 0.7 * ground.far(t);
-        const spot = nearest(s.buildings.map((_, t) => t).filter((t) => ground.free(t) && ground.far(t) >= (style.apart ?? 2.2) && facing(t)));
+        // Cafés that must not fall need defences as well, so there every second one goes to whatever is closest to them.
+        const spread = s.cafes.length > 0 && wish % 2 === 0;
+        const spots = s.buildings.map((_, t) => t).filter((t) => ground.free(t) && (spread ? ground.away(t) : ground.far(t)) >= (style.apart ?? 2.2) && facing(t));
+        const spot = spread ? spots.sort((a, b) => ground.away(a) - ground.away(b) || standingNear(s, a) - standingNear(s, b))[0] : nearest(spots);
         if (spot !== undefined) {
           spentAll += buy(s, kind, spot);
           wish++;
@@ -259,19 +286,23 @@ export interface Greed {
   defences: number;
   /** Seconds until every guest who could come has a seat. */
   seated: number;
+  /** Most money that lay around unused in the first 150 seconds. */
+  hoard: number;
 }
 
 /**
  * How two friends broke the first public version: clap where it hurts the most, as often as possible,
  * put everything into guests, and once all of them sit, cover the map with sprinklers.
+ * A third one had so much money by then that the sprinklers could wait: that one does not defend at all.
  */
-export function greedy(level: Level, seed: number): Greed {
+export function greedy(level: Level, seed: number, defends = true): Greed {
   const s = newSiege(level, seed);
   const ground = new Ground(s);
   const nearest = (tiles: number[]): number | undefined => tiles.sort((a, b) => ground.far(a) - ground.far(b))[0];
   const chairs = (): number => s.buildings.filter((b) => b?.kind === 'chair').length;
   let defences = 0;
   let seated = Infinity;
+  let hoard = 0;
   while (s.outcome === 'playing' && seconds(s) < level.end + 300) {
     if (s.tick % 5 === 0) {
       const close = s.pigeons.filter((p) => !p.fleeing && p.x > 0 && p.y > 0 && p.x < level.cols && p.y < level.rows).sort((a, b) => Number(b.soiling) - Number(a.soiling)).slice(0, 40);
@@ -280,10 +311,10 @@ export function greedy(level: Level, seed: number): Greed {
       if (best && (best.soiling || crowd(best) > 2)) clap(s, best.x, best.y);
       const dirty = s.buildings.findIndex((b, i) => b && i !== s.core && b.kind !== 'planter' && b.hp < SPECS[b.kind].hp * 0.5 && s.money >= scrubCost(b));
       if (dirty >= 0) scrub(s, dirty);
-      if (chairs() < level.guests) {
-        const wish = ground.furniture(3, nearest);
-        if (wish) place(s, ...wish);
-      } else {
+      const wish = level.cars || chairs() < level.guests ? ground.furniture(3, nearest) : undefined;
+      if (wish) place(s, ...wish);
+      if (seconds(s) <= 150 && seconds(s) > 5) hoard = Math.max(hoard, s.money - (wish ? price(s, wish[0]) : 0));
+      if (defends && (level.cars ? !wish : chairs() >= level.guests)) {
         seated = Math.min(seated, seconds(s));
         const free = s.buildings.map((_, t) => t).filter((t) => ground.free(t) && ground.away(t) >= 4.2);
         const spot = nearest(free);
@@ -294,5 +325,5 @@ export function greedy(level: Level, seed: number): Greed {
     step(s);
     s.effects.length = 0;
   }
-  return { s, defences, seated };
+  return { s, defences, seated, hoard };
 }

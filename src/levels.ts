@@ -17,9 +17,11 @@ export interface Level {
   rows: number;
   /** Scenery around the field, in tiles. Must come to whole pixels. Nothing can be built there. */
   margin?: { top: number; side: number; bottom: number };
-  /** Column and row of cafés that are there from the start. Guests come from the closest one that works. */
+  /** Guests sit in cafés and come by car, instead of on chairs. Their crumbs attract pigeons. */
+  cars?: boolean;
+  /** Column and row of cafés that are there from the start. If all of them are overrun at once, the level is lost. */
   cafes?: [number, number][];
-  /** Column and row where guests come in if there is no café. */
+  /** Column and row where guests on foot come in. */
   door: [number, number];
   /** Column and row of the core. */
   centre: [number, number];
@@ -181,15 +183,16 @@ export const LEVELS: Level[] = [
     cols: 27,
     rows: 17,
     margin: { top: 1, side: 1, bottom: 1 },
+    cars: true,
     cafes: [[7, 4], [19, 4], [13, 13]],
     door: [13, 0],
     centre: [13, 8],
     end: 480,
     guests: 20,
-    startMoney: 950,
-    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'janitor'],
+    startMoney: 550,
+    items: ['cafe', 'lot', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'janitor'],
     sides: ['north', 'east', 'south', 'west'],
-    trickle: [0.036, 0.048],
+    trickle: [0.02, 0.02],
     gangs: { every: 13, size: 2.2, grows: 0.5 },
     special: [
       { breed: 'fat', from: 60, share: 0.08 },
@@ -233,7 +236,9 @@ export const LEVELS: Level[] = [
     ],
     intro: [
       'The courtyard is now one address in the district. The last flock is expected at 16:00.',
-      'New: three cafés have asked for your help. They pay by themselves, and chairs next to them count as seated at a table. If all three are overrun at the same moment, the level is lost.',
+      'New: three cafés have asked for your help. If all three are overrun at the same moment, the level is lost.',
+      'Chairs are a thing of the past. A café seats four guests, but most of them come by car. A parking lot brings three. You can build more of both.',
+      'Guests drop crumbs, and pigeons hear about it. The more guests you have, the more pigeons come.',
     ],
     won: 'The district is yours. Building management has asked whether you also do cities.',
     lost: 'Building management has moved to another district.',
@@ -245,16 +250,17 @@ export const LEVELS: Level[] = [
     cols: 31,
     rows: 19,
     margin: { top: 1, side: 1, bottom: 1 },
+    cars: true,
     door: [15, 0],
     centre: [15, 9],
     end: 600,
     guests: 26,
-    startMoney: 1400,
-    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'kite', 'parasol', 'janitor'],
+    startMoney: 2000,
+    items: ['cafe', 'lot', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'kite', 'parasol', 'janitor'],
     disinfectant: true,
     sides: ['north', 'east', 'south', 'west'],
-    trickle: [0.06, 0.08],
-    gangs: { every: 12, size: 2, grows: 0.55 },
+    trickle: [0.02, 0.02],
+    gangs: { every: 12, size: 2, grows: 0.45 },
     special: [
       { breed: 'fat', from: 30, share: 0.1 },
       { breed: 'builder', from: 60, share: 0.2 },

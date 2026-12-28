@@ -1,8 +1,8 @@
 export const TPS = 20;
 
 /** The core is what the level is about: breakfast first, later the place defended before. */
-export type Kind = 'core' | 'cafe' | 'chair' | 'table' | 'strips' | 'owl' | 'sprinkler' | 'hose' | 'planter' | 'cat' | 'radio' | 'kite' | 'parasol' | 'janitor';
-export type Buildable = Exclude<Kind, 'core' | 'cafe'>;
+export type Kind = 'core' | 'cafe' | 'lot' | 'chair' | 'table' | 'strips' | 'owl' | 'sprinkler' | 'hose' | 'planter' | 'cat' | 'radio' | 'kite' | 'parasol' | 'janitor';
+export type Buildable = Exclude<Kind, 'core'>;
 export type Side = 'north' | 'east' | 'south' | 'west';
 
 /** Right, down, left, up. */
@@ -40,8 +40,8 @@ const plain = { furniture: false, turns: false, pay: 0, radius: 0, hit: 0, every
 
 export const SPECS: Record<Kind, Spec> = {
   core: { ...plain, name: 'Core', about: '', cost: 0, hp: 200, pay: 4 },
-  /** Stands there from the start. The price only decides what scrubbing costs. */
-  cafe: { ...plain, name: 'Café', about: 'Pays by itself, sends out guests and counts as a table for chairs next to it. If all cafés are overrun at once, the level is lost.', cost: 150, hp: 120, pay: 6, furniture: true },
+  cafe: { ...plain, name: 'Café', about: 'Seats four guests who pay. One comes on foot, the others need a parking lot. Guests like it quiet. Takes a while to open.', cost: 190, rise: 70, hp: 120, furniture: true },
+  lot: { ...plain, name: 'Parking lot', about: 'Brings three guests by car to the closest café with free seats. Noise does not matter here, but pigeons love parked cars and soil them faster.', cost: 120, rise: 40, hp: 80, furniture: true },
   chair: { ...plain, name: 'Chair', about: 'A guest sits down and pays. Facing a table, they order twice as much. In peace and quiet they get generous.', cost: 30, rise: 4, hp: 40, pay: 2, furniture: true, turns: true },
   table: { ...plain, name: 'Table', about: 'Pays nothing by itself, but doubles every chair that faces it.', cost: 30, rise: 4, hp: 60, furniture: true },
   strips: { ...plain, name: 'Strips', about: 'Flutter in the wind. Pigeons close by walk at half speed.', cost: 20, rise: 2, hp: 40, radius: 2.5 },
@@ -61,6 +61,13 @@ export const SPECS: Record<Kind, Spec> = {
  * for whoever walks there: they are faster, and feel so much at home that everything scares them less.
  */
 export const DROPPINGS = { rate: 0.06, most: 3, faster: 0.1, calmer: 0.1 };
+/**
+ * For levels with cafés: seats, what each guest pays, seconds until a new one opens, and what the ones that
+ * were there first earn without any guest. Every guest drops crumbs, which attract so many more pigeons per second.
+ */
+export const CAFE = { seats: 4, pay: 4, opens: 15, regulars: 3, crumbs: 0.025 };
+/** Cars on a parking lot, and how much faster pigeons soil it than anything else. */
+export const LOT = { cars: 3, soils: 1.5 };
 /** Pigeons near strips walk this much slower. */
 export const SLOW = 0.5;
 /** Half the width of the hose's jet, in tiles. */

@@ -25,6 +25,10 @@ export interface Building {
   cleaned: number;
   /** A guest sits here. Only then a chair pays. */
   seated: boolean;
+  /** How many sit in this café. They share one mood. */
+  guests: number;
+  /** Steps until a new café opens. */
+  opens: number;
   /** Mood of the guest from 0 to 1, and what spoils it. */
   joy: number;
   bother: Bother | null;
@@ -68,7 +72,7 @@ export interface Siege {
   level: Level;
   /** Tile that must not be lost. */
   core: number;
-  /** Tiles of the cafés. If all are overrun at once, the level is lost. */
+  /** Tiles of the cafés that were there first. If all are overrun at once, the level is lost. */
   cafes: number[];
   /** What the core pays, higher if the place before was left clean. */
   corePay: number;
@@ -117,7 +121,7 @@ interface Flow {
 }
 
 const build = (kind: Kind, facing: Facing = 0): Building => ({
-  kind, hp: SPECS[kind].hp, overrun: false, timer: 0, twigs: 0, nestAge: 0, facing, glows: false, treated: false, cleaned: 0, seated: false, joy: 0, bother: null, sulk: 0,
+  kind, hp: SPECS[kind].hp, overrun: false, timer: 0, twigs: 0, nestAge: 0, facing, glows: false, treated: false, cleaned: 0, seated: false, guests: 0, opens: 0, joy: 0, bother: null, sulk: 0,
   cat: kind === 'cat' ? { mood: 'nap', x: 0, y: 0, toX: 0, toY: 0 } : null,
   janitor: null,
 });
@@ -161,7 +165,7 @@ export function ahead({ cols, rows }: Level, tile: number, facing: Facing): numb
 const FACINGS: Facing[] = [0, 1, 2, 3];
 const workingTable = (s: Siege, tile: number): boolean => {
   const b = s.buildings[tile];
-  return (b?.kind === 'table' || b?.kind === 'cafe') && !b.overrun;
+  return b?.kind === 'table' && !b.overrun;
 };
 /** Whether a chair on this tile, turned like this, faces a table that works. */
 export const atTable = (s: Siege, tile: number, facing: Facing): boolean => workingTable(s, ahead(s.level, tile, facing));
@@ -173,7 +177,7 @@ export function payOf(s: Siege, tile: number): number {
   const b = s.buildings[tile];
   if (!b || b.overrun) return 0;
   if (b.kind === 'core') return s.corePay;
-  if (b.kind === 'cafe') return SPECS.cafe.pay;
+  if (b.kind === 'cafe') return (s.cafes.includes(tile) ? D.CAFE.regulars : 0) + Math.round(b.guests * D.CAFE.pay * generosity(b.joy));
   if (!b.seated) return 0;
   return SPECS[b.kind].pay * (atTable(s, tile, b.facing) ? D.AT_TABLE : 1) * generosity(b.joy);
 }
@@ -198,8 +202,8 @@ export const nextFlock = (s: Siege): Siege['flocks'][number] | undefined => s.fl
 /** How many of a kind may stand at once. */
 export const limit = (s: Siege, kind: Kind): number => (SPECS[kind].most ? Math.max(1, Math.floor(SPECS[kind].most * s.level.id)) : Infinity);
 export const standing = (s: Siege, kind: Kind): number => s.buildings.filter((b) => b?.kind === kind).length;
-/** What the next one costs. */
-export const price = (s: Siege, kind: Kind): number => SPECS[kind].cost + SPECS[kind].rise * standing(s, kind);
+/** What the next one costs. Cafés that were there first do not make it more expensive. */
+export const price = (s: Siege, kind: Kind): number => SPECS[kind].cost + SPECS[kind].rise * (standing(s, kind) - (kind === 'cafe' ? s.cafes.length : 0));
 
 /** The level ends with its last flock: from then on nobody else joins, and it is won once all of them are gone. */
 export const finale = (s: Siege): boolean => seconds(s) >= s.level.end;
@@ -215,6 +219,7 @@ export function place(s: Siege, kind: Buildable, tile: number, facing?: Facing):
   s.money -= cost;
   s.dirt[tile] = 0;
   s.buildings[tile] = build(kind, facing ?? (kind === 'chair' ? towardsTable(s, tile) : undefined));
+  if (kind === 'cafe') s.buildings[tile]!.opens = D.CAFE.opens * TPS;
   if (kind === 'janitor') {
     s.buildings[tile]!.janitor = newJanitor(tile, s.level.cols);
     s.effects.push({ type: 'say', occasion: 'hired', home: tile });
@@ -271,7 +276,7 @@ export function wipe(s: Siege, tile: number): boolean {
 /** Makes something as good as new. Whoever sits, naps or works there stays. */
 export function sweepUp(s: Siege, tile: number): void {
   const b = s.buildings[tile]!;
-  s.buildings[tile] = { ...build(b.kind, b.facing), treated: b.treated, seated: b.seated, joy: b.joy, bother: b.bother, sulk: b.sulk, janitor: b.janitor };
+  s.buildings[tile] = { ...build(b.kind, b.facing), treated: b.treated, seated: b.seated, guests: b.guests, opens: b.opens, joy: b.joy, bother: b.bother, sulk: b.sulk, janitor: b.janitor };
   s.flow = null;
 }
 
@@ -296,7 +301,7 @@ export function disinfect(s: Siege, tile: number): string | null {
 export function sell(s: Siege, tile: number): string | null {
   const b = s.buildings[tile];
   if (!b) return 'Nothing to sell here.';
-  if (b.kind === 'core' || b.kind === 'cafe') return 'This is not for sale.';
+  if (b.kind === 'core' || s.cafes.includes(tile)) return 'This is not for sale.';
   if (b.overrun) return 'Nobody buys it in this state. Scrub it first.';
   s.money += sellPrice(s, b);
   s.buildings[tile] = null;
@@ -364,12 +369,15 @@ function addPigeon(s: Siege, x: number, y: number, breed: Breed): void {
   });
 }
 
+/** Pigeons per second that only come because of what guests in cafés drop. */
+export const crumbs = (s: Siege): number => s.buildings.reduce((sum, b) => sum + (b?.guests ?? 0), 0) * D.CAFE.crumbs;
+
 function arrivals(s: Siege): void {
   const now = seconds(s);
   const { trickle, sides, gangs } = s.level;
   const special = s.level.special.filter((x) => now >= x.from);
   const breed = (i: number): Breed => special.find((x) => (i + 1) % Math.round(1 / x.share) === 0)?.breed ?? 'regular';
-  if (now >= D.FIRST_PIGEON && !finale(s)) s.spawnDebt += (trickle[0] + (trickle[1] * now) / 60) / TPS;
+  if (now >= D.FIRST_PIGEON && !finale(s)) s.spawnDebt += (trickle[0] + (trickle[1] * now) / 60 + crumbs(s)) / TPS;
   // A few friends who arrive together, unannounced, between the flocks.
   if (!finale(s) && s.spawnDebt > -10 && s.tick > 0 && s.tick % (gangs.every * TPS) === 0) {
     const side = sides[Math.floor(s.rng() * sides.length)];
@@ -411,7 +419,8 @@ function raid(s: Siege, p: Pigeon, exposed: number[]): boolean {
     moveTo(p, (target % cols) + 0.5, Math.floor(target / cols) + 0.5, BIRDS.gull.walk);
     return true;
   }
-  s.buildings[target]!.joy -= D.SNATCH;
+  const host = s.buildings[target]!;
+  host.joy -= D.SNATCH / Math.max(1, host.guests);
   p.loot = true;
   p.fleeing = true;
   s.effects.push({ type: 'snatch', tile: target });
@@ -455,7 +464,7 @@ function movePigeon(s: Siege, p: Pigeon, flow: Flow, strips: [x: number, y: numb
   if (b && !b.overrun) {
     p.soiling = true;
     p.left = target === here ? p.left : col(target) + 0.5 < p.x;
-    b.hp -= soil / TPS;
+    b.hp -= (soil * (b.kind === 'lot' ? D.LOT.soils : 1)) / TPS;
     if (p.breed === 'glowing') b.glows = true;
     // Step up close instead of stopping in the middle of the neighbouring tile.
     if (target !== here && Math.hypot(col(target) + 0.5 - p.x, row(target) + 0.5 - p.y) > 0.9) {
@@ -471,6 +480,7 @@ function work(s: Siege, b: Building, tile: number): void {
   const x = (tile % s.level.cols) + 0.5;
   const y = Math.floor(tile / s.level.cols) + 0.5;
   b.timer++;
+  if (b.opens > 0 && !b.overrun) b.opens--;
   if (b.janitor) {
     pay(s, b.janitor);
     toil(s, tile, b.janitor);
@@ -493,7 +503,8 @@ function work(s: Siege, b: Building, tile: number): void {
     s.money += amount;
     s.earned += amount;
     for (const x of s.buildings) if (x?.janitor) x.janitor.due += amount * D.JANITOR.wage;
-    if (b.seated) recommend(s, b.joy);
+    // Everyone in a café tells others about it.
+    for (let i = 0; i < Math.max(b.guests, Number(b.seated)); i++) recommend(s, b.joy);
     s.effects.push({ type: 'pay', tile, amount });
   }
   if (b.treated) clean(s, b, tile);

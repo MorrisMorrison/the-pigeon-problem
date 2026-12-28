@@ -64,7 +64,7 @@ export interface Choices {
 
 const HELP: [string, string][] = [
   ['The job', 'Get rid of every flock. The last one is the largest, and once it is gone you have won. If the pigeons soil what you defend completely, it is lost.'],
-  ['Earn', 'Guests sit on chairs and pay, twice as much at a table. Happy guests pay more and bring others.'],
+  ['Earn', 'Guests sit on chairs and pay, twice as much at a table. Later they come by car and sit in cafés. Happy guests pay more and bring others.'],
   ['Defend', 'Spend the money on sprinklers, owls and more. Pigeons, dirt and noise close to guests spoil their mood.'],
   ['Clean', 'On droppings pigeons are faster and harder to scare, and a soiled item stops working. Scrub both, or hire a janitor from the second level on.'],
   ['Clap', 'Free, and it scares every pigeon in the circle. Hands get sore, so the wait grows if you clap a lot.'],

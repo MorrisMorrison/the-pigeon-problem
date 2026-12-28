@@ -60,6 +60,8 @@ export const LOCAL = {
     '.kkkkkkkkkkkkkk.', 'krrwwrrwwrrwwrrk', 'krrwwrrwwrrwwrrk', 'krrwwrrwwrrwwrrk', 'kRRvvRRvvRRvvRRk', '.kkkkkkkkkkkkkk.', '.knnnnnnnnnnnnk.', '.knkkkknnkkkknk.',
     '.knkssknnkyyknk.', '.knkssknnkyyknk.', '.knksoknnkkkknk.', '.knkssknnnnnnnk.', '.kbkssktttttbbk.', '.kkkkkkkkkkkkkk.',
   ],
+  /** Three spaces. The cars are drawn on top. */
+  lot: ['kkkkkkkkkkkkkkkk', ...Array<string>(12).fill('kddddwddddwddddk'), 'kkkkkkkkkkkkkkkk'],
   gullA: ['.kk........kk.', 'kwwk......kwwk', '.kwwk.kk.kwwk.', '..kwwkwwkwwk..', '...kwwwwwwkYY.', '....kwwwwwk...', '.....kkkkk....'],
   gullB: ['......kk......', '.kkk.kwwk.kkk.', 'kvwwkwwwwkwwvk', '.kvwwwwwwwwYY.', '..kkwwwwwkk...', '....kkkkk.....', '..............'],
   kite: ['.......kk.......', '......kbbk......', '.....kbnnbk.....', '.kkkkbnnnnbkkkk.', 'kbbbbnnkknnbbbbk', '.kkbnnnnnnnnbkk.', '...kkbnnnnbkk...', '.....kbnnbk.....', '......kbbk......', '.......kk.......', '.......r........', '........r.......', '.......k........', '......kkk.......'],

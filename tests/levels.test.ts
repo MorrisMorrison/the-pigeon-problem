@@ -10,7 +10,7 @@ it('numbers the levels 1, 2, ... in order', () => {
 it.each(LEVELS)('$name makes sense', (level) => {
   const [col, row] = level.centre;
   expect(col >= 0 && col < level.cols && row >= 0 && row < level.rows).toBe(true);
-  expect(level.items).toContain('chair');
+  expect(level.items.slice(0, 2)).toEqual(level.cars ? ['cafe', 'lot'] : ['chair', 'table']);
   const times = level.flocks.map((f) => f.at);
   expect(times).toEqual([...times].sort((a, b) => a - b));
   // The level ends with its last flock, which is the largest.
@@ -29,6 +29,6 @@ it.each(LEVELS.filter((l) => l.walls))('$name has walls of the right size that l
   });
 });
 
-it('never takes an item away again', () => {
-  for (let i = 1; i < LEVELS.length; i++) expect(LEVELS[i].items).toEqual(expect.arrayContaining(LEVELS[i - 1].items));
+it('never takes a defence away again', () => {
+  for (let i = 1; i < LEVELS.length; i++) expect(LEVELS[i].items).toEqual(expect.arrayContaining(LEVELS[i - 1].items.slice(2)));
 });

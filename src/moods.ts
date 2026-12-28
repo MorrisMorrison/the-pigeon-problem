@@ -45,7 +45,7 @@ export function feel(s: Siege): void {
   const noises = s.noises.splice(0);
   const dirty = s.buildings.flatMap((b, t) => (b && (b.overrun || b.glows) ? [{ x: (t % cols) + 0.5, y: Math.floor(t / cols) + 0.5 }] : []));
   s.buildings.forEach((b, t) => {
-    if (b?.kind !== 'chair') return;
+    if (b?.kind !== 'chair' && b?.kind !== 'cafe') return;
     b.sulk = Math.max(0, b.sulk - EVERY);
     if (!b.seated) return;
     const [x, y] = [(t % cols) + 0.5, Math.floor(t / cols) + 0.5];

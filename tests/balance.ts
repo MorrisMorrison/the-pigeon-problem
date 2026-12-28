@@ -36,6 +36,13 @@ export function balance(level: Level, { person, people, oneSided, idle, furnitur
       expect(Math.max(...found.map(({ defences }) => defences))).toBeLessThan(90);
     });
 
+    it.runIf(level.cars)('leaves nobody rich who only claps and invites guests', () => {
+      const found = Array.from({ length: GAMES }, (_, i) => greedy(level, i + 1, false));
+      // A friend once had 1282 to spare after 141 seconds.
+      expect(Math.max(...found.map(({ hoard }) => hoard))).toBeLessThan(300);
+      expect(found.filter(({ s }) => s.outcome === 'won')).toHaveLength(0);
+    });
+
     it('can be won at the speed of a person', () => {
       const won = Array.from({ length: GAMES }, (_, i) => playAs(person, level, i + 1)).filter((s) => s.outcome === 'won');
       expect(won.length).toBeGreaterThanOrEqual(people);
