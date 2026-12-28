@@ -1085,7 +1085,7 @@ Expected: no output
 - [ ] **Step 5: Commit**
 
 ```bash
-git add README.md src/city.ts src/district.ts src/main.ts src/progress.ts src/render.ts tests/balance.ts tests/progress.test.ts
+git add README.md src/city.ts src/district.ts src/main.ts src/progress.ts src/render.ts tests/balance-city-investing.test.ts tests/balance-city.test.ts tests/balance.ts tests/progress.test.ts
 git commit -m "feat: draw the city and end the game with a last letter" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
 ```
 

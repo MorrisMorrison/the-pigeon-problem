@@ -295,6 +295,9 @@ function write(id: string, text: string): void {
 
 const colour = (share: number): string => (share > 0.5 ? '#7fe0a0' : share > 0.25 ? '#ffc75a' : '#ff5a3c');
 
+/** Guests who are here or on their way. */
+const present = (): number => siege.guests.filter((g) => g.mood !== 'leaving').length;
+
 type Row = [label: string, value: string];
 
 /** What the info panel says about something that could be built or done. */
@@ -324,7 +327,7 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
   if (b.glows) rows.push(['Glows', 'gets dirtier by itself']);
   if (share < 1) rows.push(['Scrubbing costs', String(scrubCost(b))]);
   if (b.kind === 'chair') {
-    rows.push(['Guest', b.seated ? 'seated' : inviting(b) ? (siege.guests.some((g) => g.chair === tile && g.mood === 'coming') ? 'on the way' : 'nobody left to come') : b.sulk > 0 ? 'left in anger' : 'refuses to sit here']);
+    rows.push(['Guest', b.seated ? 'seated' : inviting(b) ? (present() < crowd(siege) || siege.guests.some((g) => g.chair === tile && g.mood === 'coming') ? 'on the way' : 'nobody left to come') : b.sulk > 0 ? 'left in anger' : 'refuses to sit here']);
     if (b.seated) rows.push(['Mood', `${feeling(b.joy)}, ${percent(b.joy)}`]);
     if (b.seated && b.bother) rows.push(['Bothered by', b.bother]);
     if (b.seated) rows.push(['Pays', `${payOf(siege, tile)} every ${PAY_EVERY} s`]);
@@ -368,7 +371,7 @@ function status(): void {
   const share = Math.max(0, siege.buildings[siege.core]!.hp) / SPECS.core.hp;
   write('money', String(siege.money));
   write('income', `+${income(siege).toFixed(1)}/s`);
-  write('guests', `${siege.guests.filter((g) => g.mood !== 'leaving').length} of ${crowd(siege)} guests`);
+  write('guests', `${present()} of ${crowd(siege)} guests`);
   write('clock', `${level.name} · ${clock()} · ${flock}`);
   const open = siege.cafes.filter((tile) => !siege.buildings[tile]!.overrun).length;
   write('core', `${level.core} ${Math.ceil(share * 100)}%${siege.cafes.length ? ` · ${open} of ${siege.cafes.length} cafés` : ''}`);
