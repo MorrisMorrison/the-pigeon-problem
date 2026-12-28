@@ -40,7 +40,7 @@ export interface Level {
   disinfectant?: boolean;
   /** Announcements: from this second on, for NOTICE seconds. */
   notices?: { at: number; text: string }[];
-  floor: 'balcony' | 'roof' | 'courtyard' | 'district';
+  floor: 'balcony' | 'roof' | 'courtyard' | 'district' | 'city';
   /** One text per row, # is a wall. Pigeons enter through the gaps at the edge. Without it there are no walls. */
   walls?: string[];
   intro: string[];
@@ -226,6 +226,71 @@ export const LEVELS: Level[] = [
     ],
     won: 'The district is yours. Building management has asked whether you also do cities.',
     lost: 'Building management has moved to another district.',
+  },
+  {
+    id: 5,
+    name: 'The city',
+    core: 'District',
+    cols: 31,
+    rows: 19,
+    margin: { top: 1, side: 1, bottom: 1 },
+    door: [15, 0],
+    centre: [15, 9],
+    end: 600,
+    guests: 26,
+    startMoney: 600,
+    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio'],
+    disinfectant: true,
+    sides: ['north', 'east', 'south', 'west'],
+    trickle: [0.2, 0.25],
+    special: [
+      { breed: 'fat', from: 30, share: 0.1 },
+      { breed: 'builder', from: 60, share: 0.2 },
+      { breed: 'glowing', from: 90, share: 0.2 },
+    ],
+    notices: [
+      { at: 30, text: 'Building management has noticed the glow again. It is expected here in about a minute.' },
+      { at: 500, text: 'Building management has counted the last flock twice. Both times it lost count.' },
+    ],
+    flocks: [
+      { at: 60, size: 10, sides: 2 },
+      { at: 120, size: 18, sides: 2 },
+      { at: 180, size: 30, sides: 2 },
+      { at: 240, size: 45, sides: 4 },
+      { at: 300, size: 60, sides: 4 },
+      { at: 360, size: 80, sides: 4 },
+      { at: 420, size: 105, sides: 4 },
+      { at: 480, size: 135, sides: 4 },
+      { at: 540, size: 300, sides: 4 },
+    ],
+    floor: 'city',
+    walls: [
+      '###...###..###...###..###...###',
+      '###...###..###...###..###...###',
+      '...............................',
+      '...............................',
+      '###...###.............###...###',
+      '###...###.............###...###',
+      '...............................',
+      '...............................',
+      '...............................',
+      '...............................',
+      '...............................',
+      '...............................',
+      '...............................',
+      '###...###.............###...###',
+      '###...###.............###...###',
+      '...............................',
+      '...............................',
+      '###...###..###...###..###...###',
+      '###...###..###...###..###...###',
+    ],
+    intro: [
+      'The district is now one address in the city. Defend it until 18:00. After that, building management will consider the matter closed.',
+      'There is nothing new. There is only everything, from all sides at once.',
+    ],
+    won: 'The city is yours. Below are the figures. A letter is waiting as well.',
+    lost: 'Building management has left the city. The pigeons have kept the letterhead.',
   },
 ];
 

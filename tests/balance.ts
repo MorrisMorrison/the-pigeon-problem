@@ -11,14 +11,14 @@ const GAMES = 12;
  * person who balances. Nothing is carried over from earlier levels.
  * Each level has its own test file, so that they run at the same time.
  */
-export function balance(level: Level, { person, people, oneSided, idle, furniture = 0.65 }: { person: Person; people: number; oneSided: number; idle: number; furniture?: number }): void {
+export function balance(level: Level, { person, people, oneSided, idle, furniture = 0.65, apart }: { person: Person; people: number; oneSided: number; idle: number; furniture?: number; apart?: number }): void {
   const games = (style: Style) => Array.from({ length: GAMES }, (_, i) => play(level, i + 1, style));
   const wins = (style: Style): number => games(style).filter((s) => s.outcome === 'won').length;
 
   describe(level.name, { timeout: 60000 }, () => {
     it('is usually won by investing in furniture and defending it', () => {
-      expect(wins({ furniture: 0.5, claps: true })).toBeGreaterThanOrEqual(9);
-      expect(wins({ furniture, claps: true })).toBeGreaterThanOrEqual(9);
+      expect(wins({ furniture: 0.5, claps: true, apart })).toBeGreaterThanOrEqual(9);
+      expect(wins({ furniture, claps: true, apart })).toBeGreaterThanOrEqual(9);
     });
 
     it('pays off to keep guests and defences apart', () => {

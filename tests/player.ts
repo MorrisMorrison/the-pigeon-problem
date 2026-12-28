@@ -22,12 +22,18 @@ export interface Person {
   chairs: number;
   /** Nobody looks after more defences than this. */
   most: number;
+  /** Closest and furthest defence from what must not fall, in tiles. */
+  ring: [number, number];
+  /** Furthest table from the middle. */
+  cosy: number;
 }
 
 /** Reads every hint first and is still looking for the right button. */
-export const BEGINNER: Person = { pace: 3, miss: 1, chairs: 2, most: 30 };
+export const BEGINNER: Person = { pace: 3, miss: 1, chairs: 2, most: 30, ring: [1.5, 4], cosy: 3.5 };
 /** Knows the buttons, but has two eyes and one mouse. */
-export const ORDINARY: Person = { pace: 1.5, miss: 0.6, chairs: 3, most: 30 };
+export const ORDINARY: Person = { pace: 1.5, miss: 0.6, chairs: 3, most: 30, ring: [1.5, 4], cosy: 3.5 };
+/** As quick as the ordinary one, but has learned to keep guests and defences apart. */
+export const EXPERIENCED: Person = { ...ORDINARY, most: 40, ring: [4, 6.5], cosy: 2.5 };
 
 const DIR = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] } as const;
 const FACINGS: Facing[] = [0, 1, 2, 3];
@@ -77,7 +83,7 @@ class Ground {
 }
 
 /** Plays like a person: slowly, one thing at a time, with a rough idea of where things go. */
-export function playAs({ pace, miss, chairs, most }: Person, level: Level, seed: number): Siege {
+export function playAs({ pace, miss, chairs, most, ring, cosy }: Person, level: Level, seed: number): Siege {
   const s = newSiege(level, seed);
   const ground = new Ground(s);
   const rng = createRng(seed + 1000);
@@ -105,7 +111,7 @@ export function playAs({ pace, miss, chairs, most }: Person, level: Level, seed:
     }
     // A table with two chairs first, then as much for defences as for furniture.
     if (nice < 100 || nice <= defended) {
-      const wish = ground.furniture(chairs, any, 3.5);
+      const wish = ground.furniture(chairs, any, cosy);
       if (wish && place(s, ...wish) === null) nice += SPECS[wish[0]].cost;
       // Once the middle is full of furniture, the rest of the money goes into defences.
       if (wish) return;
@@ -113,7 +119,7 @@ export function playAs({ pace, miss, chairs, most }: Person, level: Level, seed:
     if (s.buildings.filter((b) => b && defences.includes(b.kind as Buildable)).length >= most) return;
     while (standing(s, defences[0]) >= limit(s, defences[0])) defences.push(defences.shift()!);
     const kind = defences[0];
-    const tile = any(s.buildings.map((_, t) => t).filter((t) => ground.free(t) && ground.away(t) >= 1.5 && ground.away(t) <= 4));
+    const tile = any(s.buildings.map((_, t) => t).filter((t) => ground.free(t) && ground.away(t) >= ring[0] && ground.away(t) <= ring[1]));
     if (tile === undefined || place(s, kind, tile, ground.outwards(tile)) !== null) return;
     defended += SPECS[kind].cost;
     defences.push(defences.shift()!);
