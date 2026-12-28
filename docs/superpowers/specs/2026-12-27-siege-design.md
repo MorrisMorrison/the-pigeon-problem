@@ -121,8 +121,12 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 - **Level 1 teaches the game.** It is small and forgiving. One-line hints appear when they matter: guests pay, a table doubles it, clap at the first pigeon, a sprinkler before the first flock, scrub what is overrun, four defences before the last flock.
 - **Level 3** has fixed walls that nothing can cross and nobody can build on, so narrow passages can be closed. Water, music and clapping reach over walls, and frightened pigeons fly over them.
 - **Level 4** is lost if the courtyard is overrun, or if all three cafés are overrun at the same moment. A single café can be won back by scrubbing for 60. Cafés pay 6 every 4 seconds. Overrun, a café is a roost like any other furniture.
-- **Level 5** is a park between towers. By now the player is expected to keep guests and defences apart. It is lost if the district is overrun.
-- After level 5 the game is finished, with a closing letter that lists the best score of every level and their sum. It can be read again from the start card. All levels stay replayable.
+- **Level 5** is a park between towers. By now the player is expected to keep guests and defences apart. It is lost if the district is overrun. It adds **gulls**: they fly over everything to the closest guest, take the food, which costs that guest 40% of their mood, and leave. Without a guest in reach they behave like pigeons. A **parasol** (35) hides guests within 1.6 tiles from them. A **kite** (120, at most two) is silent, reaches 6 tiles and goes for gulls first.
+- After level 5 the game is finished, with a closing letter that lists the best score of every level and their sum. It can be read again from the start card and the menu. All levels stay replayable.
+
+### Main menu
+
+The game starts with a menu: continue, how to play, sound, and all five levels with their best scores. Esc or a button opens it at any time except during the zoom, and the game waits behind it.
 
 ## 7. Zooming out
 
