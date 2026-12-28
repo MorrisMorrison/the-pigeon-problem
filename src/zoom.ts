@@ -1,12 +1,5 @@
 export const ZOOM_SECONDS = 3;
 
-/**
- * Largest size at which every pixel of the picture covers a whole number of
- * pixels of the screen. Windows often enlarges pages by 125 or 150 percent, and
- * ratio is that factor. Only a very narrow window gets an uneven size.
- */
-export const sharpScale = (room: number, ratio: number): number => (Math.floor(room * ratio) || room * ratio) / ratio;
-
 export interface Camera {
   scale: number;
   x: number;

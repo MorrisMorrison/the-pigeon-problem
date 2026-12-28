@@ -69,7 +69,7 @@ const HELP: [string, string][] = [
   ['Clean', 'On droppings pigeons are faster and harder to scare, and a soiled item stops working. Scrub both, or hire a janitor from the second level on.'],
   ['Clap', 'Free, and it scares every pigeon in the circle. Hands get sore, so the wait grows if you clap a lot.'],
 ];
-const KEYS: [string, string][] = [['1 to 9, 0, P, J', 'pick an item'], ['C', 'clap'], ['S', 'scrub'], ['X', 'sell'], ['R or wheel', 'turn'], ['Space', 'pause'], ['F', 'speed: 1x, 2x, 4x'], ['M', 'sound'], ['Esc', 'menu']];
+const KEYS: [string, string][] = [['1 to 9, 0, P, J', 'pick an item'], ['C', 'clap'], ['S', 'scrub'], ['X', 'sell'], ['R or wheel', 'turn'], ['Space', 'pause'], ['F', 'speed: 1x, 2x, 4x'], ['M', 'sound'], ['V', 'full screen'], ['Esc', 'menu']];
 
 /** Covers the whole page. The game behind it stands still. */
 export class Menu {

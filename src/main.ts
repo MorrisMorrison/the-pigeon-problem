@@ -12,14 +12,19 @@ import { atTable, clap, disinfect, income, isNest, limit, finale, lostCafes, new
 import { cooing, soundOf, Speaker } from './sound';
 import type { Occasion } from './janitor';
 import { Mouth } from './voices';
-import { sharpScale, ZOOM_SECONDS, zoomCamera } from './zoom';
+import { ZOOM_SECONDS, zoomCamera } from './zoom';
 
 type Action = 'clap' | 'scrub' | 'sell' | 'turn' | 'disinfect';
 type Tool = Buildable | Action;
 
 const find = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 const canvas = find<HTMLCanvasElement>('scene');
-const ctx = canvas.getContext('2d')!;
+/** The game is drawn here, one dot per pixel, and enlarged afterwards. */
+const picture = document.createElement('canvas');
+const ctx = picture.getContext('2d')!;
+const enlarged = document.createElement('canvas');
+/** Width of the panels beside the picture, before they grow with the window. */
+const PANEL = 450;
 
 /** Even asking for the storage can fail, depending on the browser's settings. */
 function storage(): Store | null {
@@ -141,6 +146,7 @@ function controls(): void {
     button(paused ? 'Continue (space)' : 'Pause (space)', togglePause),
     button(`Speed ${speed}x (F)`, faster),
     button(speaker.muted ? 'Sound is off (M)' : 'Sound is on (M)', toggleSound),
+    button(document.fullscreenElement ? 'Leave full screen (V)' : 'Full screen (V)', fullScreen),
     button('Menu (Esc)', showMenu),
   );
 }
@@ -245,8 +251,8 @@ function prepare(level: Level): void {
   hover = null;
   tool = 'chair';
   turned = null;
-  canvas.width = frame(level).width;
-  canvas.height = frame(level).height;
+  picture.width = frame(level).width;
+  picture.height = frame(level).height;
   controls();
   resize();
   timeline();
@@ -498,8 +504,8 @@ function point(event: PointerEvent): typeof hover {
   const { cols, rows } = siege.level;
   const box = canvas.getBoundingClientRect();
   const { left, top } = frame(siege.level);
-  const x = (((event.clientX - box.left) / box.width) * canvas.width - left) / TILE;
-  const y = (((event.clientY - box.top) / box.height) * canvas.height - top) / TILE;
+  const x = (((event.clientX - box.left) / box.width) * picture.width - left) / TILE;
+  const y = (((event.clientY - box.top) / box.height) * picture.height - top) / TILE;
   if (x < 0 || y < 0 || x >= cols || y >= rows) return null;
   return { tile: Math.floor(y) * cols + Math.floor(x), x, y };
 }
@@ -572,6 +578,10 @@ window.addEventListener('keydown', (event) => {
     if (!event.repeat) faster();
     return;
   }
+  if (key === 'V') {
+    if (!event.repeat) fullScreen();
+    return;
+  }
   if (key === 'M') {
     if (!event.repeat) toggleSound();
     return;
@@ -583,18 +593,56 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && !paused && !menu.open) togglePause();
 });
 
+/**
+ * Fills the window. On a wide one the picture takes the full height and everything
+ * else goes beside it, on others it goes below.
+ */
 function resize(): void {
-  const wide = document.querySelector('main')!.clientWidth - 24;
-  const high = Math.max(860, window.innerHeight);
-  // The panel goes beside the picture unless the picture gets larger without it. Never more than three times.
-  const size = (w: number, h: number): number => sharpScale(Math.min(3, w / canvas.width, h / canvas.height), window.devicePixelRatio);
-  const [beside, below] = [size(wide - 300, high - 200), size(wide, Math.max(640, high - 390))];
-  find('middle').classList.toggle('beside', beside >= below && wide > 760);
-  const scale = Math.max(beside, below);
-  canvas.style.width = `${canvas.width * scale}px`;
-  canvas.style.height = `${canvas.height * scale}px`;
+  const middle = find('middle');
+  const dots = window.devicePixelRatio || 1;
+  const [wide, high] = [window.innerWidth, window.innerHeight];
+  const beside = wide >= 1000 && wide > high * 1.35;
+  document.body.classList.toggle('beside', beside);
+  // At 940 the longest panels just fit. Their icons grow in whole pixels of the screen.
+  const panels = beside ? Math.max(0.78, Math.min(high / 940, wide / 1800)) : 1;
+  document.body.style.setProperty('--panels', String(panels));
+  for (const [name, size] of [['--icon', 2], ['--coin', 3]] as const) {
+    document.body.style.setProperty(name, `${Math.max(1, Math.round(size * panels * dots)) / (panels * dots)}px`);
+  }
+  const room = high - middle.getBoundingClientRect().top - window.scrollY - 10;
+  const scale = beside
+    ? Math.min((wide - 34 - PANEL * panels) / picture.width, room / picture.height)
+    : Math.min(3, (document.documentElement.clientWidth - 24) / picture.width, Math.max(640, high - 390) / picture.height);
+  canvas.width = Math.round(picture.width * scale * dots);
+  canvas.height = Math.round(picture.height * scale * dots);
+  canvas.style.width = `${canvas.width / dots}px`;
+  canvas.style.height = `${canvas.height / dots}px`;
+  const whole = Math.ceil(canvas.width / picture.width);
+  enlarged.width = picture.width * whole;
+  enlarged.height = picture.height * whole;
 }
+
+/**
+ * Brings the picture to the size of the screen. Whole steps first, then smoothly down
+ * to what fits, so that all pixels look equally large at any size.
+ */
+function enlarge(): void {
+  const [large, screen] = [enlarged.getContext('2d')!, canvas.getContext('2d')!];
+  large.imageSmoothingEnabled = false;
+  large.drawImage(picture, 0, 0, enlarged.width, enlarged.height);
+  screen.imageSmoothingQuality = 'high';
+  screen.drawImage(enlarged, 0, 0, canvas.width, canvas.height);
+}
+
+function fullScreen(): void {
+  // Some browsers refuse. Then the window simply stays as it is.
+  if (document.fullscreenElement) void document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.().catch(() => {});
+}
+document.addEventListener('fullscreenchange', controls);
 window.addEventListener('resize', resize);
+// It gets its final height only once it is filled.
+new ResizeObserver(resize).observe(document.querySelector('header')!);
 
 function loop(time: number): void {
   const elapsed = Math.min(0.1, (time - lastTime) / 1000);
@@ -635,12 +683,13 @@ function loop(time: number): void {
     const [col, row] = siege.level.centre;
     const { left, top } = frame(siege.level);
     const core = { x: left + (col + 0.5) * TILE, y: top + (row + 0.5) * TILE };
-    drawZoom(ctx, siege.level, before, zoomCamera(zoomed / ZOOM_SECONDS, canvas.width, canvas.height, TILE, core));
+    drawZoom(ctx, siege.level, before, zoomCamera(zoomed / ZOOM_SECONDS, picture.width, picture.height, TILE, core));
   } else {
     const next = nextFlock(siege);
     const warning = phase === 'running' && next && next.at - seconds(siege) <= WARNING ? next.sides : [];
     draw(ctx, { siege, effects, hover: phase === 'running' ? hover : null, tool, facing: facing(), warning, time: time / 1000, before });
   }
+  enlarge();
   status();
   bubble(paused ? 0 : elapsed);
   requestAnimationFrame(loop);
