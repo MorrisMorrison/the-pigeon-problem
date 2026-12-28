@@ -1,23 +1,23 @@
 import type { Effect } from './sim';
 
 export type Sound =
-  | 'coo' | 'flock' | 'clap' | 'water' | 'jet' | 'coin' | 'clean' | 'meow' | 'radio' | 'overrun'
+  | 'coo' | 'flock' | 'clap' | 'water' | 'jet' | 'clean' | 'meow' | 'radio' | 'overrun'
   | 'build' | 'scrub' | 'sell' | 'turn' | 'refuse' | 'won' | 'lost';
 
-/** Which sound something that happened makes. */
-export function soundOf(effect: Effect): Sound {
+/** Which sound something that happened makes. Guests pay all the time, so that stays silent. */
+export function soundOf(effect: Effect): Sound | null {
   switch (effect.type) {
-    case 'pay': return 'coin';
+    case 'pay': return null;
     case 'ring': return ({ clap: 'clap', cat: 'meow', radio: 'radio' } as const)[effect.by];
     default: return effect.type;
   }
 }
 
 /** Seconds before the same sound may be heard again. Forty sprinklers would otherwise be one long hiss. */
-const GAP: Partial<Record<Sound, number>> = { coin: 0.35, water: 0.12, jet: 0.4, meow: 0.9, radio: 1.2, overrun: 0.3, coo: 0.25, clean: 0.3, scrub: 0.12 };
+const GAP: Partial<Record<Sound, number>> = { water: 0.7, jet: 1.5, meow: 2.5, radio: 4, overrun: 0.6, coo: 1.2, clean: 1, scrub: 0.12 };
 
 /** How often a pigeon is heard, per second. */
-export const cooing = (pigeons: number): number => (pigeons === 0 ? 0 : Math.min(1.6, 0.15 + pigeons / 50));
+export const cooing = (pigeons: number): number => (pigeons === 0 ? 0 : Math.min(0.4, 0.06 + pigeons / 250));
 
 /** A tone that slides through the given pitches and fades out. */
 function tone(ctx: BaseAudioContext, out: AudioNode, at: number, pitches: number[], length: number, volume: number, type: OscillatorType = 'sine', wobble = 0): void {
@@ -75,8 +75,8 @@ export function make(ctx: BaseAudioContext, out: AudioNode, sound: Sound, t: num
   const vary = 0.9 + Math.random() * 0.2;
   switch (sound) {
     case 'coo':
-      tone(ctx, out, t, [330 * vary, 390 * vary], 0.22, 0.14, 'sine', 24);
-      tone(ctx, out, t + 0.24, [400 * vary, 450 * vary, 360 * vary], 0.5, 0.2, 'sine', 24);
+      tone(ctx, out, t, [330 * vary, 390 * vary], 0.22, 0.07, 'sine', 24);
+      tone(ctx, out, t + 0.24, [400 * vary, 450 * vary, 360 * vary], 0.5, 0.1, 'sine', 24);
       break;
     case 'flock':
       for (let k = 0; k < 9; k++) rush(ctx, out, t + k * 0.09, 700 + k * 40, 0.08, 0.35, 0.8);
@@ -87,21 +87,17 @@ export function make(ctx: BaseAudioContext, out: AudioNode, sound: Sound, t: num
       rush(ctx, out, t, 1500 * vary, 0.03, 0.8);
       rush(ctx, out, t + 0.02, 1100 * vary, 0.13, 1.1);
       break;
-    case 'water': rush(ctx, out, t, 4200 * vary, 0.09, 0.12, 0.7); break;
-    case 'jet': rush(ctx, out, t, 1800 * vary, 0.35, 0.3, 0.5); break;
-    case 'coin':
-      tone(ctx, out, t, [988, 988], 0.07, 0.05, 'triangle');
-      tone(ctx, out, t + 0.06, [1319, 1319], 0.2, 0.05, 'triangle');
-      break;
+    case 'water': rush(ctx, out, t, 2600 * vary, 0.12, 0.04, 0.7); break;
+    case 'jet': rush(ctx, out, t, 1300 * vary, 0.35, 0.1, 0.5); break;
     case 'clean':
       for (let k = 0; k < 4; k++) tone(ctx, out, t + k * 0.06, [600 + k * 160, 900 + k * 160], 0.07, 0.08);
       break;
-    case 'meow': tone(ctx, out, t, [520 * vary, 840 * vary, 760 * vary, 430 * vary], 0.45, 0.1, 'sawtooth'); break;
+    case 'meow': tone(ctx, out, t, [520 * vary, 840 * vary, 760 * vary, 430 * vary], 0.4, 0.06, 'triangle'); break;
     case 'radio':
-      rush(ctx, out, t, 1400, 0.5, 0.2, 3);
-      for (let k = 0; k < 4; k++) tone(ctx, out, t + k * 0.11, [190 + (k % 2) * 60, 170 + (k % 3) * 40], 0.1, 0.1, 'square');
+      rush(ctx, out, t, 1400, 0.5, 0.07, 3);
+      for (let k = 0; k < 4; k++) tone(ctx, out, t + k * 0.11, [190 + (k % 2) * 60, 170 + (k % 3) * 40], 0.1, 0.04, 'triangle');
       break;
-    case 'overrun': tone(ctx, out, t, [330, 110], 0.5, 0.22, 'triangle'); break;
+    case 'overrun': tone(ctx, out, t, [330, 110], 0.5, 0.12, 'triangle'); break;
     case 'build':
       tone(ctx, out, t, [220, 130], 0.1, 0.35, 'triangle');
       rush(ctx, out, t, 900, 0.05, 0.3);

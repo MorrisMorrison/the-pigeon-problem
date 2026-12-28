@@ -1,4 +1,4 @@
-import { ANNOYED, BOTHER, HAPPY, MOOD, SULK, TPS } from './data';
+import { ANNOYED, BOTHER, FAME, HAPPY, MOOD, SULK, TPS } from './data';
 import { isWall } from './levels';
 import type { Siege } from './sim';
 
@@ -63,7 +63,18 @@ export function feel(s: Siege): void {
     if (b.joy > 0) return;
     b.joy = 0;
     b.sulk = SULK * TPS;
+    s.fame = Math.max(0, s.fame - FAME.anger);
   });
+}
+
+/** How many guests want to be here at the same time. */
+export const crowd = (s: Siege): number => Math.round(s.level.guests * (FAME.least + (1 - FAME.least) * s.fame));
+
+/** A guest pays, and tells others how it was. */
+export function recommend(s: Siege, joy: number): void {
+  s.joys += joy;
+  s.visits++;
+  s.fame += (joy - s.fame) * FAME.payment;
 }
 
 /** Average mood over all payments so far, from 0 to 1. */

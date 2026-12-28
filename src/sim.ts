@@ -2,7 +2,7 @@ import { createRng, type Rng } from './rng';
 import * as D from './data';
 import { AHEAD, BIRDS, SPECS, TPS, type Breed, type Buildable, type Facing, type Kind, type Side } from './data';
 import { moveGuests, type Guest } from './guests';
-import { feel, generosity, noise, type Bother } from './moods';
+import { feel, generosity, noise, recommend, type Bother } from './moods';
 import { gate, isWall, type Level } from './levels';
 import { flowField } from './paths';
 
@@ -79,6 +79,8 @@ export interface Siege {
   overruns: number;
   scrubs: number;
   /** Moods of all paying guests added up, and how often one paid. */
+  /** What people say about the place, from 0 to 1. */
+  fame: number;
   joys: number;
   visits: number;
   /** What was loud since guests were asked last. */
@@ -127,7 +129,7 @@ export function newSiege(level: Level, seed: number, cleanliness = 0): Siege {
   return {
     level, core, cafes, corePay: SPECS.core.pay + Math.round(D.CLEAN_BONUS * cleanliness),
     tick: 0, money: level.startMoney, buildings, pigeons: [], guests: [], guestCount: 0, outcome: 'playing', clapReady: 0, scared: 0, claps: 0,
-    earned: 0, served: 0, overruns: 0, scrubs: 0, joys: 0, visits: 0, noises: [],
+    earned: 0, served: 0, overruns: 0, scrubs: 0, fame: D.FAME.start, joys: 0, visits: 0, noises: [],
     flocks, effects: [], rng, spawnDebt: 0, flow: null,
   };
 }
@@ -176,10 +178,15 @@ export function cleanliness(s: Siege): number {
 
 export const nextFlock = (s: Siege): Siege['flocks'][number] | undefined => s.flocks.find((f) => f.at > seconds(s));
 
+/** How many of a kind may stand at once. */
+export const limit = (s: Siege, kind: Kind): number => SPECS[kind].most * s.level.id || Infinity;
+export const standing = (s: Siege, kind: Kind): number => s.buildings.filter((b) => b?.kind === kind).length;
+
 /** Each returns null if it worked, otherwise the reason it did not. Without a facing, chairs turn towards a table. */
 export function place(s: Siege, kind: Buildable, tile: number, facing?: Facing): string | null {
   if (isWall(s.level, tile)) return 'That is a wall.';
   if (s.buildings[tile]) return 'Something is already there.';
+  if (standing(s, kind) >= limit(s, kind)) return `Building management allows only ${limit(s, kind)} of these here.`;
   if (s.money < SPECS[kind].cost) return `Not enough money. ${SPECS[kind].name} costs ${SPECS[kind].cost}.`;
   s.money -= SPECS[kind].cost;
   s.buildings[tile] = build(kind, facing ?? (kind === 'chair' ? towardsTable(s, tile) : undefined));
@@ -393,10 +400,7 @@ function work(s: Siege, b: Building, tile: number): void {
     const amount = payOf(s, tile);
     s.money += amount;
     s.earned += amount;
-    if (b.seated) {
-      s.joys += b.joy;
-      s.visits++;
-    }
+    if (b.seated) recommend(s, b.joy);
     s.effects.push({ type: 'pay', tile, amount });
   }
   if (b.treated) clean(s, b, tile);

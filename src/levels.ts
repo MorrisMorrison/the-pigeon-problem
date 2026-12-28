@@ -25,6 +25,8 @@ export interface Level {
   centre: [number, number];
   /** Seconds to hold out. One second is one minute on the clock. */
   end: number;
+  /** Guests at the same time if everybody speaks well of the place. */
+  guests: number;
   startMoney: number;
   items: Buildable[];
   /** Where pigeons can come from. */
@@ -57,6 +59,7 @@ export const LEVELS: Level[] = [
     door: [5, 0],
     centre: [5, 2],
     end: 240,
+    guests: 10,
     startMoney: 150,
     items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose'],
     sides: ['south'],
@@ -87,6 +90,7 @@ export const LEVELS: Level[] = [
     door: [9, 0],
     centre: [9, 6],
     end: 360,
+    guests: 14,
     startMoney: 200,
     items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat'],
     sides: ['north', 'east', 'south', 'west'],
@@ -118,6 +122,7 @@ export const LEVELS: Level[] = [
     door: [5, 0],
     centre: [11, 7],
     end: 420,
+    guests: 18,
     startMoney: 280,
     items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio'],
     sides: ['north', 'east', 'south', 'west'],
@@ -171,6 +176,7 @@ export const LEVELS: Level[] = [
     door: [13, 0],
     centre: [13, 8],
     end: 480,
+    guests: 20,
     startMoney: 400,
     items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio'],
     sides: ['north', 'east', 'south', 'west'],

@@ -1,4 +1,5 @@
 import { GUEST_FLEE, GUEST_WALK, MOOD, SPECS, TPS, TOO_DIRTY } from './data';
+import { crowd } from './moods';
 import { flowField } from './paths';
 import type { Building, Siege } from './sim';
 
@@ -86,7 +87,7 @@ export function moveGuests(s: Siege): void {
   }
   s.guests = s.guests.filter((g) => g.at > -2);
   // One at a time, so that they do not come through the door as a clump.
-  if (s.tick % (TPS / 2) !== 0) return;
+  if (s.tick % (TPS / 2) !== 0 || s.guests.filter((g) => g.mood !== 'leaving').length >= crowd(s)) return;
   const free = s.buildings.findIndex((b, tile) => inviting(b) && !s.guests.some((g) => g.chair === tile && g.mood !== 'leaving'));
   if (free >= 0) invite(s, free);
 }

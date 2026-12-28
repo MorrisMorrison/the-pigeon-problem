@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOTHER, MOOD, SULK, TPS } from '../src/data';
 import { LEVELS } from '../src/levels';
-import { feeling, noise, satisfaction, sheltered } from '../src/moods';
+import { crowd, feeling, noise, satisfaction, sheltered } from '../src/moods';
 import { clap, newSiege, payOf, place, scrub, step, type Siege } from '../src/sim';
 
 const ROOF = LEVELS[1];
@@ -108,4 +108,28 @@ it('keeps a guest who is seated while the chair is scrubbed', () => {
   s.buildings[chair]!.hp = 30;
   expect(scrub(s, chair)).toBeNull();
   expect(payOf(s, chair)).toBeGreaterThan(0);
+});
+
+describe('reputation', () => {
+  it('limits how many guests come, and grows with their mood', () => {
+    const { s } = visit();
+    const before = crowd(s);
+    expect(before).toBeLessThan(ROOF.guests);
+    s.money = 1e5;
+    for (let x = 1; x < 18; x++) for (const y of [1, 11]) place(s, 'chair', at(x, y));
+    run(s, 40);
+    expect(s.guests.length).toBeLessThanOrEqual(crowd(s));
+    expect(crowd(s)).toBeGreaterThan(before);
+    run(s, 120);
+    expect(crowd(s)).toBe(ROOF.guests);
+    expect(s.guests).toHaveLength(ROOF.guests);
+  });
+
+  it('suffers from everyone who leaves in anger', () => {
+    const { s } = visit();
+    const { fame } = s;
+    noise(s, 5.5, 3.5, 5);
+    run(s, 0.3);
+    expect(s.fame).toBeLessThan(fame);
+  });
 });

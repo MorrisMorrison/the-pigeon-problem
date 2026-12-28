@@ -120,6 +120,17 @@ describe('siege', () => {
     expect(s.pigeons.map((p) => p.nerve)).toEqual([37, 37, 37, 45]);
   });
 
+  it('allows only so many cats, more in later levels', () => {
+    const s = start(ROOF, 1);
+    s.money = 10000;
+    expect(place(s, 'cat', 1)).toBeNull();
+    expect(place(s, 'cat', 2)).toBeNull();
+    expect(place(s, 'cat', 3)).toMatch(/only 2/);
+    expect(sell(s, 1)).toBeNull();
+    expect(place(s, 'cat', 3)).toBeNull();
+    expect(place(s, 'sprinkler', 4)).toBeNull();
+  });
+
   it('lets the cat scare no more than six pigeons per leap', () => {
     const s = start(ROOF, 1);
     s.spawnDebt = -1000;

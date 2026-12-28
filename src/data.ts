@@ -30,9 +30,11 @@ export interface Spec {
   every: number;
   /** How much of their mood guests nearby lose each time it works. */
   noise: number;
+  /** At most this many times the number of the level may stand at once. 0 means as many as there is money for. */
+  most: number;
 }
 
-const plain = { furniture: false, turns: false, pay: 0, radius: 0, hit: 0, every: 0, noise: 0 };
+const plain = { furniture: false, turns: false, pay: 0, radius: 0, hit: 0, every: 0, noise: 0, most: 0 };
 
 export const SPECS: Record<Kind, Spec> = {
   core: { ...plain, name: 'Core', about: '', cost: 0, hp: 200, pay: 4 },
@@ -43,10 +45,10 @@ export const SPECS: Record<Kind, Spec> = {
   strips: { ...plain, name: 'Strips', about: 'Flutter in the wind. Pigeons close by walk at half speed.', cost: 20, hp: 40, radius: 2.5 },
   owl: { ...plain, name: 'Plastic owl', about: 'Stares. Unsettles every pigeon close by, all the time.', cost: 45, hp: 60, radius: 1.9, hit: 3, every: 0.5 },
   sprinkler: { ...plain, name: 'Sprinkler', about: 'Long range, but only one pigeon at a time.', cost: 50, hp: 45, radius: 4, hit: 5, every: 0.5, noise: 0.05 },
-  hose: { ...plain, name: 'Garden hose', about: 'Sprays everyone in a straight line. Turn it towards the crowd.', cost: 80, hp: 50, radius: 5, hit: 8, every: 0.6, turns: true, noise: 0.08 },
+  hose: { ...plain, name: 'Garden hose', about: 'Sprays everyone in a straight line. Turn it towards the crowd.', cost: 80, hp: 50, radius: 5, hit: 8, every: 0.6, turns: true, noise: 0.08, most: 2 },
   planter: { ...plain, name: 'Planter', about: 'Blocks the way, the view and the noise. Pigeons walk around it, and guests behind it have their peace.', cost: 8, hp: 100 },
-  cat: { ...plain, name: 'Cat', about: 'Naps, then leaps into the thickest crowd, scares up to six pigeons there and naps again.', cost: 110, hp: 60, radius: 5, hit: 15, every: 5, noise: 0.1 },
-  radio: { ...plain, name: 'Radio', about: 'Scares a whole crowd at once with the shipping forecast.', cost: 170, hp: 60, radius: 3, hit: 8, every: 2.5, noise: 0.24 },
+  cat: { ...plain, name: 'Cat', about: 'Naps, then leaps into the thickest crowd, scares up to six pigeons there and naps again.', cost: 110, hp: 60, radius: 5, hit: 15, every: 5, noise: 0.1, most: 1 },
+  radio: { ...plain, name: 'Radio', about: 'Scares a whole crowd at once with the shipping forecast.', cost: 170, hp: 60, radius: 3, hit: 8, every: 2.5, noise: 0.24, most: 1 },
 };
 
 /** Pigeons near strips walk this much slower. */
@@ -69,6 +71,8 @@ export const HAPPY = { from: 0.8, pays: 1.5 };
 export const ANNOYED = { below: 0.35, pays: 0.5 };
 /** What costs guests their mood per second, within reach. Noise is part of each item. */
 export const BOTHER = { reach: 2.5, pigeon: 0.05, mostPigeons: 5, dirt: 0.05, mostDirt: 3, noiseReach: 3, clap: 0.12 };
+/** What people say about the place, from 0 to 1. It decides how many of the guests a level could have really come. */
+export const FAME = { start: 0.6, least: 0.4, payment: 0.04, anger: 0.05 };
 /** Seconds a chair stays empty after somebody left it in anger. */
 export const SULK = 15;
 export const GUEST_WALK = 2.5;

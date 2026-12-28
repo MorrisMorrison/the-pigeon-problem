@@ -1,7 +1,7 @@
 import { SPECS, TPS, type Buildable, type Facing } from '../src/data';
 import { isWall, type Level } from '../src/levels';
 import { createRng } from '../src/rng';
-import { ahead, clap, disinfect, newSiege, nextFlock, place, scrub, scrubCost, seconds, step, type Siege } from '../src/sim';
+import { ahead, clap, disinfect, limit, newSiege, nextFlock, place, scrub, scrubCost, seconds, standing, step, type Siege } from '../src/sim';
 
 export interface Style {
   /** Share of all spending that goes into furniture. */
@@ -111,6 +111,7 @@ export function playAs({ pace, miss, chairs, most }: Person, level: Level, seed:
       if (wish) return;
     }
     if (s.buildings.filter((b) => b && defences.includes(b.kind as Buildable)).length >= most) return;
+    while (standing(s, defences[0]) >= limit(s, defences[0])) defences.push(defences.shift()!);
     const kind = defences[0];
     const tile = any(s.buildings.map((_, t) => t).filter((t) => ground.free(t) && ground.away(t) >= 1.5 && ground.away(t) <= 4));
     if (tile === undefined || place(s, kind, tile, ground.outwards(tile)) !== null) return;
@@ -148,6 +149,7 @@ export function play(level: Level, seed: number, style: Style, until = Infinity)
       else if (ground.glowing() >= 0) scrub(s, ground.glowing());
       const sprinkler = ground.upgrade(3);
       if (sprinkler !== undefined && style.builds !== false) disinfect(s, sprinkler);
+      while (standing(s, defences[wish % defences.length]) >= limit(s, defences[wish % defences.length])) wish++;
       const nice = spentNice < style.furniture * (spentAll + 1);
       if (style.builds !== false && nice) {
         const next = ground.furniture(3, nearest);

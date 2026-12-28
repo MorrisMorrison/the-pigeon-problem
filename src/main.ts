@@ -5,9 +5,9 @@ import { LEVELS, type Level } from './levels';
 import { load, openLevels, record, save, type Progress, type Store } from './progress';
 import { inviting } from './guests';
 import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
-import { feeling } from './moods';
+import { crowd, feeling } from './moods';
 import { score, summary } from './score';
-import { atTable, clap, disinfect, income, isNest, lostCafes, newSiege, nextFlock, payOf, place, scrub, scrubCost, seconds, sell, sellPrice, step, towardsTable, turn, type Building, type Siege } from './sim';
+import { atTable, clap, disinfect, income, isNest, limit, lostCafes, newSiege, nextFlock, payOf, place, scrub, scrubCost, seconds, sell, sellPrice, standing, step, towardsTable, turn, type Building, type Siege } from './sim';
 import { cooing, soundOf, Speaker } from './sound';
 import { sharpScale, ZOOM_SECONDS, zoomCamera } from './zoom';
 
@@ -285,6 +285,7 @@ function describe(id: Tool): { title: string; about: string; rows: Row[]; tip: s
   if (pay) rows.push(['Pays', `${pay} every ${PAY_EVERY} s`], ['At a table', `${pay * AT_TABLE} every ${PAY_EVERY} s`]);
   if (radius) rows.push(['Reach', `${radius} tiles`]);
   if (hit) rows.push(['Works', `every ${every} s`]);
+  if (limit(siege, id) < Infinity) rows.push(['Allowed here', `${standing(siege, id)} of ${limit(siege, id)}`]);
   if (noise) rows.push(['Annoys guests', `within ${BOTHER.noiseReach} tiles`]);
   return { title: name, about, rows, tip: turns ? 'R or the mouse wheel turns it.' : '' };
 }
@@ -303,7 +304,7 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
   if (b.glows) rows.push(['Glows', 'gets dirtier by itself']);
   if (share < 1) rows.push(['Scrubbing costs', String(scrubCost(b))]);
   if (b.kind === 'chair') {
-    rows.push(['Guest', b.seated ? 'seated' : inviting(b) ? 'on the way' : b.sulk > 0 ? 'left in anger' : 'refuses to sit here']);
+    rows.push(['Guest', b.seated ? 'seated' : inviting(b) ? (siege.guests.some((g) => g.chair === tile && g.mood === 'coming') ? 'on the way' : 'nobody left to come') : b.sulk > 0 ? 'left in anger' : 'refuses to sit here']);
     if (b.seated) rows.push(['Mood', `${feeling(b.joy)}, ${percent(b.joy)}`]);
     if (b.seated && b.bother) rows.push(['Bothered by', b.bother]);
     if (b.seated) rows.push(['Pays', `${payOf(siege, tile)} every ${PAY_EVERY} s`]);
@@ -347,6 +348,7 @@ function status(): void {
   const share = Math.max(0, siege.buildings[siege.core]!.hp) / SPECS.core.hp;
   write('money', String(siege.money));
   write('income', `+${income(siege).toFixed(1)}/s`);
+  write('guests', `${siege.guests.filter((g) => g.mood !== 'leaving').length} of ${crowd(siege)} guests`);
   write('clock', `${level.name} · ${clock()} · ${flock}`);
   const open = siege.cafes.filter((tile) => !siege.buildings[tile]!.overrun).length;
   write('core', `${level.core} ${Math.ceil(share * 100)}%${siege.cafes.length ? ` · ${open} of ${siege.cafes.length} cafés` : ''}`);
@@ -360,7 +362,7 @@ function status(): void {
   write('message', phase === 'running' ? message || (paused ? 'Paused. You can still build.' : hint(siege) || news) : 'Building management wishes you a pleasant stay.');
   for (const el of find('tools').querySelectorAll<HTMLElement>('.slot')) {
     const id = el.dataset.tool as Tool;
-    el.classList.toggle('poor', siege.money < priceOf(id));
+    el.classList.toggle('poor', siege.money < priceOf(id) || (!isAction(id) && standing(siege, id) >= limit(siege, id)));
     if (id !== 'clap') continue;
     const left = (siege.clapReady - siege.tick) / TPS;
     const text = left > 0 ? `${Math.min(CLAP_EVERY, left).toFixed(1)} s` : 'ready';
@@ -501,7 +503,10 @@ function loop(time: number): void {
     }
     if (nextFlock(siege) !== next) speaker.play('flock');
     if (Math.random() < cooing(siege.pigeons.length) * elapsed) speaker.play('coo');
-    for (const effect of siege.effects) speaker.play(soundOf(effect));
+    for (const effect of siege.effects) {
+      const sound = soundOf(effect);
+      if (sound) speaker.play(sound);
+    }
     effects.push(...siege.effects.splice(0).map((effect) => ({ effect, age: 0 })));
     for (const shown of effects) shown.age += elapsed;
     effects = effects.filter((shown) => shown.age < 1.2);

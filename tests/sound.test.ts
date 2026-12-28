@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import { cooing, soundOf, Speaker } from '../src/sound';
 
-it('gives everything that happens its own sound', () => {
-  expect(soundOf({ type: 'pay', tile: 1, amount: 4 })).toBe('coin');
+it('gives everything that happens its own sound, except for payments', () => {
+  expect(soundOf({ type: 'pay', tile: 1, amount: 4 })).toBeNull();
   expect(soundOf({ type: 'ring', by: 'clap', x: 0, y: 0, radius: 1 })).toBe('clap');
   expect(soundOf({ type: 'ring', by: 'cat', x: 0, y: 0, radius: 1 })).toBe('meow');
   expect(soundOf({ type: 'ring', by: 'radio', x: 0, y: 0, radius: 1 })).toBe('radio');
