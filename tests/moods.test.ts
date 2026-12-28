@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOTHER, MOOD, SULK, TPS } from '../src/data';
+import { BOTHER, MOOD, PAY_EVERY, SULK, TPS } from '../src/data';
 import { LEVELS } from '../src/levels';
 import { crowd, feeling, noise, satisfaction, shaded, sheltered } from '../src/moods';
 import { clap, newSiege, payOf, place, scrub, step, type Siege } from '../src/sim';
@@ -98,8 +98,8 @@ describe('moods', () => {
   it('are averaged over all payments for the summary', () => {
     const { s } = visit();
     expect(satisfaction(s)).toBe(0);
-    run(s, 4.1);
-    expect(satisfaction(s)).toBeCloseTo(MOOD.arrives + 4 * MOOD.recovers, 1);
+    run(s, PAY_EVERY + 0.1);
+    expect(satisfaction(s)).toBeCloseTo(MOOD.arrives + PAY_EVERY * MOOD.recovers, 1);
   });
 });
 
@@ -113,6 +113,7 @@ it('keeps a guest who is seated while the chair is scrubbed', () => {
 describe('reputation', () => {
   it('limits how many guests come, and grows with their mood', () => {
     const { s } = visit();
+    s.flocks = [];
     const before = crowd(s);
     expect(before).toBeLessThan(ROOF.guests);
     s.money = 1e5;
@@ -120,7 +121,7 @@ describe('reputation', () => {
     run(s, 40);
     expect(s.guests.length).toBeLessThanOrEqual(crowd(s));
     expect(crowd(s)).toBeGreaterThan(before);
-    run(s, 120);
+    run(s, 180);
     expect(crowd(s)).toBe(ROOF.guests);
     expect(s.guests).toHaveLength(ROOF.guests);
   });

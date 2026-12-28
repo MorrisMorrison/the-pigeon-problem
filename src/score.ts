@@ -25,6 +25,7 @@ export function summary(s: Siege): Line[] {
     { label: 'Guests served', value: String(s.served) },
     { label: 'Claps', value: String(s.claps) },
     { label: 'Things scrubbed', value: String(s.scrubs) },
+    ...(s.wages || s.swept ? [{ label: 'Cleaned by the janitor', value: `${s.swept} for ${s.wages}` }] : []),
   ];
 }
 

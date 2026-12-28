@@ -45,7 +45,7 @@ function title(): HTMLCanvasElement {
 
 /** A quiet corner of the city that nobody has to defend. */
 function stroll(): Siege {
-  const s = newSiege({ ...LEVELS[4], trickle: [1.6, 0], flocks: [], special: [], notices: [], startMoney: 0 }, 7);
+  const s = newSiege({ ...LEVELS[4], trickle: [1.6, 0], gangs: { every: 999, size: 0, grows: 0 }, end: Infinity, flocks: [], special: [], notices: [], startMoney: 0 }, 7);
   s.tick = 20 * TPS;
   return s;
 }
@@ -63,13 +63,13 @@ export interface Choices {
 }
 
 const HELP: [string, string][] = [
-  ['The job', 'Hold out until the time is up. If the pigeons soil what you defend completely, it is lost.'],
+  ['The job', 'Get rid of every flock. The last one is the largest, and once it is gone you have won. If the pigeons soil what you defend completely, it is lost.'],
   ['Earn', 'Guests sit on chairs and pay, twice as much at a table. Happy guests pay more and bring others.'],
   ['Defend', 'Spend the money on sprinklers, owls and more. Pigeons, dirt and noise close to guests spoil their mood.'],
-  ['Clean', 'A soiled item stops working. Scrub it.'],
-  ['Clap', 'Free, and it scares every pigeon in the circle.'],
+  ['Clean', 'A soiled item stops working. Scrub it, or hire a janitor from the second level on.'],
+  ['Clap', 'Free, and it scares every pigeon in the circle. Hands get sore, so the wait grows if you clap a lot.'],
 ];
-const KEYS: [string, string][] = [['1 to 9, 0, P', 'pick an item'], ['C', 'clap'], ['S', 'scrub'], ['X', 'sell'], ['R or wheel', 'turn'], ['Space', 'pause'], ['M', 'sound'], ['Esc', 'menu']];
+const KEYS: [string, string][] = [['1 to 9, 0, P, J', 'pick an item'], ['C', 'clap'], ['S', 'scrub'], ['X', 'sell'], ['R or wheel', 'turn'], ['Space', 'pause'], ['F', 'speed: 1x, 2x, 4x'], ['M', 'sound'], ['Esc', 'menu']];
 
 /** Covers the whole page. The game behind it stands still. */
 export class Menu {

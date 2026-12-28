@@ -8,7 +8,9 @@ export type Sound =
 export function soundOf(effect: Effect): Sound | null {
   switch (effect.type) {
     case 'pay':
-    case 'swoop': return null;
+    case 'swoop':
+    case 'wage':
+    case 'say': return null;
     case 'ring': return ({ clap: 'clap', cat: 'meow', radio: 'radio' } as const)[effect.by];
     default: return effect.type;
   }
@@ -126,6 +128,7 @@ export class Speaker {
   private ctx: AudioContext | null = null;
   private out: GainNode | null = null;
   private last = new Map<Sound, number>();
+  private voice: HTMLAudioElement | null = null;
 
   constructor(public muted: boolean) {}
 
@@ -145,6 +148,19 @@ export class Speaker {
       // A computer without sound is still good enough for pigeons.
       this.ctx = null;
     }
+  }
+
+  /** Plays a recording. Only one at a time. */
+  speak(url: string): void {
+    if (this.muted) return;
+    this.hush();
+    this.voice = new Audio(url);
+    void this.voice.play().catch(() => {});
+  }
+
+  hush(): void {
+    this.voice?.pause();
+    this.voice = null;
   }
 
   play(sound: Sound): void {

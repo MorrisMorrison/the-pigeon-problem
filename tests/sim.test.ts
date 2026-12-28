@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { BIRDS, SPECS, TPS, type Breed } from '../src/data';
+import { BIRDS, PAY_EVERY, SPECS, TPS, type Breed } from '../src/data';
 import { isWall, LEVELS } from '../src/levels';
 import { flowField } from '../src/paths';
-import { clap, cleanliness, disinfect, income, isHatched, isNest, lostCafes, newSiege as start, nextFlock, payOf, place, scrub, scrubCost, sell, step, turn, type Siege } from '../src/sim';
+import { clap, cleanliness, disinfect, income, isHatched, isNest, lostCafes, newSiege as start, nextFlock, payOf, place, price, remaining, scrub, scrubCost, sell, step, turn, type Siege } from '../src/sim';
 
 const [BALCONY, ROOF, COURTYARD, DISTRICT] = LEVELS;
 const COLS = ROOF.cols;
@@ -38,14 +38,14 @@ describe('siege', () => {
     s.spawnDebt = -100;
     expect(place(s, 'chair', CENTRE + 1)).toBeNull();
     expect(s.money).toBe(START_MONEY - SPECS.chair.cost);
-    expect(income(s)).toBe(1);
+    expect(income(s)).toBe(4 / PAY_EVERY);
     run(s, 1);
     expect(s.guests.map((g) => g.mood)).toEqual(['coming']);
     while (s.guests[0].mood !== 'seated') step(s);
-    expect(income(s)).toBe(1.5);
+    expect(income(s)).toBe(6 / PAY_EVERY);
     expect(s.tick).toBeLessThan(6 * TPS);
     s.effects.length = 0;
-    run(s, 4);
+    run(s, PAY_EVERY);
     expect(s.effects).toContainEqual({ type: 'pay', tile: CENTRE + 1, amount: 2 });
   });
 
@@ -62,11 +62,11 @@ describe('siege', () => {
     run(s, 12);
     // Neither happy nor annoyed.
     for (const b of s.buildings) if (b) b.joy = 0.6;
-    expect(income(s)).toBe(1 + (3 * 4 + 2) / 4);
+    expect(income(s)).toBe((4 + 3 * 4 + 2) / PAY_EVERY);
     expect(turn(s, 42 - COLS)).toBeNull();
-    expect(income(s)).toBe(1 + 4);
+    expect(income(s)).toBe((4 + 4 * 4) / PAY_EVERY);
     s.buildings[42]!.overrun = true;
-    expect(income(s)).toBe(1 + 2);
+    expect(income(s)).toBe((4 + 4 * 2) / PAY_EVERY);
     expect(turn(s, 42)).toMatch(/all sides/);
   });
 
@@ -75,17 +75,17 @@ describe('siege', () => {
     s.spawnDebt = -1000;
     place(s, 'chair', 41);
     run(s, 10);
-    expect(income(s)).toBe(1.5);
+    expect(income(s)).toBe(6 / PAY_EVERY);
     s.buildings[41]!.hp = SPECS.chair.hp * 0.3;
     step(s);
-    expect([income(s), s.guests[0].mood]).toEqual([1, 'leaving']);
+    expect([income(s), s.guests[0].mood]).toEqual([4 / PAY_EVERY, 'leaving']);
     run(s, 8);
     expect(s.guests).toHaveLength(0);
     turn(s, 41);
     scrub(s, 41);
     expect(s.buildings[41]!.facing).toBe(1);
     run(s, 10);
-    expect(income(s)).toBe(1.5);
+    expect(income(s)).toBe(6 / PAY_EVERY);
   });
 
   it('slows pigeons near strips, but only while the strips work', () => {
@@ -184,13 +184,13 @@ describe('siege', () => {
     const tile = 20;
     place(s, 'chair', tile);
     run(s, 9);
-    expect(income(s)).toBe(1.5);
+    expect(income(s)).toBe(6 / PAY_EVERY);
     s.pigeons = [];
     s.buildings[tile]!.hp = 0.01;
     pigeonAt(s, 2.5, 1.5);
     run(s, 0.1);
     expect(s.buildings[tile]!.overrun).toBe(true);
-    expect(income(s)).toBe(1);
+    expect(income(s)).toBe(4 / PAY_EVERY);
     s.pigeons = [];
     s.spawnDebt = -100;
     run(s, 5.2);
@@ -257,15 +257,59 @@ describe('siege', () => {
   });
 
   it('lets a clean earlier place pay up to double', () => {
-    expect([0, 0.5, 1].map((c) => income(start(ROOF, 1, c)))).toEqual([1, 1.5, 2]);
+    expect([0, 0.5, 1].map((c) => income(start(ROOF, 1, c)))).toEqual([4, 6, 8].map((x) => x / PAY_EVERY));
   });
 
-  it('is won when the time is up', () => {
+  it('is won once the last flock is gone, and not before', () => {
     const s = start(BALCONY, 1);
     s.tick = BALCONY.end * TPS - 1;
     step(s);
-    expect(s.outcome).toBe('won');
     expect(nextFlock(s)).toBeUndefined();
+    expect([s.outcome, remaining(s)]).toEqual(['playing', BALCONY.flocks.at(-1)!.size]);
+    place(s, 'chair', 0);
+    Object.assign(s.buildings[0]!, { hp: 0, overrun: true });
+    s.pigeons.splice(1);
+    hold(s, 30);
+    // Nobody joins any more, not even from a roost.
+    expect(s.pigeons).toHaveLength(1);
+    s.pigeons = [];
+    step(s);
+    expect(s.outcome).toBe('won');
+  });
+
+  it('sends small groups between the flocks', () => {
+    const s = start(ROOF, 1);
+    run(s, ROOF.gangs.every - 0.05);
+    const before = s.pigeons.length;
+    step(s);
+    expect(s.pigeons.length - before).toBeGreaterThanOrEqual(ROOF.gangs.size);
+  });
+
+  it('charges more for every further one of a kind, and gives back half of that', () => {
+    const s = newSiege(1);
+    s.money = 1000;
+    const { cost, rise } = SPECS.sprinkler;
+    for (const t of [1, 2, 3]) place(s, 'sprinkler', t);
+    expect(s.money).toBe(1000 - 3 * cost - 3 * rise);
+    expect(price(s, 'sprinkler')).toBe(cost + 3 * rise);
+    sell(s, 1);
+    expect(s.money).toBe(1000 - 3 * cost - 3 * rise + Math.floor((cost + 2 * rise) / 2));
+    expect(price(s, 'sprinkler')).toBe(cost + 2 * rise);
+  });
+
+  it('makes hands sore that clap all the time, until they have rested', () => {
+    const s = newSiege(1);
+    const waits: number[] = [];
+    for (let k = 0; k < 4; k++) {
+      clap(s, 0, 0);
+      waits.push((s.clapReady - s.tick) / TPS);
+      s.tick = s.clapReady;
+    }
+    expect(waits).toEqual([2, 3, 4, 5]);
+    s.spawnDebt = -1000;
+    hold(s, 40);
+    clap(s, 0, 0);
+    expect((s.clapReady - s.tick) / TPS).toBe(2);
   });
 
   it('keeps pigeons to the sides the level allows, and fat ones out of the first', () => {
@@ -411,7 +455,7 @@ describe('district', () => {
   it('starts with three cafés that pay, and that cannot be sold', () => {
     const s = quiet();
     expect(s.cafes).toHaveLength(3);
-    expect(income(s)).toBe((SPECS.core.pay + 3 * SPECS.cafe.pay) / 4);
+    expect(income(s)).toBe((SPECS.core.pay + 3 * SPECS.cafe.pay) / PAY_EVERY);
     expect(sell(s, s.cafes[0])).toMatch(/not for sale/);
   });
 

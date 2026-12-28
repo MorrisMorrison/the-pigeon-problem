@@ -23,7 +23,7 @@ export interface Level {
   door: [number, number];
   /** Column and row of the core. */
   centre: [number, number];
-  /** Seconds to hold out. One second is one minute on the clock. */
+  /** Second in which the last flock arrives. The level is won once that one is gone. One second is one minute on the clock. */
   end: number;
   /** Guests at the same time if everybody speaks well of the place. */
   guests: number;
@@ -33,6 +33,8 @@ export interface Level {
   sides: Side[];
   /** Single pigeons per second: at the start, and added per minute. */
   trickle: [number, number];
+  /** Small groups between the flocks: seconds between them, their size at the start and what is added per minute. */
+  gangs: { every: number; size: number; grows: number };
   /** Special pigeons: from this second on, this share of all arrivals. */
   special: { breed: Breed; from: number; share: number }[];
   flocks: Flock[];
@@ -60,19 +62,21 @@ export const LEVELS: Level[] = [
     centre: [5, 2],
     end: 240,
     guests: 10,
-    startMoney: 150,
+    startMoney: 200,
     items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose'],
     sides: ['south'],
-    trickle: [0.06, 0.2],
+    trickle: [0.06, 0.12],
+    gangs: { every: 20, size: 2, grows: 0.5 },
     special: [],
     flocks: [
-      { at: 60, size: 5, sides: 1 },
-      { at: 120, size: 15, sides: 1 },
-      { at: 180, size: 60, sides: 1 },
+      { at: 60, size: 8, sides: 1 },
+      { at: 120, size: 20, sides: 1 },
+      { at: 180, size: 40, sides: 1 },
+      { at: 240, size: 80, sides: 1 },
     ],
     floor: 'balcony',
     intro: [
-      'Breakfast is served on the balcony. Defend it until 12:00. The pigeons have been informed.',
+      'Breakfast is served on the balcony. The last flock is expected at 12:00. Once it is gone, the balcony is yours. The pigeons have been informed.',
       'Every clean chair brings a guest, and guests pay. Facing a table they order twice as much. That money buys your defences.',
       'Guests want peace. Left alone they pay more, but pigeons and noisy defences close by annoy them until they leave.',
       'Anything that gets overrun stops working, and an overrun chair sends out more pigeons. Scrub it to win it back.',
@@ -91,22 +95,25 @@ export const LEVELS: Level[] = [
     centre: [9, 6],
     end: 360,
     guests: 14,
-    startMoney: 200,
-    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat'],
+    startMoney: 380,
+    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'janitor'],
     sides: ['north', 'east', 'south', 'west'],
-    trickle: [0.2, 0.32],
+    trickle: [0.07, 0.1],
+    gangs: { every: 14, size: 3, grows: 0.5 },
     special: [{ breed: 'fat', from: 150, share: 0.08 }],
     flocks: [
-      { at: 60, size: 8, sides: 1 },
-      { at: 120, size: 18, sides: 1 },
-      { at: 180, size: 36, sides: 1 },
-      { at: 240, size: 65, sides: 2 },
-      { at: 300, size: 120, sides: 4 },
+      { at: 60, size: 10, sides: 1 },
+      { at: 120, size: 22, sides: 1 },
+      { at: 180, size: 44, sides: 1 },
+      { at: 240, size: 70, sides: 2 },
+      { at: 300, size: 100, sides: 2 },
+      { at: 360, size: 160, sides: 4 },
     ],
     floor: 'roof',
     intro: [
-      'Your balcony is now one small part of the roof terrace. Defend it until 14:00.',
+      'Your balcony is now one small part of the roof terrace. The last flock is expected at 14:00.',
       'New: planters block the way, the view and the noise. Guests behind them have their peace. A cat has moved in as well. It mostly naps.',
+      'New: a janitor cleans for you. He takes a fifth of what you earn and has opinions.',
       'Up here they come from all sides. Some of them have been eating well.',
     ],
     won: 'The roof terrace is yours. Building management is reviewing its opinion of you.',
@@ -123,10 +130,11 @@ export const LEVELS: Level[] = [
     centre: [11, 7],
     end: 420,
     guests: 18,
-    startMoney: 280,
-    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio'],
+    startMoney: 430,
+    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'janitor'],
     sides: ['north', 'east', 'south', 'west'],
-    trickle: [0.2, 0.25],
+    trickle: [0.08, 0.1],
+    gangs: { every: 14, size: 3, grows: 0.45 },
     special: [
       { breed: 'fat', from: 150, share: 0.08 },
       { breed: 'builder', from: 60, share: 0.25 },
@@ -134,10 +142,11 @@ export const LEVELS: Level[] = [
     flocks: [
       { at: 60, size: 8, sides: 1 },
       { at: 120, size: 18, sides: 1 },
-      { at: 180, size: 32, sides: 1 },
+      { at: 180, size: 33, sides: 1 },
       { at: 240, size: 55, sides: 2 },
-      { at: 300, size: 90, sides: 2 },
-      { at: 360, size: 160, sides: 4 },
+      { at: 300, size: 82, sides: 2 },
+      { at: 360, size: 120, sides: 4 },
+      { at: 420, size: 190, sides: 4 },
     ],
     floor: 'courtyard',
     walls: [
@@ -158,7 +167,7 @@ export const LEVELS: Level[] = [
       '################...####',
     ],
     intro: [
-      'Your roof terrace now overlooks the courtyard. Defend it until 15:00. There are four gateways, and nobody has a key.',
+      'Your roof terrace now overlooks the courtyard. The last flock is expected at 15:00. There are four gateways, and nobody has a key.',
       'New: a radio scares a whole crowd at once. Planters can close a gateway for a while.',
       'Some pigeons carry twigs. They take them to anything overrun that used to pay you. Three twigs make a nest, and the eggs hatch after 30 seconds. Scrub early: clearing a nest costs the full price.',
     ],
@@ -177,10 +186,11 @@ export const LEVELS: Level[] = [
     centre: [13, 8],
     end: 480,
     guests: 20,
-    startMoney: 400,
-    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio'],
+    startMoney: 800,
+    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'janitor'],
     sides: ['north', 'east', 'south', 'west'],
-    trickle: [0.2, 0.25],
+    trickle: [0.06, 0.08],
+    gangs: { every: 13, size: 2.2, grows: 0.5 },
     special: [
       { breed: 'fat', from: 60, share: 0.08 },
       { breed: 'builder', from: 60, share: 0.2 },
@@ -193,12 +203,13 @@ export const LEVELS: Level[] = [
     ],
     flocks: [
       { at: 60, size: 8, sides: 1 },
-      { at: 120, size: 18, sides: 1 },
-      { at: 180, size: 32, sides: 1 },
-      { at: 240, size: 50, sides: 2 },
-      { at: 300, size: 75, sides: 2 },
-      { at: 360, size: 110, sides: 2 },
-      { at: 420, size: 200, sides: 4 },
+      { at: 120, size: 17, sides: 1 },
+      { at: 180, size: 28, sides: 1 },
+      { at: 240, size: 45, sides: 2 },
+      { at: 300, size: 64, sides: 2 },
+      { at: 360, size: 90, sides: 2 },
+      { at: 420, size: 122, sides: 4 },
+      { at: 480, size: 220, sides: 4 },
     ],
     floor: 'district',
     walls: [
@@ -221,7 +232,7 @@ export const LEVELS: Level[] = [
       '####...#####...#####...####',
     ],
     intro: [
-      'The courtyard is now one address in the district. Defend it until 16:00.',
+      'The courtyard is now one address in the district. The last flock is expected at 16:00.',
       'New: three cafés have asked for your help. They pay by themselves, and chairs next to them count as seated at a table. If all three are overrun at the same moment, the level is lost.',
     ],
     won: 'The district is yours. Building management has asked whether you also do cities.',
@@ -238,11 +249,12 @@ export const LEVELS: Level[] = [
     centre: [15, 9],
     end: 600,
     guests: 26,
-    startMoney: 600,
-    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'kite', 'parasol'],
+    startMoney: 1200,
+    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'kite', 'parasol', 'janitor'],
     disinfectant: true,
     sides: ['north', 'east', 'south', 'west'],
-    trickle: [0.2, 0.25],
+    trickle: [0.06, 0.08],
+    gangs: { every: 12, size: 2, grows: 0.55 },
     special: [
       { breed: 'fat', from: 30, share: 0.1 },
       { breed: 'builder', from: 60, share: 0.2 },
@@ -258,13 +270,14 @@ export const LEVELS: Level[] = [
     flocks: [
       { at: 60, size: 10, sides: 2 },
       { at: 120, size: 18, sides: 2 },
-      { at: 180, size: 30, sides: 2 },
-      { at: 240, size: 45, sides: 4 },
-      { at: 300, size: 60, sides: 4 },
-      { at: 360, size: 80, sides: 4 },
-      { at: 420, size: 105, sides: 4 },
-      { at: 480, size: 135, sides: 4 },
-      { at: 540, size: 300, sides: 4 },
+      { at: 180, size: 28, sides: 2 },
+      { at: 240, size: 40, sides: 4 },
+      { at: 300, size: 55, sides: 4 },
+      { at: 360, size: 72, sides: 4 },
+      { at: 420, size: 94, sides: 4 },
+      { at: 480, size: 124, sides: 4 },
+      { at: 540, size: 160, sides: 4 },
+      { at: 600, size: 290, sides: 4 },
     ],
     floor: 'city',
     walls: [
@@ -289,7 +302,7 @@ export const LEVELS: Level[] = [
       '###...###..###...###..###...###',
     ],
     intro: [
-      'The district is now one address in the city. Defend it until 18:00. After that, building management will consider the matter closed.',
+      'The district is now one address in the city. The last flock is expected at 18:00. Once it is gone, building management will consider the matter closed.',
       'New: gulls. They fly over everything, straight to your guests, and leave with the food. A parasol hides guests from them, and a kite shaped like a falcon scares them first.',
       'Apart from that there is only everything you know, from all sides at once.',
     ],

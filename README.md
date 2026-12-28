@@ -2,9 +2,11 @@
 
 A small browser game about a breakfast, its furniture, and the pigeons who disagree. Build, clap and hold out. Win, and the camera zooms out: the place you defended becomes one tile of a larger one.
 
-There are five levels: the balcony, the roof terrace, the courtyard, the district and the city. Each ends with a summary and a score.
+There are five levels: the balcony, the roof terrace, the courtyard, the district and the city. Each ends once its last flock is gone, with a summary and a score.
 
-Guests sit on clean chairs and pay, twice as much when the chair faces a table. Pigeons and noisy defences close by spoil their mood, peace and quiet makes them generous. Keys 1 to 9, 0 and P pick items, C claps, S scrubs, X sells, D disinfects, R or the mouse wheel turns, space pauses, M turns the sound off and on, Esc opens the menu.
+Guests sit on clean chairs and pay, twice as much when the chair faces a table. Pigeons and noisy defences close by spoil their mood, peace and quiet makes them generous. Keys 1 to 9, 0, P and J pick items, C claps, S scrubs, X sells, D disinfects, R or the mouse wheel turns, space pauses, F changes the speed, M turns the sound off and on, Esc opens the menu.
+
+Every further item of a kind costs more, and hands that clap all the time get sore. From the second level on a janitor cleans for a fifth of the income. He can be given a voice: see `src/voices/README.md`.
 
 In the city there are also gulls. They fly over every wall and steal food from guests, unless a parasol hides them or a kite is faster.
 

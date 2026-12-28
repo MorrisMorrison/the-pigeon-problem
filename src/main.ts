@@ -1,5 +1,5 @@
 import './style.css';
-import { AT_TABLE, BOTHER, CLAP_EVERY, DISINFECTANT, NOTICE, PAY_EVERY, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
+import { AT_TABLE, BOTHER, DISINFECTANT, JANITOR, NOTICE, PAY_EVERY, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
 import { hint } from './hints';
 import { LEVELS, type Level } from './levels';
 import { finished, load, openLevels, record, save, tally, type Progress, type Store } from './progress';
@@ -8,8 +8,10 @@ import { Menu } from './menu';
 import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
 import { crowd, feeling } from './moods';
 import { score, summary } from './score';
-import { atTable, clap, disinfect, income, isNest, limit, lostCafes, newSiege, nextFlock, payOf, place, scrub, scrubCost, seconds, sell, sellPrice, standing, step, towardsTable, turn, type Building, type Siege } from './sim';
+import { atTable, clap, disinfect, income, isNest, limit, finale, lostCafes, newSiege, nextFlock, payOf, place, price, remaining, scrub, scrubCost, seconds, sell, sellPrice, standing, step, towardsTable, turn, type Building, type Siege } from './sim';
 import { cooing, soundOf, Speaker } from './sound';
+import type { Occasion } from './janitor';
+import { Mouth } from './voices';
 import { sharpScale, ZOOM_SECONDS, zoomCamera } from './zoom';
 
 type Action = 'clap' | 'scrub' | 'sell' | 'turn' | 'disinfect';
@@ -60,9 +62,12 @@ let debt = 0;
 let zoomed = 0;
 let lastTime = 0;
 const menu = new Menu();
+const mouth = new Mouth();
+/** What the janitor of this closet is saying, and since when. */
+let speech: { home: number; text: string; age: number } | null = null;
 
 const ACTIONS: Record<Action, { name: string; key: string; about: string }> = {
-  clap: { name: 'Clap', key: 'C', about: 'Free. Scares every pigeon in the circle, then your hands need a moment. A right-click picks it as well.' },
+  clap: { name: 'Clap', key: 'C', about: 'Free. Scares every pigeon in the circle, then your hands need a moment, and a longer one each time you do it again soon. A right-click picks it as well.' },
   scrub: { name: 'Scrub', key: 'S', about: 'Makes a dirty item clean again. Hold the button to scrub several.' },
   sell: { name: 'Sell', key: 'X', about: 'Gives half the price back.' },
   disinfect: { name: 'Disinfect', key: 'D', about: `Fills one sprinkler with disinfectant. It then cleans a glowing thing in its reach every ${DISINFECTANT.every} seconds, and glowing pigeons hate it. Others mind it a little less than water.` },
@@ -70,7 +75,7 @@ const ACTIONS: Record<Action, { name: string; key: string; about: string }> = {
 };
 /** What the player can do in this level besides building. */
 const actions = (): Action[] => (Object.keys(ACTIONS) as Action[]).filter((id) => id !== 'disinfect' || siege.level.disinfectant);
-const priceOf = (id: Tool): number => (id === 'disinfect' ? DISINFECTANT.cost : isAction(id) ? 0 : SPECS[id].cost);
+const priceOf = (id: Tool): number => (id === 'disinfect' ? DISINFECTANT.cost : isAction(id) ? 0 : price(siege, id));
 const isAction = (id: Tool): id is Action => id in ACTIONS;
 
 function button(label: string, onClick: () => void): HTMLButtonElement {
@@ -112,15 +117,15 @@ function slot(id: Tool, key: string): HTMLButtonElement {
 }
 
 /** Rebuilds the buttons. Only called when a choice changes, so that no click gets lost. */
-/** Ten digits are not enough in the city. */
-const KEYS = '1234567890P';
+/** Digits in the order of the items. Two have a letter, because ten digits are not enough in the city. */
+const keyOf = (id: Buildable): string => ({ parasol: 'P', janitor: 'J' } as Partial<Record<Buildable, string>>)[id] ?? '1234567890'[siege.level.items.indexOf(id)];
 
 function controls(): void {
   peek = null;
   const { items } = siege.level;
   const groups: [string, HTMLButtonElement[]][] = [
-    ['Guests', items.filter((id) => SPECS[id].furniture).map((id) => slot(id, KEYS[items.indexOf(id)]))],
-    ['Defence', items.filter((id) => !SPECS[id].furniture).map((id) => slot(id, KEYS[items.indexOf(id)]))],
+    ['Guests', items.filter((id) => SPECS[id].furniture).map((id) => slot(id, keyOf(id)))],
+    ['Defence', items.filter((id) => !SPECS[id].furniture).map((id) => slot(id, keyOf(id)))],
     ['Actions', actions().map((id) => slot(id, ACTIONS[id].key))],
   ];
   find('tools').replaceChildren(
@@ -134,10 +139,7 @@ function controls(): void {
   );
   find('wave').replaceChildren(
     button(paused ? 'Continue (space)' : 'Pause (space)', togglePause),
-    button(speed === 1 ? 'Double speed' : 'Normal speed', () => {
-      speed = 3 - speed;
-      controls();
-    }),
+    button(`Speed ${speed}x (F)`, faster),
     button(speaker.muted ? 'Sound is off (M)' : 'Sound is on (M)', toggleSound),
     button('Menu (Esc)', showMenu),
   );
@@ -150,6 +152,7 @@ function showMenu(): void {
     menu.hide();
     then();
   };
+  speaker.hush();
   menu.show({
     progress,
     running: phase === 'running',
@@ -167,14 +170,46 @@ function showMenu(): void {
   });
 }
 
+/** The janitor says something, if he feels like it. */
+function say(occasion: Occasion, home: number): void {
+  const remark = mouth.say(occasion, performance.now() / 1000);
+  if (!remark) return;
+  speech = { home, text: remark.text, age: 0 };
+  if (remark.voice) speaker.speak(remark.voice);
+}
+
+/** Puts the speech bubble above his head. */
+function bubble(elapsed: number): void {
+  const el = find('bubble');
+  const janitor = speech && siege.buildings[speech.home]?.janitor;
+  if (speech) speech.age += elapsed;
+  if (!speech || !janitor || phase === 'zoom' || speech.age > 1.5 + speech.text.length * 0.06) {
+    speech = null;
+    el.hidden = true;
+    return;
+  }
+  const { left, top, width, height } = frame(siege.level);
+  el.hidden = false;
+  write('bubble', speech.text);
+  el.style.left = `${((left + janitor.x * TILE) / width) * 100}%`;
+  el.style.top = `${((top + janitor.y * TILE - 9) / height) * 100}%`;
+}
+
 function toggleSound(): void {
   speaker.muted = !speaker.muted;
+  speaker.hush();
   speaker.wake();
   try {
     store?.setItem(MUTED, speaker.muted ? 'yes' : 'no');
   } catch {
     // Then it is forgotten when the page closes.
   }
+  controls();
+}
+
+/** Normal, double, four times, and back to normal. */
+function faster(): void {
+  speed = speed === 4 ? 1 : speed * 2;
   controls();
 }
 
@@ -205,6 +240,8 @@ function prepare(level: Level): void {
   effects = [];
   debt = 0;
   message = '';
+  speech = null;
+  speaker.hush();
   hover = null;
   tool = 'chair';
   turned = null;
@@ -227,7 +264,7 @@ function letter(): void {
   const { level } = siege;
   const carried = progress[level.id - 1];
   const lines = [...level.intro];
-  if (carried) lines.push(`You left it ${percent(carried.clean)} clean, so it pays ${siege.corePay} every 4 seconds.`);
+  if (carried) lines.push(`You left it ${percent(carried.clean)} clean, so it pays ${siege.corePay} every ${PAY_EVERY} seconds.`);
   lines.push('You can build while the game is paused. Closing the page in the middle of a level starts it over.');
   if (note) lines.push(note);
   card(`${level.id}. ${level.name}`, lines, [
@@ -258,6 +295,8 @@ function results(won: boolean): HTMLElement {
 function finish(): void {
   phase = 'over';
   speaker.play(siege.outcome === 'won' ? 'won' : 'lost');
+  const home = siege.buildings.findIndex((b) => b?.janitor);
+  if (home >= 0) say(siege.outcome === 'won' ? 'won' : 'lost', home);
   const { level } = siege;
   const again: [string, () => void] = [siege.outcome === 'won' ? 'Play it again' : 'Try again', () => open(level)];
   if (siege.outcome === 'lost') {
@@ -311,10 +350,13 @@ function clock(): string {
 }
 
 /** Marks every flock of the level on the line of the day. */
+/** Where on the line the last flock is. */
+const FINALE = 0.88;
+
 function timeline(): void {
   const { end, flocks } = siege.level;
   find('line').querySelectorAll('span').forEach((el) => el.remove());
-  for (const { at, size } of flocks) add(find('line'), 'span', String(size)).style.left = `${(at / end) * 100}%`;
+  for (const { at, size } of flocks) add(find('line'), 'span', String(size)).style.left = `${(at / end) * FINALE * 100}%`;
 }
 
 /** Changing only what is different keeps the page quiet. */
@@ -332,8 +374,10 @@ type Row = [label: string, value: string];
 /** What the info panel says about something that could be built or done. */
 function describe(id: Tool): { title: string; about: string; rows: Row[]; tip: string } {
   if (isAction(id)) return { title: ACTIONS[id].name, about: ACTIONS[id].about, rows: priceOf(id) ? [['Price', String(priceOf(id))]] : [], tip: '' };
-  const { name, about, cost, pay, radius, every, hit, turns, noise } = SPECS[id];
-  const rows: Row[] = [['Price', String(cost)]];
+  const { name, about, rise, pay, radius, every, hit, turns, noise } = SPECS[id];
+  const rows: Row[] = [['Price', String(price(siege, id))]];
+  if (rise) rows.push(['Each further one', `+${rise}`]);
+  if (id === 'janitor') rows.push(['Wage', `${percent(JANITOR.wage)} of your income`]);
   if (pay) rows.push(['Pays', `${pay} every ${PAY_EVERY} s`], ['At a table', `${pay * AT_TABLE} every ${PAY_EVERY} s`]);
   if (radius) rows.push(['Reach', `${radius} tiles`]);
   if (hit) rows.push(['Works', `every ${every} s`]);
@@ -363,7 +407,7 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
     if (!atTable(siege, tile, b.facing)) return { title: spec.name, about: 'Turn it towards a table and it pays double.', rows, tip: '' };
   }
   if (b.kind === 'cafe') rows.push(['Pays', `${payOf(siege, tile)} every ${PAY_EVERY} s`]);
-  else if (!b.overrun) rows.push(['Sells for', String(sellPrice(b))]);
+  else if (!b.overrun) rows.push(['Sells for', String(sellPrice(siege, b))]);
   if (b.treated) rows.push(['Disinfectant', 'yes']);
   return { title: spec.name, about: spec.about, rows, tip: '' };
 }
@@ -396,7 +440,7 @@ function status(): void {
     ? wait <= WARNING
       ? `${next.size} from the ${next.sides.length === 4 ? 'whole sky' : next.sides.join(' and ')} in ${wait} s`
       : `next flock in ${wait} s`
-    : `hold out ${Math.max(0, Math.ceil(level.end - now))} s`;
+    : `last flock, ${remaining(siege)} left`;
   const share = Math.max(0, siege.buildings[siege.core]!.hp) / SPECS.core.hp;
   write('money', String(siege.money));
   write('income', `+${income(siege).toFixed(1)}/s`);
@@ -406,18 +450,21 @@ function status(): void {
   write('core', `${level.core} ${Math.ceil(share * 100)}%${siege.cafes.length ? ` · ${open} of ${siege.cafes.length} cafés` : ''}`);
   find('left').style.width = `${share * 100}%`;
   find('left').style.background = colour(share);
-  find('passed').style.width = `calc(${Math.min(1, now / level.end) * 100}% - 2px)`;
+  // The rest of the line belongs to the last flock and fills while it gets smaller.
+  const beaten = finale(siege) ? 1 - Math.min(1, remaining(siege) / level.flocks.at(-1)!.size) : 0;
+  find('passed').style.width = `calc(${(Math.min(1, now / level.end) * FINALE + beaten * (1 - FINALE)) * 100}% - 2px)`;
   find('line').querySelectorAll('span').forEach((el, i) => el.classList.toggle('past', level.flocks[i].at <= now));
 
   const notice = level.notices?.find(({ at }) => at <= now && now < at + NOTICE)?.text;
-  const news = notice ?? (next && wait <= WARNING ? `Building management reports ${next.size} pigeons approaching. Please remain seated.` : 'Building management has nothing to report.');
+  const news = notice ?? (next && wait <= WARNING ? `Building management reports ${next.size} pigeons approaching. Please remain seated.` : finale(siege) ? 'This is the last flock. Nobody else is coming.' : 'Building management has nothing to report.');
   write('message', phase === 'running' ? message || (paused ? 'Paused. You can still build.' : hint(siege) || news) : 'Building management wishes you a pleasant stay.');
   for (const el of find('tools').querySelectorAll<HTMLElement>('.slot')) {
     const id = el.dataset.tool as Tool;
     el.classList.toggle('poor', siege.money < priceOf(id) || (!isAction(id) && standing(siege, id) >= limit(siege, id)));
+    if (!isAction(id) && el.lastElementChild!.textContent !== String(priceOf(id))) el.lastElementChild!.textContent = String(priceOf(id));
     if (id !== 'clap') continue;
     const left = (siege.clapReady - siege.tick) / TPS;
-    const text = left > 0 ? `${Math.min(CLAP_EVERY, left).toFixed(1)} s` : 'ready';
+    const text = left > 0 ? `${left.toFixed(1)} s` : 'ready';
     if (el.lastElementChild!.textContent !== text) el.lastElementChild!.textContent = text;
   }
   info();
@@ -519,11 +566,15 @@ window.addEventListener('keydown', (event) => {
   }
   const key = event.key.toUpperCase();
   if (key === 'R' && rotate(1)) return;
+  if (key === 'F') {
+    if (!event.repeat) faster();
+    return;
+  }
   if (key === 'M') {
     if (!event.repeat) toggleSound();
     return;
   }
-  const chosen = siege.level.items[KEYS.indexOf(key)] ?? actions().find((id) => ACTIONS[id].key === key);
+  const chosen = siege.level.items.find((id) => keyOf(id) === key) ?? actions().find((id) => ACTIONS[id].key === key);
   if (chosen) pick(chosen);
 });
 document.addEventListener('visibilitychange', () => {
@@ -565,6 +616,7 @@ function loop(time: number): void {
       step(siege);
     }
     if (nextFlock(siege) !== next) speaker.play('flock');
+    for (const effect of siege.effects) if (effect.type === 'say') say(effect.occasion, effect.home);
     if (Math.random() < cooing(siege.pigeons.length) * elapsed) speaker.play('coo');
     for (const effect of siege.effects) {
       const sound = soundOf(effect);
@@ -588,6 +640,7 @@ function loop(time: number): void {
     draw(ctx, { siege, effects, hover: phase === 'running' ? hover : null, tool, facing: facing(), warning, time: time / 1000, before });
   }
   status();
+  bubble(paused ? 0 : elapsed);
   requestAnimationFrame(loop);
 }
 

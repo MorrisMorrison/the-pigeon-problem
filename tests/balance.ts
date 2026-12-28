@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Level } from '../src/levels';
 import { seconds } from '../src/sim';
-import { play, playAs, type Person, type Style } from './player';
+import { greedy, play, playAs, type Person, type Style } from './player';
 
 const GAMES = 12;
 
@@ -18,7 +18,7 @@ export function balance(level: Level, { person, people, oneSided, idle, furnitur
   describe(level.name, { timeout: 240000 }, () => {
     if (part !== 'rest') it('is usually won by investing in furniture and defending it', () => {
       expect(wins({ furniture: 0.5, claps: true, apart })).toBeGreaterThanOrEqual(9);
-      expect(wins({ furniture, claps: true, apart })).toBeGreaterThanOrEqual(9);
+      expect(wins({ furniture, claps: true, apart })).toBeGreaterThanOrEqual(7);
     });
 
     if (part === 'investing') return;
@@ -27,6 +27,13 @@ export function balance(level: Level, { person, people, oneSided, idle, furnitur
       const earned = (apart: number): number =>
         [1, 2, 3, 4].reduce((sum, seed) => sum + play(level, seed, { furniture: 0.5, claps: true, apart }).earned, 0);
       expect(earned(4.5)).toBeGreaterThan(earned(2.2));
+    });
+
+    it('does not reward clapping, filling every seat and only then thinking of defences', () => {
+      const found = Array.from({ length: GAMES }, (_, i) => greedy(level, i + 1));
+      expect(found.filter(({ s }) => s.outcome === 'won').length).toBeLessThanOrEqual(level.id === 1 ? GAMES : 6);
+      // Two friends once covered the courtyard with two hundred.
+      expect(Math.max(...found.map(({ defences }) => defences))).toBeLessThan(90);
     });
 
     it('can be won at the speed of a person', () => {

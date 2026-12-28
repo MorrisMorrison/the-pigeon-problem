@@ -124,6 +124,17 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 - **Level 5** is a park between towers. By now the player is expected to keep guests and defences apart. It is lost if the district is overrun. It adds **gulls**: they fly over everything to the closest guest, take the food, which costs that guest 40% of their mood, and leave. Without a guest in reach they behave like pigeons. A **parasol** (35) hides guests within 1.6 tiles from them. A **kite** (120, at most two) is silent, reaches 6 tiles and goes for gulls first.
 - After level 5 the game is finished, with a closing letter that lists the best score of every level and their sum. It can be read again from the start card and the menu. All levels stay replayable.
 
+### Changes after the first public version (2026-12-28)
+
+These replace what the sections above say.
+
+- Guests pay every 5 seconds. Every further chair, table, strip, owl, sprinkler and parasol costs more than the one before.
+- Clapping makes hands sore: every clap adds a second to the wait, up to 8, and one second is recovered in about 8.
+- Between flocks small groups arrive together and unannounced, larger over time. There are fewer single pigeons.
+- A level ends with its last flock, the largest. From then on nobody else comes, and the level is won once all of them are gone.
+- **Janitor** (120, from level 2, two from level 4): walks to what is overrun, glowing or less than 60% clean and cleans it for free. After six things he takes a break of 15 seconds in his closet. Every 10 seconds he gets 20% of what was earned. His remarks are in `src/voices.ts`, recordings go into `src/voices/`.
+- Balance is also tested with a greedy player who claps, fills every seat and only then builds defences. This one may win at most half of the games from level 2 on.
+
 ### Main menu
 
 The game starts with a menu: continue, how to play, sound, and all five levels with their best scores. Esc or a button opens it at any time except during the zoom, and the game waits behind it.

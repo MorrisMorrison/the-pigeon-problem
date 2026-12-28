@@ -1,7 +1,7 @@
 export const TPS = 20;
 
 /** The core is what the level is about: breakfast first, later the place defended before. */
-export type Kind = 'core' | 'cafe' | 'chair' | 'table' | 'strips' | 'owl' | 'sprinkler' | 'hose' | 'planter' | 'cat' | 'radio' | 'kite' | 'parasol';
+export type Kind = 'core' | 'cafe' | 'chair' | 'table' | 'strips' | 'owl' | 'sprinkler' | 'hose' | 'planter' | 'cat' | 'radio' | 'kite' | 'parasol' | 'janitor';
 export type Buildable = Exclude<Kind, 'core' | 'cafe'>;
 export type Side = 'north' | 'east' | 'south' | 'west';
 
@@ -30,27 +30,30 @@ export interface Spec {
   every: number;
   /** How much of their mood guests nearby lose each time it works. */
   noise: number;
+  /** Every one that already stands makes the next one this much more expensive. */
+  rise: number;
   /** At most this many times the number of the level may stand at once. 0 means as many as there is money for. */
   most: number;
 }
 
-const plain = { furniture: false, turns: false, pay: 0, radius: 0, hit: 0, every: 0, noise: 0, most: 0 };
+const plain = { furniture: false, turns: false, pay: 0, radius: 0, hit: 0, every: 0, noise: 0, rise: 0, most: 0 };
 
 export const SPECS: Record<Kind, Spec> = {
   core: { ...plain, name: 'Core', about: '', cost: 0, hp: 200, pay: 4 },
   /** Stands there from the start. The price only decides what scrubbing costs. */
   cafe: { ...plain, name: 'Café', about: 'Pays by itself, sends out guests and counts as a table for chairs next to it. If all cafés are overrun at once, the level is lost.', cost: 150, hp: 120, pay: 6, furniture: true },
-  chair: { ...plain, name: 'Chair', about: 'A guest sits down and pays. Facing a table, they order twice as much. In peace and quiet they get generous.', cost: 30, hp: 40, pay: 2, furniture: true, turns: true },
-  table: { ...plain, name: 'Table', about: 'Pays nothing by itself, but doubles every chair that faces it.', cost: 30, hp: 60, furniture: true },
-  strips: { ...plain, name: 'Strips', about: 'Flutter in the wind. Pigeons close by walk at half speed.', cost: 20, hp: 40, radius: 2.5 },
-  owl: { ...plain, name: 'Plastic owl', about: 'Stares. Unsettles every pigeon close by, all the time.', cost: 45, hp: 60, radius: 1.9, hit: 3, every: 0.5 },
-  sprinkler: { ...plain, name: 'Sprinkler', about: 'Long range, but only one pigeon at a time.', cost: 50, hp: 45, radius: 4, hit: 5, every: 0.5, noise: 0.05 },
+  chair: { ...plain, name: 'Chair', about: 'A guest sits down and pays. Facing a table, they order twice as much. In peace and quiet they get generous.', cost: 30, rise: 4, hp: 40, pay: 2, furniture: true, turns: true },
+  table: { ...plain, name: 'Table', about: 'Pays nothing by itself, but doubles every chair that faces it.', cost: 30, rise: 4, hp: 60, furniture: true },
+  strips: { ...plain, name: 'Strips', about: 'Flutter in the wind. Pigeons close by walk at half speed.', cost: 20, rise: 2, hp: 40, radius: 2.5 },
+  owl: { ...plain, name: 'Plastic owl', about: 'Stares. Unsettles every pigeon close by, all the time.', cost: 45, rise: 3, hp: 60, radius: 1.9, hit: 3, every: 0.5 },
+  sprinkler: { ...plain, name: 'Sprinkler', about: 'Long range, but only one pigeon at a time.', cost: 50, rise: 3, hp: 45, radius: 4, hit: 5, every: 0.5, noise: 0.05 },
   hose: { ...plain, name: 'Garden hose', about: 'Sprays everyone in a straight line. Turn it towards the crowd.', cost: 80, hp: 50, radius: 5, hit: 8, every: 0.6, turns: true, noise: 0.08, most: 2 },
   planter: { ...plain, name: 'Planter', about: 'Blocks the way, the view and the noise. Pigeons walk around it, and guests behind it have their peace.', cost: 8, hp: 100 },
   cat: { ...plain, name: 'Cat', about: 'Naps, then leaps into the thickest crowd, scares up to six pigeons there and naps again.', cost: 110, hp: 60, radius: 5, hit: 15, every: 5, noise: 0.1, most: 1 },
   radio: { ...plain, name: 'Radio', about: 'Scares a whole crowd at once with the shipping forecast.', cost: 170, hp: 60, radius: 3, hit: 8, every: 2.5, noise: 0.24, most: 1 },
   kite: { ...plain, name: 'Kite', about: 'Looks like a falcon from below. Silent, reaches far, and goes for gulls first.', cost: 120, hp: 50, radius: 6, hit: 12, every: 1, most: 2 },
-  parasol: { ...plain, name: 'Parasol', about: 'Guests close to it keep their food. Gulls cannot see what is underneath.', cost: 35, hp: 60, radius: 1.6, furniture: true },
+  parasol: { ...plain, name: 'Parasol', about: 'Guests close to it keep their food. Gulls cannot see what is underneath.', cost: 35, rise: 5, hp: 60, radius: 1.6, furniture: true },
+  janitor: { ...plain, name: 'Janitor', about: 'Walks around and cleans what is dirty, free of charge. Takes a share of everything you earn, and breaks in his closet.', cost: 120, hp: 60, most: 0.5 },
 };
 
 /** Pigeons near strips walk this much slower. */
@@ -82,7 +85,7 @@ export const SULK = 15;
 export const GUEST_WALK = 2.5;
 export const GUEST_FLEE = 4;
 
-export const PAY_EVERY = 4;
+export const PAY_EVERY = 5;
 /** What a perfectly clean earlier place adds to the pay of the core. */
 export const CLEAN_BONUS = 4;
 
@@ -137,7 +140,12 @@ export const SELL_SHARE = 0.5;
 
 export const CLAP_RADIUS = 1.8;
 export const CLAP_HIT = 10;
+/** Seconds between claps. Every clap makes hands sorer and adds a second, up to a limit. They recover slowly. */
 export const CLAP_EVERY = 2;
+export const SORE = { most: 8, recovers: 0.12 };
+
+/** Things he cleans are dirtier than `notices`. Times in seconds, stamina in things cleaned before a break, wage as a share of the income. */
+export const JANITOR = { wage: 0.2, payday: 10, walk: 2, notices: 0.6, sweeps: 1.5, overrun: 3, nest: 6, stamina: 6, pause: 15 };
 
 /** The first single pigeon does not come earlier than this. */
 export const FIRST_PIGEON = 4;

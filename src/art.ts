@@ -64,6 +64,10 @@ export const LOCAL = {
   gullB: ['......kk......', '.kkk.kwwk.kkk.', 'kvwwkwwwwkwwvk', '.kvwwwwwwwwYY.', '..kkwwwwwkk...', '....kkkkk.....', '..............'],
   kite: ['.......kk.......', '......kbbk......', '.....kbnnbk.....', '.kkkkbnnnnbkkkk.', 'kbbbbnnkknnbbbbk', '.kkbnnnnnnnnbkk.', '...kkbnnnnbkk...', '.....kbnnbk.....', '......kbbk......', '.......kk.......', '.......r........', '........r.......', '.......k........', '......kkk.......'],
   parasol: ['.......k........', '....kkkkkkk.....', '..kkrrwwwrrkk...', '.krrrwwwwwrrrk..', 'kwrrrwwwwwrrrwk.', 'kwwkkkkkkkkkwwk.', '.kk....k....kk..', '.......k........', '.......k........', '.......k........', '.......k........', '.......k........', '.....kkkkk......'],
+  // His closet: a narrow door, a bucket and a broom.
+  janitor: ['kkkkkkkkkk......', 'kbbbbbbbbk..kk..', 'kbnnnnnnbk..kn..', 'kbnkkkknbk..kn..', 'kbnkwwknbk..kn..', 'kbnkkkknbk..kn..', 'kbnnnnnnbk..kn..', 'kbnnnnnybk..kn..', 'kbnnnnnnbk.kknk.', 'kbnnnnnnbkkyyyyk', 'kbnnnnnnbkkyYyYk', 'kbbbbbbbbkkYyYyk', 'kkkkkkkkkk.kkkk.'],
+  broom: ['..k', '..n', '..n', '..n', '..n', '..n', '.kn', 'kyy', 'kyY', 'kYy'],
+  cup: ['kkkk.', 'kwwkk', 'kwwkk', 'kkkk.'],
   hose: ['...kkkkkkk...', '..keeeeeeek..', '.keekkkkkeek.', '.kek.....kek.', '.kek.....kek.', '.keekkkkkeek.', '..keeeeeeek..', '...kkkkkkk...', '..kk.....kk..'],
   cushion: ['.kkkkkkkkkkkk.', 'krrrrrrrrrrrrk', 'krrRrrrrrRrrrk', '.kkkkkkkkkkkk.'],
   catNap: ['..k..k........', '.kckkck.......', '.kccccck......', '.kkcckck..kk..', '.kcoocckkkkCk.', '..kccccccccCCk', '..kcCccCccCcck', '..kccccccccck.'],

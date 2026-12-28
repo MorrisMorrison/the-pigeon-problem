@@ -15,6 +15,6 @@ export function hint(s: Siege): string {
   const next = nextFlock(s);
   const defences = count('sprinkler', 'owl', 'hose', 'strips');
   if (defences === 0 && next && next.at - seconds(s) < 40) return 'A whole flock is coming from below. A sprinkler would help.';
-  if (defences < 4 && next === s.flocks.at(-1)) return 'The last flock is the largest. Have at least four defences by then.';
+  if (defences < 4 && next === s.flocks.at(-1)) return 'The last flock is the largest, and the level ends with it. Have at least four defences by then.';
   return '';
 }

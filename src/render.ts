@@ -7,7 +7,7 @@ import { AHEAD, BOTHER, CLAP_RADIUS, HATCH, JET, SPECS, TPS, type Buildable, typ
 import { gate, isWall, type Level } from './levels';
 import { feeling, type Feeling } from './moods';
 import type { Item } from './progress';
-import { isHatched, isNest, type Building, type Effect, type Siege } from './sim';
+import { isHatched, isNest, price, type Building, type Effect, type Siege } from './sim';
 import { roof } from './roof';
 import { speck, TILE, type Ctx } from './scenery';
 import { DAY, SPRITES } from './sprites';
@@ -131,6 +131,9 @@ function seatedGuest(ctx: Ctx, x: number, y: number, facing: Facing, look: numbe
     sprite(ctx, 'chairBack', x, y);
   } else sprite(ctx, 'guestSide', x + (facing === 2 ? -1 : 1), y - 1, facing === 2, 1, clothes);
 }
+
+/** The janitor: grey hair, blue overalls. */
+const OVERALLS: Colours = { ...OUTFITS[0], h: '#b9b9c4', u: '#4f7fb0', U: '#3c6590' };
 
 const FACES: Record<Feeling, [colour: string, dots: [number, number][]]> = {
   happy: ['#7fe0a0', [[2, 2], [4, 2], [1, 4], [5, 4], [2, 5], [3, 5], [4, 5]]],
@@ -292,7 +295,7 @@ function line(ctx: Ctx, x0: number, y0: number, x1: number, y1: number, colour: 
 
 /** Digits of 3 by 5 pixels, row by row. */
 const GLYPHS: Record<string, string> = {
-  '+': '....#.###.#....', 0: '####.##.##.####', 1: '.#.##..#..#.###', 2: '###..#####..###', 3: '###..####..####', 4: '#.##.####..#..#',
+  '+': '....#.###.#....', '-': '......###......', 0: '####.##.##.####', 1: '.#.##..#..#.###', 2: '###..#####..###', 3: '###..####..####', 4: '#.##.####..#..#',
   5: '####..###..####', 6: '####..####.####', 7: '###..#..#.#..#.', 8: '####.#####.####', 9: '####.####..####',
 };
 
@@ -394,6 +397,16 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     }
   }
 
+  for (const b of siege.buildings) {
+    if (!b?.janitor) continue;
+    const { x, y, left: west, mood } = b.janitor;
+    const [px, py] = [Math.round(x * TILE), Math.round(y * TILE) + 6];
+    const walks = mood === 'walking' || mood === 'returning';
+    sprite(ctx, walks && Math.floor(siege.tick / 4) % 2 ? 'guestA' : 'guestB', px, py, west, 1, OVERALLS);
+    if (mood === 'break') sprite(ctx, 'cup', px + 5, py - 3);
+    else sprite(ctx, 'broom', px + (west ? -6 : 6) + (mood === 'sweeping' ? (Math.floor(siege.tick / 4) % 3) - 1 : 0), py + 1, west);
+  }
+
   siege.buildings.forEach((b, i) => {
     if (!b?.cat || b.cat.mood === 'nap') return;
     const { x, y, toX, mood } = b.cat;
@@ -407,6 +420,9 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
       const x = (effect.tile % cols) * TILE + TILE / 2;
       const y = Math.floor(effect.tile / cols) * TILE - 5 - age * 8;
       number(ctx, `+${effect.amount}`, x, y, '#ffe08a');
+    } else if (effect.type === 'wage') {
+      ctx.globalAlpha = Math.min(1, Math.max(0, (1.2 - age) / 0.3));
+      number(ctx, `-${effect.amount}`, Math.round(effect.x * TILE), Math.round(effect.y * TILE) - 10 - age * 8, '#ff9a86');
     } else if (effect.type === 'water' && age < 0.15) {
       line(ctx, (effect.tile % cols) * TILE + 8, Math.floor(effect.tile / cols) * TILE + 5, effect.x * TILE, effect.y * TILE, siege.buildings[effect.tile]?.treated ? GLOW : '#bfe8ff');
     } else if (effect.type === 'clean' && age < 0.5) {
@@ -463,7 +479,7 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     return;
   }
   if (tool !== 'scrub' && tool !== 'sell' && tool !== 'turn' && tool !== 'disinfect' && !there && !isWall(siege.level, hover.tile)) {
-    ctx.globalAlpha = siege.money >= SPECS[tool].cost ? 0.7 : 0.25;
+    ctx.globalAlpha = siege.money >= price(siege, tool) ? 0.7 : 0.25;
     item(ctx, tool, x * TILE + 8, y * TILE + 15, facing);
     if (tool === 'cat') sprite(ctx, 'catNap', x * TILE + 8, y * TILE + 13);
     ctx.globalAlpha = 1;

@@ -13,8 +13,9 @@ it.each(LEVELS)('$name makes sense', (level) => {
   expect(level.items).toContain('chair');
   const times = level.flocks.map((f) => f.at);
   expect(times).toEqual([...times].sort((a, b) => a - b));
-  // The last flock needs time to arrive and matter.
-  expect(times.at(-1)!).toBeLessThanOrEqual(level.end - 45);
+  // The level ends with its last flock, which is the largest.
+  expect(times.at(-1)!).toBe(level.end);
+  expect(Math.max(...level.flocks.map((f) => f.size))).toBe(level.flocks.at(-1)!.size);
   for (const flock of level.flocks) expect(flock.sides).toBeLessThanOrEqual(level.sides.length);
   for (const side of level.sides) expect(gate(level, side).length).toBeGreaterThan(0);
 });

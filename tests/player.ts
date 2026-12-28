@@ -2,7 +2,7 @@ import { SPECS, TPS, type Buildable, type Facing } from '../src/data';
 import { isWall, type Level } from '../src/levels';
 import { shaded } from '../src/moods';
 import { createRng } from '../src/rng';
-import { ahead, clap, disinfect, limit, newSiege, nextFlock, place, scrub, scrubCost, seconds, standing, step, type Siege } from '../src/sim';
+import { ahead, clap, disinfect, income, limit, newSiege, nextFlock, place, price, scrub, scrubCost, seconds, standing, step, type Siege } from '../src/sim';
 
 export interface Style {
   /** Share of all spending that goes into furniture. */
@@ -38,6 +38,12 @@ export const EXPERIENCED: Person = { ...ORDINARY, most: 40, ring: [4, 6.5], cosy
 
 const DIR = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] } as const;
 const FACINGS: Facing[] = [0, 1, 2, 3];
+
+/** Returns what it cost, or 0 if it did not work. */
+function buy(s: Siege, kind: Buildable, tile: number, facing?: Facing): number {
+  const cost = price(s, kind);
+  return place(s, kind, tile, facing) === null ? cost : 0;
+}
 
 /** What a player looks at when choosing a place. */
 class Ground {
@@ -82,6 +88,10 @@ class Ground {
     const table = choose(tiles.filter((t) => this.free(t) && this.far(t) <= reach && this.around(t).filter(this.free).length >= Math.min(3, chairs + 1)));
     return table === undefined ? undefined : ['table', table];
   }
+  /** The closest free tile that is at least this far from the middle. */
+  nearest(apart: number): number | undefined {
+    return this.s.buildings.map((_, t) => t).filter((t) => this.free(t) && this.far(t) >= apart).sort((a, b) => this.far(a) - this.far(b))[0];
+  }
   /** Towards the edge the next flock comes from, or away from the middle. */
   outwards(t: number): Facing {
     const { cols, centre } = this.s.level;
@@ -108,6 +118,11 @@ export function playAs({ pace, miss, chairs, most, ring, cosy }: Person, level: 
       scrub(s, dirty);
       return;
     }
+    // Somebody to clean up, once the place earns something.
+    if (level.items.includes('janitor') && income(s) >= 5 && standing(s, 'janitor') < limit(s, 'janitor')) {
+      const closet = ground.nearest(1.5);
+      if (closet !== undefined && place(s, 'janitor', closet) === null) return;
+    }
     const glowing = ground.glowing();
     if (glowing >= 0) {
       scrub(s, glowing);
@@ -121,7 +136,7 @@ export function playAs({ pace, miss, chairs, most, ring, cosy }: Person, level: 
     // A table with two chairs first, then as much for defences as for furniture.
     if (nice < 100 || nice <= defended) {
       const wish = ground.furniture(chairs, any, cosy);
-      if (wish && place(s, ...wish) === null) nice += SPECS[wish[0]].cost;
+      if (wish) nice += buy(s, ...wish);
       // Once the middle is full of furniture, the rest of the money goes into defences.
       if (wish) return;
     }
@@ -129,11 +144,12 @@ export function playAs({ pace, miss, chairs, most, ring, cosy }: Person, level: 
     while (standing(s, defences[0]) >= limit(s, defences[0])) defences.push(defences.shift()!);
     const kind = defences[0];
     const tile = any(s.buildings.map((_, t) => t).filter((t) => ground.free(t) && ground.away(t) >= ring[0] && ground.away(t) <= ring[1]));
-    if (tile === undefined || place(s, kind, tile, ground.outwards(tile)) !== null) return;
-    defended += SPECS[kind].cost;
+    const paid = tile === undefined ? 0 : buy(s, kind, tile, ground.outwards(tile));
+    if (!paid) return;
+    defended += paid;
     defences.push(defences.shift()!);
   };
-  while (s.outcome === 'playing') {
+  while (s.outcome === 'playing' && seconds(s) < level.end + 300) {
     if (s.tick > 0 && s.tick % (pace * TPS) === 0) act();
     step(s);
     s.effects.length = 0;
@@ -168,11 +184,10 @@ export function play(level: Level, seed: number, style: Style, until = Infinity)
       const nice = spentNice < style.furniture * (spentAll + 1);
       if (style.builds !== false && nice) {
         const next = ground.furniture(3, nearest);
-        if (next && place(s, ...next) === null) {
-          spentAll += SPECS[next[0]].cost;
-          spentNice += SPECS[next[0]].cost;
-        }
-      } else if (style.builds !== false && s.money >= SPECS[defences[wish % defences.length]].cost) {
+        const paid = next ? buy(s, ...next) : 0;
+        spentAll += paid;
+        spentNice += paid;
+      } else if (style.builds !== false && s.money >= price(s, defences[wish % defences.length])) {
         const kind = defences[wish % defences.length];
         const side = nextFlock(s)?.sides[0];
         const [sx, sy] = side ? DIR[side] : [0, 0];
@@ -180,8 +195,7 @@ export function play(level: Level, seed: number, style: Style, until = Infinity)
           wish % 2 === 0 || ((t % cols) - centre[0]) * sx + (Math.floor(t / cols) - centre[1]) * sy > 0.7 * ground.far(t);
         const spot = nearest(s.buildings.map((_, t) => t).filter((t) => ground.free(t) && ground.far(t) >= (style.apart ?? 2.2) && facing(t)));
         if (spot !== undefined) {
-          place(s, kind, spot);
-          spentAll += SPECS[kind].cost;
+          spentAll += buy(s, kind, spot);
           wish++;
         }
       }
@@ -190,4 +204,49 @@ export function play(level: Level, seed: number, style: Style, until = Infinity)
     s.effects.length = 0;
   }
   return s;
+}
+
+/** What greedy players leave behind: the finished game, and how their wealth grew. */
+export interface Greed {
+  s: Siege;
+  /** Most defences standing at once. */
+  defences: number;
+  /** Seconds until every guest who could come has a seat. */
+  seated: number;
+}
+
+/**
+ * How two friends broke the first public version: clap where it hurts the most, as often as possible,
+ * put everything into guests, and once all of them sit, cover the map with sprinklers.
+ */
+export function greedy(level: Level, seed: number): Greed {
+  const s = newSiege(level, seed);
+  const ground = new Ground(s);
+  const nearest = (tiles: number[]): number | undefined => tiles.sort((a, b) => ground.far(a) - ground.far(b))[0];
+  const chairs = (): number => s.buildings.filter((b) => b?.kind === 'chair').length;
+  let defences = 0;
+  let seated = Infinity;
+  while (s.outcome === 'playing' && seconds(s) < level.end + 300) {
+    if (s.tick % 5 === 0) {
+      const close = s.pigeons.filter((p) => !p.fleeing && p.x > 0 && p.y > 0 && p.x < level.cols && p.y < level.rows).sort((a, b) => Number(b.soiling) - Number(a.soiling)).slice(0, 40);
+      const crowd = (p: { x: number; y: number }): number => close.filter((q) => Math.hypot(p.x - q.x, p.y - q.y) <= 1.8).length;
+      const best = close.sort((a, b) => crowd(b) - crowd(a))[0];
+      if (best && (best.soiling || crowd(best) > 2)) clap(s, best.x, best.y);
+      const dirty = s.buildings.findIndex((b, i) => b && i !== s.core && b.kind !== 'planter' && b.hp < SPECS[b.kind].hp * 0.5 && s.money >= scrubCost(b));
+      if (dirty >= 0) scrub(s, dirty);
+      if (chairs() < level.guests) {
+        const wish = ground.furniture(3, nearest);
+        if (wish) place(s, ...wish);
+      } else {
+        seated = Math.min(seated, seconds(s));
+        const free = s.buildings.map((_, t) => t).filter((t) => ground.free(t) && ground.away(t) >= 4.2);
+        const spot = nearest(free);
+        if (spot !== undefined) place(s, 'sprinkler', spot);
+      }
+      defences = Math.max(defences, standing(s, 'sprinkler'));
+    }
+    step(s);
+    s.effects.length = 0;
+  }
+  return { s, defences, seated };
 }

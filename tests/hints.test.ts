@@ -22,7 +22,7 @@ it('explains chair, clap, sprinkler, scrubbing and the last flock when they matt
   s.buildings[0]!.overrun = true;
   expect(hint(s)).toMatch(/Scrub/);
   s.buildings[0]!.overrun = false;
-  s.tick = 130 * TPS;
+  s.tick = 190 * TPS;
   expect(hint(s)).toMatch(/four defences/);
   place(s, 'sprinkler', 2);
   place(s, 'strips', 3);
