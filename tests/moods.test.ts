@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOTHER, MOOD, PAY_EVERY, SULK, TPS } from '../src/data';
+import { SPECS, BOTHER, MOOD, PAY_EVERY, SULK, TPS } from '../src/data';
 import { LEVELS } from '../src/levels';
 import { crowd, feeling, noise, satisfaction, shaded, sheltered } from '../src/moods';
 import { clap, newSiege, payOf, place, scrub, step, type Siege } from '../src/sim';
@@ -107,6 +107,8 @@ it('keeps a guest who is seated while the chair is scrubbed', () => {
   const { s, chair } = visit();
   s.buildings[chair]!.hp = 30;
   expect(scrub(s, chair)).toBeNull();
+  for (let i = 0; i < 40; i++) step(s);
+  expect(s.buildings[chair]!.hp).toBe(SPECS.chair.hp);
   expect(payOf(s, chair)).toBeGreaterThan(0);
 });
 

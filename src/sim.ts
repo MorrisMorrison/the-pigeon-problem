@@ -95,6 +95,9 @@ export interface Siege {
   served: number;
   overruns: number;
   scrubs: number;
+  /** What the player wants scrubbed, in this order, what was paid for it, and the steps spent on the first one. */
+  brush: { tile: number; cost: number }[];
+  brushed: number;
   /** Things the janitor cleaned, and what he got for it. */
   swept: number;
   wages: number;
@@ -150,7 +153,7 @@ export function newSiege(level: Level, seed: number, cleanliness = 0): Siege {
   return {
     level, core, cafes, corePay: SPECS.core.pay + Math.round(D.CLEAN_BONUS * cleanliness),
     tick: 0, money: level.startMoney, buildings, pigeons: [], guests: [], guestCount: 0, outcome: 'playing', clapReady: 0, sore: 0, scared: 0, claps: 0,
-    earned: 0, served: 0, overruns: 0, scrubs: 0, swept: 0, wages: 0, fame: D.FAME.start, joys: 0, visits: 0, noises: [],
+    earned: 0, served: 0, overruns: 0, scrubs: 0, brush: [], brushed: 0, swept: 0, wages: 0, fame: D.FAME.start, joys: 0, visits: 0, noises: [],
     dirt: new Uint8Array(buildings.length), flocks, effects: [], rng, spawnDebt: 0, flow: null,
   };
 }
@@ -245,11 +248,24 @@ export function turn(s: Siege, tile: number, by: 1 | -1 = 1): string | null {
   return null;
 }
 
+export const toScrub = (s: Siege, tile: number): boolean => s.brush.some((x) => x.tile === tile);
+
+/** Seconds it takes to scrub this tile. */
+export function scrubTime(b: Building | null): number {
+  if (!b) return D.SCRUB.ground;
+  return (isNest(b) ? D.SCRUB.nest : b.overrun ? D.SCRUB.overrun : D.SCRUB.item) + (b.glows ? D.SCRUB.glowing : 0);
+}
+
+/** This tile and its neighbours: the ground is cleaned one brush wide. */
+const brushWide = (s: Siege, tile: number): number[] => [tile, ...FACINGS.map((f) => ahead(s.level, tile, f))].filter((t) => t >= 0);
+
+/** Pays for it and puts it on the list. There is only one brush, so everything else has to wait. */
 export function scrub(s: Siege, tile: number): string | null {
   const b = s.buildings[tile];
+  if (toScrub(s, tile)) return 'Already on the list. There is only one brush.';
   if (!b) {
-    if (!wipe(s, tile)) return 'Nothing to scrub here.';
-    s.scrubs++;
+    if (!brushWide(s, tile).some((t) => s.dirt[t] > 0)) return 'Nothing to scrub here.';
+    s.brush.push({ tile, cost: 0 });
     return null;
   }
   if (b.kind === 'core') return `${s.level.core} recovers by itself once it is left alone.`;
@@ -257,16 +273,37 @@ export function scrub(s: Siege, tile: number): string | null {
   const cost = scrubCost(b);
   if (s.money < cost) return `Not enough money. Scrubbing this costs ${cost}.`;
   s.money -= cost;
-  s.scrubs++;
-  sweepUp(s, tile);
+  // Furniture and defences come before the ground, but nothing is left half done.
+  const ground = s.brush.findIndex((x, i) => i > 0 && !s.buildings[x.tile]);
+  s.brush.splice(ground < 0 ? s.brush.length : ground, 0, { tile, cost });
   return null;
+}
+
+/** Works on the list. What somebody else has cleaned meanwhile, or what is gone, costs nothing. */
+function brush(s: Siege): void {
+  while (s.brush.length > 0) {
+    const { tile, cost } = s.brush[0];
+    const b = s.buildings[tile];
+    const ground = cost === 0;
+    const needed = ground ? !b && brushWide(s, tile).some((t) => s.dirt[t] > 0) : b !== null && b.hp < SPECS[b.kind].hp;
+    if (needed && ++s.brushed < scrubTime(b) * TPS) return;
+    if (!needed) s.money += cost;
+    else {
+      if (ground) wipe(s, tile);
+      else sweepUp(s, tile);
+      s.scrubs++;
+    }
+    s.brush.shift();
+    s.brushed = 0;
+    if (needed) return;
+  }
 }
 
 /** Cleans the ground, one brush wide: this tile and its neighbours. False if it was clean. */
 export function wipe(s: Siege, tile: number): boolean {
   let any = false;
-  for (const t of [tile, ...FACINGS.map((f) => ahead(s.level, tile, f))]) {
-    if (t < 0 || s.dirt[t] === 0) continue;
+  for (const t of brushWide(s, tile)) {
+    if (s.dirt[t] === 0) continue;
     s.dirt[t] = 0;
     any = true;
   }
@@ -303,6 +340,7 @@ export function sell(s: Siege, tile: number): string | null {
   if (!b) return 'Nothing to sell here.';
   if (b.kind === 'core' || s.cafes.includes(tile)) return 'This is not for sale.';
   if (b.overrun) return 'Nobody buys it in this state. Scrub it first.';
+  if (toScrub(s, tile)) return 'It is about to be scrubbed.';
   s.money += sellPrice(s, b);
   s.buildings[tile] = null;
   s.flow = null;
@@ -674,6 +712,7 @@ export function step(s: Siege): void {
     }
     work(s, b, tile);
   });
+  brush(s);
   feel(s);
   moveGuests(s);
   const core = s.buildings[s.core]!;

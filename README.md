@@ -6,7 +6,7 @@ There are five levels: the balcony, the roof terrace, the courtyard, the distric
 
 Guests sit on clean chairs and pay, twice as much when the chair faces a table. Pigeons and noisy defences close by spoil their mood, peace and quiet makes them generous. In the district and the city there are cafés instead of chairs: each seats four, and parking lots bring the guests. Their crumbs attract more pigeons. Keys 1 to 9, 0, P and J pick items, C claps, S scrubs, X sells, D disinfects, R or the mouse wheel turns, space pauses, F changes the speed, V fills the screen, M turns the sound off and on, Esc opens the menu.
 
-Every further item of a kind costs more, and hands that clap all the time get sore. Pigeons leave droppings on their way, and on those they are faster and harder to scare. Scrubbing the ground is free. From the second level on a janitor does it for 5% of the income. Glowing pigeons mind nothing but sprinklers with disinfectant. He can be given a voice: see `src/voices/README.md`.
+Every further item of a kind costs more, and hands that clap all the time get sore. Pigeons leave droppings on their way, and on those they are faster and harder to scare. Scrubbing the ground is free, but there is only one brush: things are cleaned one after the other, and whatever glows takes much longer. From the second level on a janitor does it for 5% of the income. Glowing pigeons mind nothing but sprinklers with disinfectant. He can be given a voice: see `src/voices/README.md`.
 
 In the city there are also gulls. They fly over every wall and steal food from guests, unless a parasol hides them or a kite is faster.
 

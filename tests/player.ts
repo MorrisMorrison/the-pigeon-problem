@@ -2,7 +2,7 @@ import { CAFE, LOT, SPECS, TPS, type Buildable, type Facing } from '../src/data'
 import { isWall, type Level } from '../src/levels';
 import { shaded } from '../src/moods';
 import { createRng } from '../src/rng';
-import { ahead, clap, disinfect, income, limit, newSiege, nextFlock, place, price, scrub, scrubCost, seconds, standing, step, type Siege } from '../src/sim';
+import { ahead, clap, disinfect, income, limit, newSiege, nextFlock, place, price, scrub, scrubCost, seconds, standing, toScrub, step, type Siege } from '../src/sim';
 
 export interface Style {
   /** Share of all spending that goes into furniture. */
@@ -60,7 +60,7 @@ class Ground {
     return Math.min(...[this.s.core, ...this.s.cafes].map((p) => Math.hypot((t % cols) - (p % cols), Math.floor(t / cols) - Math.floor(p / cols))));
   }
   /** Things that glow and can be scrubbed. Only disinfectant helps the protected tile. */
-  glowing = (): number => this.s.buildings.findIndex((b, t) => b?.glows && t !== this.s.core && b.kind !== 'planter' && this.s.money >= scrubCost(b));
+  glowing = (): number => this.s.buildings.findIndex((b, t) => b?.glows && !toScrub(this.s, t) && t !== this.s.core && b.kind !== 'planter' && this.s.money >= scrubCost(b));
   /** The sprinkler closest to the middle that is still without disinfectant, once glowing pigeons are announced. */
   upgrade(most: number): number | undefined {
     const { level, buildings } = this.s;
@@ -128,6 +128,7 @@ class Ground {
   }
   /** Wipes the worst spot of the ground, the closer to the middle the better. */
   wipe(): void {
+    if (this.s.brush.length > 3) return;
     let worst = -1;
     let most = 0;
     this.s.dirt.forEach((splats, t) => {
@@ -165,7 +166,7 @@ export function playAs({ pace, miss, chairs, most, ring, cosy }: Person, level: 
     if (bird && clap(s, bird.x + (rng() * 2 - 1) * miss, bird.y + (rng() * 2 - 1) * miss)) return;
     const before = s.money;
     if (ground.respond() && s.money < before) return;
-    const dirty = s.buildings.findIndex((b) => b?.overrun && s.money >= scrubCost(b));
+    const dirty = s.buildings.findIndex((b, t) => b?.overrun && !toScrub(s, t) && s.money >= scrubCost(b));
     if (dirty >= 0) {
       scrub(s, dirty);
       return;
@@ -241,7 +242,7 @@ export function play(level: Level, seed: number, style: Style, until = level.end
       // Saves up for disinfectant when it is needed.
       const urgent = style.builds !== false && ground.respond();
       const dirty = s.buildings.findIndex(
-        (b, i) => b && i !== s.core && b.kind !== 'planter' && b.hp < SPECS[b.kind].hp * 0.35 && s.money >= scrubCost(b),
+        (b, i) => b && i !== s.core && !toScrub(s, i) && b.kind !== 'planter' && b.hp < SPECS[b.kind].hp * 0.35 && s.money >= scrubCost(b),
       );
       if (dirty >= 0) scrub(s, dirty);
       else if (ground.glowing() >= 0) scrub(s, ground.glowing());
@@ -309,7 +310,7 @@ export function greedy(level: Level, seed: number, defends = true): Greed {
       const crowd = (p: { x: number; y: number }): number => close.filter((q) => Math.hypot(p.x - q.x, p.y - q.y) <= 1.8).length;
       const best = close.sort((a, b) => crowd(b) - crowd(a))[0];
       if (best && (best.soiling || crowd(best) > 2)) clap(s, best.x, best.y);
-      const dirty = s.buildings.findIndex((b, i) => b && i !== s.core && b.kind !== 'planter' && b.hp < SPECS[b.kind].hp * 0.5 && s.money >= scrubCost(b));
+      const dirty = s.buildings.findIndex((b, i) => b && i !== s.core && !toScrub(s, i) && b.kind !== 'planter' && b.hp < SPECS[b.kind].hp * 0.5 && s.money >= scrubCost(b));
       if (dirty >= 0) scrub(s, dirty);
       const wish = level.cars || chairs() < level.guests ? ground.furniture(3, nearest) : undefined;
       if (wish) place(s, ...wish);

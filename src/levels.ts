@@ -97,7 +97,7 @@ export const LEVELS: Level[] = [
     centre: [9, 6],
     end: 360,
     guests: 14,
-    startMoney: 440,
+    startMoney: 420,
     items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'janitor'],
     sides: ['north', 'east', 'south', 'west'],
     trickle: [0.056, 0.08],

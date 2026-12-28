@@ -8,7 +8,7 @@ import { Menu } from './menu';
 import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
 import { crowd, feeling } from './moods';
 import { score, summary } from './score';
-import { atTable, clap, disinfect, income, isNest, limit, finale, lostCafes, newSiege, nextFlock, payOf, place, price, remaining, scrub, scrubCost, seconds, sell, sellPrice, standing, step, towardsTable, turn, type Building, type Siege } from './sim';
+import { atTable, clap, disinfect, income, isNest, limit, finale, lostCafes, newSiege, nextFlock, payOf, place, price, remaining, scrub, scrubCost, scrubTime, toScrub, seconds, sell, sellPrice, standing, step, towardsTable, turn, type Building, type Siege } from './sim';
 import { cooing, soundOf, Speaker } from './sound';
 import type { Occasion } from './janitor';
 import { Mouth } from './voices';
@@ -73,7 +73,7 @@ let speech: { home: number; text: string; age: number } | null = null;
 
 const ACTIONS: Record<Action, { name: string; key: string; about: string }> = {
   clap: { name: 'Clap', key: 'C', about: 'Free. Scares every pigeon in the circle, then your hands need a moment, and a longer one each time you do it again soon. A right-click picks it as well.' },
-  scrub: { name: 'Scrub', key: 'S', about: 'Makes a dirty item clean again. The ground is free: hold the button and drag. On droppings pigeons are faster and harder to scare.' },
+  scrub: { name: 'Scrub', key: 'S', about: 'Makes a dirty item clean again. You have one brush, so things wait for their turn, and whatever glows takes much longer. The ground is free: hold the button and drag. On droppings pigeons are faster and harder to scare.' },
   sell: { name: 'Sell', key: 'X', about: 'Gives half the price back.' },
   disinfect: { name: 'Disinfect', key: 'D', about: `Fills one sprinkler with disinfectant. Nothing else scares glowing pigeons. It also cleans a glowing thing in its reach every ${DISINFECTANT.every} seconds. Other pigeons mind it a little less than water.` },
   turn: { name: 'Turn', key: 'R', about: 'Turns chairs and hoses. R or the mouse wheel do it without picking this first.' },
@@ -402,11 +402,12 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
     return { title: siege.level.core, about: 'If this is overrun, the level is lost. It recovers by itself once it is left alone.', rows: [['Clean', percent(share)], ['Pays', `${siege.corePay} every ${PAY_EVERY} s`], ...(b.glows ? [['Glows', 'cannot recover'] as Row] : [])], tip: '' };
   }
   if (isNest(b)) {
-    return { title: 'A nest', about: 'Building management takes in the eggs and is not pleased.', rows: [['Clearing it costs', String(scrubCost(b))]], tip: '' };
+    return { title: 'A nest', about: 'Building management takes in the eggs and is not pleased.', rows: [['Clearing it', `costs ${scrubCost(b)}, takes ${scrubTime(b)} s`]], tip: '' };
   }
   const rows: Row[] = [['Clean', b.overrun ? 'overrun' : percent(share)]];
   if (b.glows) rows.push(['Glows', 'gets dirtier by itself']);
-  if (share < 1) rows.push(['Scrubbing costs', String(scrubCost(b))]);
+  if (toScrub(siege, tile)) rows.push(['Scrubbing', siege.brush[0].tile === tile ? 'right now' : 'waiting for the brush']);
+  else if (share < 1) rows.push(['Scrubbing', `costs ${scrubCost(b)}, takes ${scrubTime(b)} s`]);
   if (b.kind === 'chair') {
     rows.push(['Guest', b.seated ? 'seated' : inviting(b) ? (present() < crowd(siege) || siege.guests.some((g) => g.chair === tile && g.mood === 'coming') ? 'on the way' : 'nobody left to come') : b.sulk > 0 ? 'left in anger' : 'refuses to sit here']);
     if (b.seated) rows.push(['Mood', `${feeling(b.joy)}, ${percent(b.joy)}`]);

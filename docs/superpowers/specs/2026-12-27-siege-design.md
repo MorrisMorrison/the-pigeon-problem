@@ -54,7 +54,7 @@ All numbers are starting values, to be tuned by playing and by simulated players
 - Walls and planters shelter guests from all of this if they stand in between.
 - **Reputation** decides how many guests come at the same time: between 40% and all of the 10, 14, 18, 20 or 26 a level can have. It starts at 60%, moves a little towards the mood of every guest who pays, and loses 5% for everyone who leaves in anger. The top bar shows guests present and wanted.
 - From 80% on a guest pays 1.5 times as much, below 35% half. At 0% they leave, and the chair stays empty for 15 seconds.
-- In level 4 guests come out of the closest working café instead. A café counts as a table for the chairs next to it.
+- In levels 4 and 5 guests sit in cafés instead, see below.
 - Tables pay nothing themselves but count as furniture: overrun, they are roosts too.
 - A pigeon next to an item soils it. When an item is completely dirty it is **overrun** and stops working.
 - Overrun furniture becomes a **roost** and sends out a pigeon every 5 seconds until scrubbed.
@@ -120,7 +120,7 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 
 - **Level 1 teaches the game.** It is small and forgiving. One-line hints appear when they matter: guests pay, a table doubles it, clap at the first pigeon, a sprinkler before the first flock, scrub what is overrun, four defences before the last flock.
 - **Level 3** has fixed walls that nothing can cross and nobody can build on, so narrow passages can be closed. Water, music and clapping reach over walls, and frightened pigeons fly over them.
-- **Level 4** is lost if the courtyard is overrun, or if all three cafés are overrun at the same moment. A single café can be won back by scrubbing for 60. Cafés pay 6 every 4 seconds. Overrun, a café is a roost like any other furniture.
+- **Level 4** is lost if the courtyard is overrun, or if all three cafés are overrun at the same moment. A single café can be won back by scrubbing for 76. Overrun, a café is a roost like any other furniture.
 - **Level 5** is a park between towers. By now the player is expected to keep guests and defences apart. It is lost if the district is overrun. It adds **gulls**: they fly over everything to the closest guest, take the food, which costs that guest 40% of their mood, and leave. Without a guest in reach they behave like pigeons. A **parasol** (35) hides guests within 1.6 tiles from them. A **kite** (120, at most two) is silent, reaches 6 tiles and goes for gulls first.
 - After level 5 the game is finished, with a closing letter that lists the best score of every level and their sum. It can be read again from the start card and the menu. All levels stay replayable.
 
@@ -128,6 +128,9 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 
 These replace what the sections above say.
 
+- From level 4 on there are no chairs and tables. A **café** (190, each further one 70 more) seats four guests who pay 4 each every 5 seconds, multiplied by their shared mood. It opens 15 seconds after it was built. One guest per café comes on foot. A **parking lot** (120, each further one 40 more) brings three to the closest café with free seats; pigeons soil it 1.5 times as fast, and without it its guests leave. The three cafés of level 4 also pay 3 by themselves, cannot be sold, and only they decide whether the level is lost.
+- Every guest in a café attracts 0.025 more pigeons per second. This is what makes putting everything into guests first a bad idea: a friend had 1282 coins to spare after 141 seconds in the first version.
+- Scrubbing by hand takes time, one thing after the other: 0.2 s for the ground, 1.5 s for something dirty, 3 s overrun, 6 s for a nest, and 2.5 s more if it glows. Things come before the ground. It is paid when it is put on the list, and paid back if somebody else was faster.
 - Guests pay every 5 seconds. Every further chair, table, strip, owl, sprinkler and parasol costs more than the one before.
 - Clapping makes hands sore: every clap adds a second to the wait, up to 8, and one second is recovered in about 8.
 - Between flocks small groups arrive together and unannounced, larger over time. There are fewer single pigeons.

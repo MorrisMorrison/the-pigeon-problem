@@ -29,6 +29,7 @@ it('counts guests, scrubbing and what is overrun, but not money from selling', (
   s.buildings[3]!.hp = 0;
   step(s);
   scrub(s, 3);
+  for (let i = 0; i < 100; i++) step(s);
   expect(value(s, 'Times something was overrun')).toBe('1');
   expect(value(s, 'Things scrubbed')).toBe('1');
 });

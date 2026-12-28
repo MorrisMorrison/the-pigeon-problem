@@ -78,7 +78,7 @@ export function toil(s: Siege, home: number, j: Janitor): void {
       if (s.tick % 10 !== 0) return;
       // Overrun things first, his own closet before everything else, then whatever is close.
       const worth = (t: number): number => (t === home ? -1000 : 0) + (!s.buildings[t] ? 8 - s.dirt[t] : s.buildings[t]!.overrun ? 0 : 6) + Math.hypot((t % cols) + 0.5 - j.x, Math.floor(t / cols) + 0.5 - j.y);
-      const taken = s.buildings.flatMap((b, t) => (b?.janitor && t !== home ? [b.janitor.target] : []));
+      const taken = s.buildings.flatMap((b, t) => (b?.janitor && t !== home ? [b.janitor.target] : [])).concat(s.brush.map((x) => x.tile));
       const [mess] = s.buildings.flatMap((_, t) => (dirty(s, t) && !taken.includes(t) ? [t] : [])).sort((a, b) => worth(a) - worth(b));
       if (mess !== undefined) go(mess, 'walking');
       else if (here !== home) go(home, 'returning');

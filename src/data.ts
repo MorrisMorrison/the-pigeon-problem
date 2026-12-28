@@ -148,6 +148,8 @@ export const TWIGS = 3;
 export const HATCH = 30;
 export const RESIDENT_EVERY = 4;
 export const SCRUB_SHARE = 0.4;
+/** Seconds it takes to scrub something by hand, one after the other. Anything that glows takes `glowing` seconds longer. */
+export const SCRUB = { ground: 0.2, item: 1.5, overrun: 3, nest: 6, glowing: 2.5 };
 export const SELL_SHARE = 0.5;
 
 export const CLAP_RADIUS = 1.8;

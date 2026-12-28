@@ -8,7 +8,7 @@ import { cars } from './guests';
 import { gate, isWall, type Level } from './levels';
 import { feeling, type Feeling } from './moods';
 import type { Item } from './progress';
-import { isHatched, isNest, price, type Building, type Effect, type Siege } from './sim';
+import { isHatched, isNest, price, scrubTime, type Building, type Effect, type Siege } from './sim';
 import { roof } from './roof';
 import { speck, TILE, type Ctx } from './scenery';
 import { DAY, SPRITES } from './sprites';
@@ -487,6 +487,16 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     const { x, y, toX, mood } = b.cat;
     const right = mood === 'out' ? toX > x : x < 0;
     sprite(ctx, Math.floor(siege.tick / 2) % 2 ? 'catRunA' : 'catRunB', ((i % cols) + 0.5 + x) * TILE, (Math.floor(i / cols) + 0.5 + y) * TILE + 6, !right);
+  });
+
+  // The brush on what is being scrubbed, and a pale one on everything that waits.
+  siege.brush.forEach(({ tile, cost }, i) => {
+    if (i > 0 && cost === 0) return;
+    const [x, y] = [(tile % cols) * TILE + 8, Math.floor(tile / cols) * TILE + 14];
+    ctx.globalAlpha = i ? 0.5 : 1;
+    sprite(ctx, 'scrub', x + (i ? 0 : (Math.floor(siege.tick / 3) % 3) - 1), y);
+    ctx.globalAlpha = 1;
+    if (i === 0 && cost > 0) bar(ctx, x, y + 1, siege.brushed / (scrubTime(siege.buildings[tile]) * TPS), '#bfe8ff');
   });
 
   for (const { effect, age } of effects) {

@@ -1,9 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { BIRDS, CAFE, DISINFECTANT, DROPPINGS, LOT, PAY_EVERY, SPECS, TPS, type Breed } from '../src/data';
+import { BIRDS, CAFE, DISINFECTANT, DROPPINGS, LOT, PAY_EVERY, SCRUB, SPECS, TPS, type Breed } from '../src/data';
 import { isWall, LEVELS } from '../src/levels';
 import { cars } from '../src/guests';
 import { flowField } from '../src/paths';
-import { clap, cleanliness, disinfect, income, isHatched, isNest, lostCafes, newSiege as start, nextFlock, crumbs, payOf, place, price, remaining, scrub, scrubCost, sell, step, turn, type Siege } from '../src/sim';
+import { clap, cleanliness, disinfect, income, isHatched, isNest, lostCafes, newSiege as start, nextFlock, crumbs, payOf, place, price, remaining, scrub, scrubCost, scrubTime, sell, step, turn, type Siege } from '../src/sim';
 
 const [BALCONY, ROOF, COURTYARD, DISTRICT] = LEVELS;
 const COLS = ROOF.cols;
@@ -64,6 +64,8 @@ describe('droppings', () => {
     s.dirt[tile] = 3;
     s.dirt[tile + 1] = 1;
     expect(scrub(s, tile)).toBeNull();
+    expect(s.dirt[tile]).toBe(3);
+    run(s, SCRUB.ground);
     expect([s.dirt[tile], s.dirt[tile + 1], s.money]).toEqual([0, 0, 0]);
     expect(scrub(s, tile)).toMatch(/Nothing/);
   });
@@ -241,7 +243,41 @@ describe('siege', () => {
     run(s, 5.2);
     expect(s.pigeons).toHaveLength(1);
     expect(scrub(s, tile)).toBeNull();
+    run(s, SCRUB.overrun - 0.1);
+    expect(s.buildings[tile]!.overrun).toBe(true);
+    run(s, 0.1);
     expect(s.buildings[tile]!.overrun).toBe(false);
+  });
+
+  it('scrubs one thing after the other, and glowing things much longer', () => {
+    const s = newSiege(1);
+    s.spawnDebt = -100;
+    s.money = 1000;
+    for (const t of [20, 22, 24]) place(s, 'owl', t);
+    for (const t of [20, 22, 24]) s.buildings[t]!.hp = 30;
+    s.buildings[22]!.glows = true;
+    expect(scrubTime(s.buildings[22])).toBe(SCRUB.item + SCRUB.glowing);
+    s.dirt[40] = 1;
+    scrub(s, 20);
+    scrub(s, 40);
+    scrub(s, 22);
+    scrub(s, 24);
+    expect(scrub(s, 22)).toMatch(/one brush/);
+    expect(sell(s, 22)).toMatch(/scrubbed/);
+    // The ground waits until everything else is done.
+    expect(s.brush.map((x) => x.tile)).toEqual([20, 22, 24, 40]);
+    run(s, SCRUB.item);
+    expect([20, 22, 24].map((t) => s.buildings[t]!.hp === SPECS.owl.hp)).toEqual([true, false, false]);
+    run(s, SCRUB.item + SCRUB.glowing);
+    expect(s.buildings[22]).toMatchObject({ hp: SPECS.owl.hp, glows: false });
+    expect(s.buildings[24]!.hp).toBe(30);
+    // Somebody else was faster, so this one costs nothing.
+    const { money } = s;
+    s.buildings[24]!.hp = SPECS.owl.hp;
+    run(s, 1);
+    expect(s.money).toBe(money + scrubCost(s.buildings[24]!));
+    expect(s.brush).toHaveLength(0);
+    expect(s.dirt[40]).toBe(0);
   });
 
   it('scares pigeons off with a sprinkler and with a clap, but not twice at once', () => {
@@ -460,6 +496,7 @@ describe('courtyard', () => {
     const { money } = s;
     expect(scrub(s, tile)).toBeNull();
     expect(s.money).toBe(money - SPECS.chair.cost);
+    run(s, SCRUB.nest);
     expect(s.buildings[tile]).toMatchObject({ overrun: false, twigs: 0, nestAge: 0 });
   });
 
@@ -512,6 +549,7 @@ describe('district', () => {
     expect(s.outcome).toBe('playing');
     expect(scrubCost(s.buildings[s.cafes[0]]!)).toBe(76);
     expect(scrub(s, s.cafes[0])).toBeNull();
+    run(s, SCRUB.overrun);
     ruin(s, s.cafes[2]);
     step(s);
     expect(s.outcome).toBe('playing');
@@ -630,7 +668,6 @@ describe('district', () => {
     place(s, 'sprinkler', tile);
     s.buildings[tile]!.overrun = true;
     expect(disinfect(s, tile)).toMatch(/Scrub/);
-    scrub(s, tile);
     s.buildings[tile]!.overrun = false;
     s.money = DISINFECTANT.cost - 1;
     expect(disinfect(s, tile)).toMatch(/Not enough/);
@@ -640,6 +677,7 @@ describe('district', () => {
     expect(disinfect(s, tile)).toMatch(/already/);
     s.buildings[tile]!.hp = 5;
     scrub(s, tile);
+    run(s, SCRUB.item);
     expect(s.buildings[tile]!.treated).toBe(true);
     const { money } = s;
     sell(s, tile);
