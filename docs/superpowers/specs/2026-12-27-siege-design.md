@@ -133,7 +133,8 @@ These replace what the sections above say.
 - Scrubbing by hand takes time, one thing after the other: 0.2 s for the ground, 1.5 s for something dirty, 3 s overrun, 6 s for a nest, and 2.5 s more if it glows. Things come before the ground. It is paid when it is put on the list, and paid back if somebody else was faster.
 - Guests pay every 5 seconds. Every further chair, table, strip, owl, sprinkler and parasol costs more than the one before.
 - Clapping makes hands sore: every clap adds a second to the wait, up to 8, and one second is recovered in about 8.
-- Between flocks small groups arrive together and unannounced, larger over time. There are fewer single pigeons.
+- Between flocks small groups arrive together and unannounced, larger over time. From the roof terrace on one comes every 6 to 7 seconds, never twice in a row from the same side, so that one clap cannot deal with all of them. At the start of a level about twice as many pigeons come between flocks as in the first public version, where a player had 958 coins after 96 seconds in the courtyard and nothing to do. The early flocks are about twice as large as well, the last ones 10 to 25% larger.
+- To make up for it, levels 2 to 4 start with more money (600, 720, 680), and sprinklers spray every 0.4 seconds.
 - A level ends with its last flock, the largest. From then on nobody else comes, and the level is won once all of them are gone.
 - **Droppings:** walking pigeons soil the ground at random, up to three splats per tile. Each makes whoever walks there 10% faster and 10% harder to scare. Scrubbing the ground is free and cleans a tile with its four neighbours.
 - **Glowing pigeons** can only be scared by sprinklers with disinfectant, which cost 50 and go for them first. Strips still slow them down.

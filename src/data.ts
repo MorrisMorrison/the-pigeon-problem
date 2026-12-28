@@ -46,7 +46,7 @@ export const SPECS: Record<Kind, Spec> = {
   table: { ...plain, name: 'Table', about: 'Pays nothing by itself, but doubles every chair that faces it.', cost: 30, rise: 4, hp: 60, furniture: true },
   strips: { ...plain, name: 'Strips', about: 'Flutter in the wind. Pigeons close by walk at half speed.', cost: 20, rise: 2, hp: 40, radius: 2.5 },
   owl: { ...plain, name: 'Plastic owl', about: 'Stares. Unsettles every pigeon close by, all the time.', cost: 45, rise: 3, hp: 60, radius: 1.9, hit: 3, every: 0.5 },
-  sprinkler: { ...plain, name: 'Sprinkler', about: 'Long range, but only one pigeon at a time.', cost: 50, rise: 3, hp: 45, radius: 4, hit: 5, every: 0.5, noise: 0.05 },
+  sprinkler: { ...plain, name: 'Sprinkler', about: 'Long range, but only one pigeon at a time.', cost: 50, rise: 3, hp: 45, radius: 4, hit: 5, every: 0.4, noise: 0.04 },
   hose: { ...plain, name: 'Garden hose', about: 'Sprays everyone in a straight line. Turn it towards the crowd.', cost: 80, hp: 50, radius: 5, hit: 8, every: 0.6, turns: true, noise: 0.08, most: 2 },
   planter: { ...plain, name: 'Planter', about: 'Blocks the way, the view and the noise. Pigeons walk around it, and guests behind it have their peace.', cost: 8, hp: 100 },
   cat: { ...plain, name: 'Cat', about: 'Naps, then leaps into the thickest crowd, scares up to six pigeons there and naps again.', cost: 110, hp: 60, radius: 5, hit: 15, every: 5, noise: 0.1, most: 1 },

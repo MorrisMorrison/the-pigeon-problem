@@ -366,6 +366,20 @@ describe('siege', () => {
     expect(s.pigeons.length - before).toBeGreaterThanOrEqual(ROOF.gangs.size);
   });
 
+  it('never sends two small groups in a row from the same side', () => {
+    const s = start({ ...ROOF, trickle: [0, 0], flocks: [{ at: 300, size: 1, sides: 1 }] }, 3);
+    const from: (string | undefined)[] = [];
+    for (let k = 0; k < 12; k++) {
+      s.pigeons = [];
+      run(s, ROOF.gangs.every);
+      from.push(s.gangFrom);
+    }
+    const groups = from.filter((x) => x !== undefined);
+    expect(groups.length).toBeGreaterThan(9);
+    for (let k = 1; k < groups.length; k++) expect(groups[k]).not.toBe(groups[k - 1]);
+    expect(new Set(groups).size).toBe(4);
+  });
+
   it('charges more for every further one of a kind, and gives back half of that', () => {
     const s = newSiege(1);
     s.money = 1000;

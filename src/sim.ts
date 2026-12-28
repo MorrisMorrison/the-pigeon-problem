@@ -86,6 +86,8 @@ export interface Siege {
   guestCount: number;
   outcome: 'playing' | 'won' | 'lost';
   clapReady: number;
+  /** Where the last small group came from. */
+  gangFrom?: Side;
   /** Seconds that sore hands add to the wait between claps. */
   sore: number;
   scared: number;
@@ -418,7 +420,10 @@ function arrivals(s: Siege): void {
   if (now >= D.FIRST_PIGEON && !finale(s)) s.spawnDebt += (trickle[0] + (trickle[1] * now) / 60 + crumbs(s)) / TPS;
   // A few friends who arrive together, unannounced, between the flocks.
   if (!finale(s) && s.spawnDebt > -10 && s.tick > 0 && s.tick % (gangs.every * TPS) === 0) {
-    const side = sides[Math.floor(s.rng() * sides.length)];
+    // Never twice in a row from the same side, so that one clap cannot wait for them.
+    const others = sides.length > 1 ? sides.filter((x) => x !== s.gangFrom) : sides;
+    const side = others[Math.floor(s.rng() * others.length)];
+    s.gangFrom = side;
     const size = Math.round(gangs.size + (gangs.grows * now) / 60);
     for (let i = 0; i < size; i++) spawn(s, side, s.rng() * 2, breed(i + Math.floor(now)));
   }
