@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOTHER, MOOD, SULK, TPS } from '../src/data';
 import { LEVELS } from '../src/levels';
-import { crowd, feeling, noise, satisfaction, sheltered } from '../src/moods';
+import { crowd, feeling, noise, satisfaction, shaded, sheltered } from '../src/moods';
 import { clap, newSiege, payOf, place, scrub, step, type Siege } from '../src/sim';
 
 const ROOF = LEVELS[1];
@@ -131,5 +131,46 @@ describe('reputation', () => {
     noise(s, 5.5, 3.5, 5);
     run(s, 0.3);
     expect(s.fame).toBeLessThan(fame);
+  });
+});
+
+describe('gulls', () => {
+  const gull = (s: Siege, x: number, y: number): void => {
+    pigeon(s, x, y);
+    Object.assign(s.pigeons.at(-1)!, { breed: 'gull', nerve: 60 });
+  };
+
+  it('fly over planters, take the food of a guest and leave with it', () => {
+    const { s, chair } = visit();
+    for (const [x, y] of [[5, 2], [5, 3], [5, 4], [4, 2], [4, 4]]) place(s, 'planter', at(x, y));
+    const { joy } = s.buildings[chair]!;
+    gull(s, 7.5, 3.5);
+    run(s, 2);
+    expect(s.buildings[chair]!.joy).toBeLessThan(joy - 0.2);
+    expect(s.scared).toBe(0);
+    expect(s.pigeons.every((p) => p.fleeing)).toBe(true);
+  });
+
+  it('leave guests near a parasol alone, unless the parasol is overrun', () => {
+    const { s, chair } = visit();
+    place(s, 'parasol', at(4, 2));
+    expect(shaded(s, chair)).toBe(true);
+    gull(s, 9.5, 3.5);
+    run(s, 1);
+    expect(s.pigeons[0].loot).toBeUndefined();
+    s.buildings[at(4, 2)]!.overrun = true;
+    expect(shaded(s, chair)).toBe(false);
+  });
+
+  it('are what a kite goes for first', () => {
+    const { s } = visit();
+    place(s, 'kite', at(12, 9));
+    s.pigeons = [];
+    pigeon(s, 12.5, 8.5);
+    gull(s, 12.5, 5.5);
+    const [near, far] = s.pigeons;
+    run(s, 1.1);
+    expect(near.nerve).toBe(1e9);
+    expect(far.nerve).toBeLessThan(60);
   });
 });

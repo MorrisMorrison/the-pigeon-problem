@@ -110,12 +110,15 @@ function slot(id: Tool, key: string): HTMLButtonElement {
 }
 
 /** Rebuilds the buttons. Only called when a choice changes, so that no click gets lost. */
+/** Ten digits are not enough in the city. */
+const KEYS = '1234567890P';
+
 function controls(): void {
   peek = null;
   const { items } = siege.level;
   const groups: [string, HTMLButtonElement[]][] = [
-    ['Guests', items.filter((id) => SPECS[id].furniture).map((id) => slot(id, String(items.indexOf(id) + 1)))],
-    ['Defence', items.filter((id) => !SPECS[id].furniture).map((id) => slot(id, String(items.indexOf(id) + 1)))],
+    ['Guests', items.filter((id) => SPECS[id].furniture).map((id) => slot(id, KEYS[items.indexOf(id)]))],
+    ['Defence', items.filter((id) => !SPECS[id].furniture).map((id) => slot(id, KEYS[items.indexOf(id)]))],
     ['Actions', actions().map((id) => slot(id, ACTIONS[id].key))],
   ];
   find('tools').replaceChildren(
@@ -488,7 +491,7 @@ window.addEventListener('keydown', (event) => {
     if (!event.repeat) toggleSound();
     return;
   }
-  const chosen = siege.level.items[Number(key) - 1] ?? actions().find((id) => ACTIONS[id].key === key);
+  const chosen = siege.level.items[KEYS.indexOf(key)] ?? actions().find((id) => ACTIONS[id].key === key);
   if (chosen) pick(chosen);
 });
 document.addEventListener('visibilitychange', () => {

@@ -2,7 +2,7 @@ import { createRng, type Rng } from './rng';
 import * as D from './data';
 import { AHEAD, BIRDS, SPECS, TPS, type Breed, type Buildable, type Facing, type Kind, type Side } from './data';
 import { moveGuests, type Guest } from './guests';
-import { feel, generosity, noise, recommend, type Bother } from './moods';
+import { feel, generosity, noise, recommend, shaded, type Bother } from './moods';
 import { gate, isWall, type Level } from './levels';
 import { flowField } from './paths';
 
@@ -44,6 +44,8 @@ export interface Pigeon {
   fleeing: boolean;
   soiling: boolean;
   left: boolean;
+  /** A gull that got what it came for. */
+  loot?: boolean;
 }
 
 /** Things that happened this step and only matter for the picture. */
@@ -51,6 +53,8 @@ export type Effect =
   | { type: 'pay'; tile: number; amount: number }
   | { type: 'water'; tile: number; x: number; y: number }
   | { type: 'clean'; from: number; tile: number }
+  | { type: 'swoop'; tile: number; x: number; y: number }
+  | { type: 'snatch'; tile: number }
   | { type: 'jet'; tile: number; facing: Facing }
   | { type: 'ring'; by: 'clap' | 'cat' | 'radio'; x: number; y: number; radius: number }
   | { type: 'overrun'; tile: number };
@@ -335,13 +339,32 @@ function moveTo(p: Pigeon, x: number, y: number, speed: number): void {
   }
 }
 
-function movePigeon(s: Siege, p: Pigeon, flow: Flow, strips: [x: number, y: number][]): void {
+/** Flies straight to the closest guest without a parasol. False if there is none. */
+function raid(s: Siege, p: Pigeon, exposed: number[]): boolean {
+  const { cols } = s.level;
+  const far = (t: number): number => Math.hypot((t % cols) + 0.5 - p.x, Math.floor(t / cols) + 0.5 - p.y);
+  let target = -1;
+  for (const t of exposed) if (s.buildings[t]!.seated && (target < 0 || far(t) < far(target))) target = t;
+  if (target < 0) return false;
+  if (far(target) > 0.3) {
+    moveTo(p, (target % cols) + 0.5, Math.floor(target / cols) + 0.5, BIRDS.gull.walk);
+    return true;
+  }
+  s.buildings[target]!.joy -= D.SNATCH;
+  p.loot = true;
+  p.fleeing = true;
+  s.effects.push({ type: 'snatch', tile: target });
+  return true;
+}
+
+function movePigeon(s: Siege, p: Pigeon, flow: Flow, strips: [x: number, y: number][], exposed: number[]): void {
   if (p.fleeing) {
     p.x += ((p.left ? -1 : 1) * D.FLEE * 0.5) / TPS;
     p.y -= D.FLEE / TPS;
     return;
   }
   p.soiling = false;
+  if (p.breed === 'gull' && raid(s, p, exposed)) return;
   const { cols, rows } = s.level;
   const col = (tile: number): number => tile % cols;
   const row = (tile: number): number => Math.floor(tile / cols);
@@ -426,7 +449,7 @@ function work(s: Siege, b: Building, tile: number): void {
     }
     return;
   }
-  if (b.kind !== 'sprinkler') {
+  if (b.kind !== 'sprinkler' && b.kind !== 'kite') {
     if (!hitAll(s, x, y, spec.radius, spec.hit)) return;
     b.timer = 0;
     noise(s, x, y, spec.noise);
@@ -438,10 +461,19 @@ function work(s: Siege, b: Building, tile: number): void {
   let range = spec.radius;
   for (const p of s.pigeons) {
     const far = p.fleeing ? Infinity : Math.hypot(p.x - x, p.y - y);
-    if (far <= range) {
-      range = far;
+    if (far > spec.radius) continue;
+    // To a kite, any gull is closer than any pigeon.
+    const order = b.kind === 'kite' && p.breed === 'gull' ? far - 100 : far;
+    if (order <= range) {
+      range = order;
       nearest = p;
     }
+  }
+  if (nearest && b.kind === 'kite') {
+    b.timer = 0;
+    unsettle(s, nearest, spec.hit);
+    s.effects.push({ type: 'swoop', tile, x: nearest.x, y: nearest.y });
+    return;
   }
   if (nearest) {
     b.timer = 0;
@@ -527,7 +559,8 @@ export function step(s: Siege): void {
   const strips = s.buildings.flatMap((b, tile): [number, number][] =>
     b?.kind === 'strips' && !b.overrun ? [[(tile % s.level.cols) + 0.5, Math.floor(tile / s.level.cols) + 0.5]] : [],
   );
-  for (const p of s.pigeons) movePigeon(s, p, flow, strips);
+  const exposed = s.pigeons.some((p) => p.breed === 'gull') ? s.buildings.flatMap((b, tile) => (b?.seated && !shaded(s, tile) ? [tile] : [])) : [];
+  for (const p of s.pigeons) movePigeon(s, p, flow, strips, exposed);
   const sky = -2 - (s.level.margin?.top ?? 0);
   s.pigeons = s.pigeons.filter((p) => !p.fleeing || p.y > sky);
   s.buildings.forEach((b, tile) => {

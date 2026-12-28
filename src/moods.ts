@@ -1,9 +1,15 @@
-import { ANNOYED, BOTHER, FAME, HAPPY, MOOD, SULK, TPS } from './data';
+import { ANNOYED, BOTHER, FAME, HAPPY, MOOD, SPECS, SULK, TPS } from './data';
 import { isWall } from './levels';
 import type { Siege } from './sim';
 
 /** What spoils a visit the most right now. */
 export type Bother = 'pigeons' | 'noise' | 'dirt';
+
+/** Whether a parasol hides what is on this tile from gulls. */
+export function shaded(s: Siege, tile: number): boolean {
+  const { cols } = s.level;
+  return s.buildings.some((b, t) => b?.kind === 'parasol' && !b.overrun && Math.hypot((t % cols) - (tile % cols), Math.floor(t / cols) - Math.floor(tile / cols)) <= SPECS.parasol.radius);
+}
 
 /** A visit is judged this many times per second. */
 const EVERY = TPS / 4;

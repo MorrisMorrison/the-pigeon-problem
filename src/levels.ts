@@ -239,7 +239,7 @@ export const LEVELS: Level[] = [
     end: 600,
     guests: 26,
     startMoney: 600,
-    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio'],
+    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'kite', 'parasol'],
     disinfectant: true,
     sides: ['north', 'east', 'south', 'west'],
     trickle: [0.2, 0.25],
@@ -247,9 +247,12 @@ export const LEVELS: Level[] = [
       { breed: 'fat', from: 30, share: 0.1 },
       { breed: 'builder', from: 60, share: 0.2 },
       { breed: 'glowing', from: 90, share: 0.2 },
+      { breed: 'gull', from: 210, share: 0.11 },
     ],
     notices: [
       { at: 30, text: 'Building management has noticed the glow again. It is expected here in about a minute.' },
+      { at: 165, text: 'Gulls have been seen at the harbour. They fly over walls and take food from guests. Parasols and kites are recommended.' },
+      { at: 210, text: 'The first gulls are here. Guests under a parasol keep their food.' },
       { at: 500, text: 'Building management has counted the last flock twice. Both times it lost count.' },
     ],
     flocks: [
@@ -287,7 +290,8 @@ export const LEVELS: Level[] = [
     ],
     intro: [
       'The district is now one address in the city. Defend it until 18:00. After that, building management will consider the matter closed.',
-      'There is nothing new. There is only everything, from all sides at once.',
+      'New: gulls. They fly over everything, straight to your guests, and leave with the food. A parasol hides guests from them, and a kite shaped like a falcon scares them first.',
+      'Apart from that there is only everything you know, from all sides at once.',
     ],
     won: 'The city is yours. Below are the figures. A letter is waiting as well.',
     lost: 'Building management has left the city. The pigeons have kept the letterhead.',

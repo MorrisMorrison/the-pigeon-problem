@@ -1,5 +1,6 @@
 import { SPECS, TPS, type Buildable, type Facing } from '../src/data';
 import { isWall, type Level } from '../src/levels';
+import { shaded } from '../src/moods';
 import { createRng } from '../src/rng';
 import { ahead, clap, disinfect, limit, newSiege, nextFlock, place, scrub, scrubCost, seconds, standing, step, type Siege } from '../src/sim';
 
@@ -70,6 +71,14 @@ class Ground {
       const seat = sides.find(this.free);
       if (seat !== undefined && sides.filter((n) => this.s.buildings[n]?.kind === 'chair').length < chairs) return ['chair', seat];
     }
+    const { level } = this.s;
+    const gulls = level.special.find((x) => x.breed === 'gull')?.from ?? Infinity;
+    // Nobody buys a parasol before they have heard of gulls.
+    if (level.items.includes('parasol') && seconds(this.s) > gulls - 45) {
+      const bare = tiles.find((t) => this.s.buildings[t]?.kind === 'chair' && !shaded(this.s, t));
+      const spot = bare === undefined ? undefined : tiles.find((t) => this.free(t) && Math.hypot((t % level.cols) - (bare % level.cols), Math.floor(t / level.cols) - Math.floor(bare / level.cols)) <= 1.5);
+      if (spot !== undefined) return ['parasol', spot];
+    }
     const table = choose(tiles.filter((t) => this.free(t) && this.far(t) <= reach && this.around(t).filter(this.free).length >= Math.min(3, chairs + 1)));
     return table === undefined ? undefined : ['table', table];
   }
@@ -88,7 +97,7 @@ export function playAs({ pace, miss, chairs, most, ring, cosy }: Person, level: 
   const ground = new Ground(s);
   const rng = createRng(seed + 1000);
   const any = (tiles: number[]): number | undefined => tiles[Math.floor(rng() * tiles.length)];
-  const defences = (['sprinkler', 'owl', 'strips', 'hose', 'sprinkler', 'cat', 'radio'] as Buildable[]).filter((k) => level.items.includes(k));
+  const defences = (['sprinkler', 'owl', 'strips', 'hose', 'sprinkler', 'cat', 'radio', 'kite'] as Buildable[]).filter((k) => level.items.includes(k));
   let nice = 0;
   let defended = 0;
   const act = (): void => {
@@ -138,7 +147,7 @@ export function play(level: Level, seed: number, style: Style, until = Infinity)
   const ground = new Ground(s);
   const nearest = (tiles: number[]): number | undefined => tiles.sort((a, b) => ground.far(a) - ground.far(b))[0];
   const { cols, centre } = level;
-  const defences = (['sprinkler', 'sprinkler', 'strips', 'owl', 'cat', 'radio'] as Buildable[]).filter((k) => level.items.includes(k));
+  const defences = (['sprinkler', 'sprinkler', 'strips', 'owl', 'cat', 'radio', 'kite'] as Buildable[]).filter((k) => level.items.includes(k));
   let spentNice = 0;
   let spentAll = 0;
   let wish = 0;

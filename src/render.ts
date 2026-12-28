@@ -365,6 +365,21 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
   for (const p of siege.pigeons) {
     const x = p.x * TILE;
     const y = p.y * TILE + 4;
+    if (p.breed === 'gull') {
+      ctx.globalAlpha = 0.25;
+      ctx.fillStyle = '#1c1730';
+      ctx.fillRect(Math.round(x) - 4, Math.round(y) + 1, 8, 2);
+      ctx.globalAlpha = 1;
+      const up = Math.floor((siege.tick + p.ox * 40) / 5) % 2 === 0;
+      sprite(ctx, up ? 'gullA' : 'gullB', x, y - 6, p.left);
+      if (p.loot) {
+        ctx.fillStyle = pal.k;
+        ctx.fillRect(Math.round(x) - 3, Math.round(y) - 6, 6, 4);
+        ctx.fillStyle = '#e8a04c';
+        ctx.fillRect(Math.round(x) - 2, Math.round(y) - 5, 4, 2);
+      }
+      continue;
+    }
     // Over the street they fly. On the floor they walk, because that is ruder.
     const flies = p.fleeing || p.y > rows || p.y < 0 || p.x < 0 || p.x > cols;
     if (p.breed === 'glowing') zone(ctx, p.x, p.y, 0.45, GLOW, 0.25);
@@ -398,6 +413,11 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
       const [x, y] = [(effect.tile % cols) + 0.5, Math.floor(effect.tile / cols) + 0.5];
       line(ctx, (effect.from % cols) * TILE + 8, Math.floor(effect.from / cols) * TILE + 5, x * TILE, y * TILE, '#ffffff');
       range(ctx, x, y, 0.4 + age, '#ffffff');
+    } else if (effect.type === 'swoop' && age < 0.25) {
+      // The falcon dives and is back before anyone has looked twice.
+      const [x, y] = [(effect.tile % cols) * TILE + 8, Math.floor(effect.tile / cols) * TILE + 5];
+      const way = 1 - Math.abs(age / 0.125 - 1);
+      sprite(ctx, 'kite', x + (effect.x * TILE - x) * way, y + (effect.y * TILE - y) * way + 8);
     } else if (effect.type === 'jet' && age < 0.3) {
       const [left, top, wide, high] = jet(effect.tile, cols, effect.facing, Math.round(JET * TILE));
       for (let k = 0; k < 46; k++) {

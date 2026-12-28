@@ -1,7 +1,7 @@
 export const TPS = 20;
 
 /** The core is what the level is about: breakfast first, later the place defended before. */
-export type Kind = 'core' | 'cafe' | 'chair' | 'table' | 'strips' | 'owl' | 'sprinkler' | 'hose' | 'planter' | 'cat' | 'radio';
+export type Kind = 'core' | 'cafe' | 'chair' | 'table' | 'strips' | 'owl' | 'sprinkler' | 'hose' | 'planter' | 'cat' | 'radio' | 'kite' | 'parasol';
 export type Buildable = Exclude<Kind, 'core' | 'cafe'>;
 export type Side = 'north' | 'east' | 'south' | 'west';
 
@@ -49,6 +49,8 @@ export const SPECS: Record<Kind, Spec> = {
   planter: { ...plain, name: 'Planter', about: 'Blocks the way, the view and the noise. Pigeons walk around it, and guests behind it have their peace.', cost: 8, hp: 100 },
   cat: { ...plain, name: 'Cat', about: 'Naps, then leaps into the thickest crowd, scares up to six pigeons there and naps again.', cost: 110, hp: 60, radius: 5, hit: 15, every: 5, noise: 0.1, most: 1 },
   radio: { ...plain, name: 'Radio', about: 'Scares a whole crowd at once with the shipping forecast.', cost: 170, hp: 60, radius: 3, hit: 8, every: 2.5, noise: 0.24, most: 1 },
+  kite: { ...plain, name: 'Kite', about: 'Looks like a falcon from below. Silent, reaches far, and goes for gulls first.', cost: 120, hp: 50, radius: 6, hit: 12, every: 1, most: 2 },
+  parasol: { ...plain, name: 'Parasol', about: 'Guests close to it keep their food. Gulls cannot see what is underneath.', cost: 35, hp: 60, radius: 1.6, furniture: true },
 };
 
 /** Pigeons near strips walk this much slower. */
@@ -73,6 +75,8 @@ export const ANNOYED = { below: 0.35, pays: 0.5 };
 export const BOTHER = { reach: 2.5, pigeon: 0.05, mostPigeons: 5, dirt: 0.05, mostDirt: 3, noiseReach: 3, clap: 0.12 };
 /** What people say about the place, from 0 to 1. It decides how many of the guests a level could have really come. */
 export const FAME = { start: 0.6, least: 0.4, payment: 0.04, anger: 0.05 };
+/** How much of their mood it costs guests to lose their food to a gull. */
+export const SNATCH = 0.4;
 /** Seconds a chair stays empty after somebody left it in anger. */
 export const SULK = 15;
 export const GUEST_WALK = 2.5;
@@ -82,7 +86,7 @@ export const PAY_EVERY = 4;
 /** What a perfectly clean earlier place adds to the pay of the core. */
 export const CLEAN_BONUS = 4;
 
-export type Breed = 'regular' | 'fat' | 'builder' | 'resident' | 'glowing';
+export type Breed = 'regular' | 'fat' | 'builder' | 'resident' | 'glowing' | 'gull';
 
 export interface Bird {
   /** How much it can take before it flies away. */
@@ -104,6 +108,8 @@ export const BIRDS: Record<Breed, Bird> = {
   resident: { ...regular, nerve: 20 },
   /** Whatever it soils keeps glowing. */
   glowing: regular,
+  /** Flies over everything to a guest and takes their food. Without a guest in sight it behaves like a pigeon. */
+  gull: { nerve: 60, walk: 2.2, soil: 4 },
 };
 export const FLEE = 9;
 /** Dirt per second on anything that glows. */
