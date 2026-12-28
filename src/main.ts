@@ -4,6 +4,7 @@ import { hint } from './hints';
 import { LEVELS, type Level } from './levels';
 import { finished, load, openLevels, record, save, tally, type Progress, type Store } from './progress';
 import { inviting } from './guests';
+import { Menu } from './menu';
 import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
 import { crowd, feeling } from './moods';
 import { score, summary } from './score';
@@ -58,6 +59,7 @@ let messageAge = 0;
 let debt = 0;
 let zoomed = 0;
 let lastTime = 0;
+const menu = new Menu();
 
 const ACTIONS: Record<Action, { name: string; key: string; about: string }> = {
   clap: { name: 'Clap', key: 'C', about: 'Free. Scares every pigeon in the circle, then your hands need a moment. A right-click picks it as well.' },
@@ -137,7 +139,32 @@ function controls(): void {
       controls();
     }),
     button(speaker.muted ? 'Sound is off (M)' : 'Sound is on (M)', toggleSound),
+    button('Menu (Esc)', showMenu),
   );
+}
+
+/** The game waits behind the menu, exactly as it was. */
+function showMenu(): void {
+  if (phase === 'zoom') return;
+  const go = (then: () => void) => () => {
+    menu.hide();
+    then();
+  };
+  menu.show({
+    progress,
+    running: phase === 'running',
+    muted: speaker.muted,
+    resume: go(() => {}),
+    play: (level) => go(() => open(level))(),
+    letter: go(() => {
+      open(LEVELS.at(-1)!);
+      farewell();
+    }),
+    sound: () => {
+      toggleSound();
+      return speaker.muted;
+    },
+  });
 }
 
 function toggleSound(): void {
@@ -198,7 +225,6 @@ function open(level: Level): void {
 function letter(): void {
   phase = 'intro';
   const { level } = siege;
-  const others = openLevels(progress).filter((l) => l !== level);
   const carried = progress[level.id - 1];
   const lines = [...level.intro];
   if (carried) lines.push(`You left it ${percent(carried.clean)} clean, so it pays ${siege.corePay} every 4 seconds.`);
@@ -211,7 +237,7 @@ function letter(): void {
       find('card').replaceChildren();
     }],
     ...(finished(progress) ? [['The last letter', farewell] as [string, () => void]] : []),
-    ...others.map((l): [string, () => void] => [`Go to ${l.id}. ${l.name}`, () => open(l)]),
+    ['Menu', showMenu],
   ]);
 }
 
@@ -235,7 +261,7 @@ function finish(): void {
   const { level } = siege;
   const again: [string, () => void] = [siege.outcome === 'won' ? 'Play it again' : 'Try again', () => open(level)];
   if (siege.outcome === 'lost') {
-    card(`${clock()}. ${lostCafes(siege) ? 'All three cafés have' : `${level.core} has`} been lost.`, [level.lost, results(false)], [again]);
+    card(`${clock()}. ${lostCafes(siege) ? 'All three cafés have' : `${level.core} has`} been lost.`, [level.lost, results(false)], [again, ['Menu', showMenu]]);
     return;
   }
   const before = progress[level.id]?.score;
@@ -269,7 +295,7 @@ function farewell(): void {
     'Building management thanks you for your service and considers the pigeon problem solved. The pigeons have been informed. They have asked where you will be having breakfast tomorrow.',
     table,
     sum,
-  ], LEVELS.map((l): [string, () => void] => [`Play ${l.id}. ${l.name}`, () => open(l)]));
+  ], [['Back to the menu', showMenu]]);
 }
 
 function zoomTo(level: Level): void {
@@ -479,6 +505,12 @@ canvas.addEventListener('wheel', (event) => {
 window.addEventListener('keydown', (event) => {
   // Leaves the browser's own shortcuts alone, such as reloading.
   if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key === 'Escape') {
+    if (!menu.open) showMenu();
+    else if (phase === 'running') menu.hide();
+    return;
+  }
+  if (menu.open) return;
   if (event.code === 'Space') {
     if (phase !== 'running') return;
     event.preventDefault();
@@ -495,7 +527,7 @@ window.addEventListener('keydown', (event) => {
   if (chosen) pick(chosen);
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && !paused) togglePause();
+  if (document.hidden && !paused && !menu.open) togglePause();
 });
 
 function resize(): void {
@@ -514,6 +546,11 @@ window.addEventListener('resize', resize);
 function loop(time: number): void {
   const elapsed = Math.min(0.1, (time - lastTime) / 1000);
   lastTime = time;
+  if (menu.open) {
+    menu.draw(elapsed, time / 1000);
+    requestAnimationFrame(loop);
+    return;
+  }
   messageAge += elapsed;
   if (messageAge > 3) message = '';
   if (phase === 'zoom') {
@@ -573,4 +610,5 @@ function leave(elapsed: number): void {
 
 find('purse').prepend(coin());
 open(openLevels(progress).at(-1)!);
+showMenu();
 requestAnimationFrame(loop);

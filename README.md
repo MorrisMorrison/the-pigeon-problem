@@ -4,9 +4,15 @@ A small browser game about a breakfast, its furniture, and the pigeons who disag
 
 There are five levels: the balcony, the roof terrace, the courtyard, the district and the city. Each ends with a summary and a score.
 
-Guests sit on clean chairs and pay, twice as much when the chair faces a table. Pigeons and noisy defences close by spoil their mood, peace and quiet makes them generous. Keys 1 to 9 pick items, C claps, S scrubs, X sells, D disinfects, R or the mouse wheel turns, space pauses, M turns the sound off and on.
+Guests sit on clean chairs and pay, twice as much when the chair faces a table. Pigeons and noisy defences close by spoil their mood, peace and quiet makes them generous. Keys 1 to 9, 0 and P pick items, C claps, S scrubs, X sells, D disinfects, R or the mouse wheel turns, space pauses, M turns the sound off and on, Esc opens the menu.
+
+In the city there are also gulls. They fly over every wall and steal food from guests, unless a parasol hides them or a kite is faster.
 
 ## Play
+
+In the browser: https://morrismorrison.github.io/the-pigeon-problem/
+
+This is an early prototype, made for a mouse and a large screen. To build it yourself:
 
 ```
 npm install
@@ -20,4 +26,3 @@ Then open `dist/index.html` with a double-click. It needs no server and no inter
 - `npm test` runs all tests, including simulated players that check the balance.
 - Items and pigeons are in `src/data.ts`, levels in `src/levels.ts`, pictures in `src/art.ts`.
 - Design: `docs/superpowers/specs/`. Plans: `docs/superpowers/plans/`.
-- The earlier, calm version is on the branch `stage-1-prototype`.

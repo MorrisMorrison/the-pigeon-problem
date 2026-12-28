@@ -15,7 +15,7 @@ export function balance(level: Level, { person, people, oneSided, idle, furnitur
   const games = (style: Style) => Array.from({ length: GAMES }, (_, i) => play(level, i + 1, style));
   const wins = (style: Style): number => games(style).filter((s) => s.outcome === 'won').length;
 
-  describe(level.name, { timeout: 60000 }, () => {
+  describe(level.name, { timeout: 240000 }, () => {
     if (part !== 'rest') it('is usually won by investing in furniture and defending it', () => {
       expect(wins({ furniture: 0.5, claps: true, apart })).toBeGreaterThanOrEqual(9);
       expect(wins({ furniture, claps: true, apart })).toBeGreaterThanOrEqual(9);

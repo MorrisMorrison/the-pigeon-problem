@@ -77,3 +77,29 @@ button:focus-visible { outline: 2px solid #ffffff; outline-offset: 1px; }
   #middle:not(.beside) aside { grid-template-columns: 1fr; }
   #card { position: static; width: 100%; margin-top: 8px; }
 }
+
+#menu { position: fixed; inset: 0; z-index: 10; overflow: auto; background: #1c1730; }
+#menu[hidden] { display: none; }
+#menu > canvas { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: none; opacity: 0.3; }
+#menu > div { position: relative; min-height: 100%; padding: 20px 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+#menu > div > canvas { width: 488px; max-width: 92vw; }
+#menu .tagline { font-size: 16px; color: #ffe08a; text-align: center; }
+#menu .choices { display: grid; gap: 8px; width: min(340px, 100%); margin: 6px 0; }
+#menu .choices button { font-size: 16px; padding: 10px; box-shadow: inset 0 -4px 0 #2c2450; }
+#menu .choices .first { background: #ffc75a; border-color: #ffe08a; color: #241a42; box-shadow: inset 0 -4px 0 #d99a35; font-weight: bold; }
+#menu .levels { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+#menu .levels button { width: 140px; padding: 8px 6px 10px; display: grid; gap: 2px; box-shadow: inset 0 -4px 0 #2c2450; }
+#menu .levels b { font-size: 20px; color: #ffe08a; }
+#menu .levels button:disabled { background: #2b2549; border-color: #3d3463; color: #a9a1cc; cursor: default; }
+#menu .levels button:disabled b { color: #a9a1cc; }
+#menu .fine { font-size: 12px; color: #d5cff0; text-align: center; }
+#menu .touch { display: none; }
+#menu .help { width: min(620px, 100%); padding: 12px 16px; }
+#menu dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
+#menu dt { color: #ffe08a; }
+#menu dd { margin: 0; }
+#menu .keys { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #4a3f78; }
+#menu kbd { font: inherit; padding: 0 5px; background: #3a3162; border: 1px solid #5a4d92; color: #ffe08a; }
+@media (max-height: 700px) { #menu > div { padding: 8px 16px; gap: 8px; } #menu .choices button { padding: 7px; } }
+@media (pointer: coarse) { #menu .touch { display: block; } }
+body:has(#menu:not([hidden])) { overflow: hidden; }
