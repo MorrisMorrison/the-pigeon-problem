@@ -64,8 +64,9 @@ class Ground {
   /** The sprinkler closest to the middle that is still without disinfectant, once glowing pigeons are announced. */
   upgrade(most: number): number | undefined {
     const { level, buildings } = this.s;
+    const sprinklers = buildings.filter((b) => b?.kind === 'sprinkler').length;
     const from = level.special.find((x) => x.breed === 'glowing')?.from ?? Infinity;
-    if (!level.disinfectant || seconds(this.s) < from - 60 || buildings.filter((b) => b?.treated).length >= most) return undefined;
+    if (!level.disinfectant || seconds(this.s) < from - 60 || buildings.filter((b) => b?.treated).length >= Math.max(most, sprinklers * 0.5)) return undefined;
     return buildings.flatMap((b, t) => (b?.kind === 'sprinkler' && !b.treated && !b.overrun ? [t] : [])).sort((a, b) => this.far(a) - this.far(b))[0];
   }
   /** Seats for the tables there are, or else a new table with room around it. */
@@ -87,6 +88,37 @@ class Ground {
     }
     const table = choose(tiles.filter((t) => this.free(t) && this.far(t) <= reach && this.around(t).filter(this.free).length >= Math.min(3, chairs + 1)));
     return table === undefined ? undefined : ['table', table];
+  }
+  /** A glowing pigeon where no disinfectant reaches: treat the closest sprinkler, or put a new one there. True if there is one, even without the money for it. */
+  respond(): boolean {
+    const { s } = this;
+    if (!s.level.disinfectant) return false;
+    const { cols } = s.level;
+    const far = (p: { x: number; y: number }, t: number): number => Math.hypot((t % cols) + 0.5 - p.x, Math.floor(t / cols) + 0.5 - p.y);
+    const reach = SPECS.sprinkler.radius - 0.5;
+    const sprinklers = s.buildings.flatMap((b, t) => (b?.kind === 'sprinkler' && !b.overrun ? [t] : []));
+    const bird = s.pigeons.find((p) => p.breed === 'glowing' && p.soiling && !p.fleeing && !sprinklers.some((t) => s.buildings[t]!.treated && far(p, t) <= reach));
+    if (!bird) return false;
+    const close = sprinklers.filter((t) => far(bird, t) <= reach).sort((a, b) => far(bird, a) - far(bird, b))[0];
+    if (close !== undefined) {
+      disinfect(s, close);
+      return true;
+    }
+    const spot = s.buildings.map((_, t) => t).filter((t) => this.free(t) && far(bird, t) >= 1.2 && far(bird, t) <= reach).sort((a, b) => this.far(a) - this.far(b))[0];
+    if (spot !== undefined) place(s, 'sprinkler', spot);
+    return spot !== undefined;
+  }
+  /** Wipes the worst spot of the ground, the closer to the middle the better. */
+  wipe(): void {
+    let worst = -1;
+    let most = 0;
+    this.s.dirt.forEach((splats, t) => {
+      const worth = splats ? splats * 4 - this.far(t) + 40 : 0;
+      if (worth <= most) return;
+      most = worth;
+      worst = t;
+    });
+    if (worst >= 0) scrub(this.s, worst);
   }
   /** The closest free tile that is at least this far from the middle. */
   nearest(apart: number): number | undefined {
@@ -113,13 +145,15 @@ export function playAs({ pace, miss, chairs, most, ring, cosy }: Person, level: 
   const act = (): void => {
     const bird = s.pigeons.find((p) => p.soiling && !p.fleeing);
     if (bird && clap(s, bird.x + (rng() * 2 - 1) * miss, bird.y + (rng() * 2 - 1) * miss)) return;
+    const before = s.money;
+    if (ground.respond() && s.money < before) return;
     const dirty = s.buildings.findIndex((b) => b?.overrun && s.money >= scrubCost(b));
     if (dirty >= 0) {
       scrub(s, dirty);
       return;
     }
     // Somebody to clean up, once the place earns something.
-    if (level.items.includes('janitor') && income(s) >= 5 && standing(s, 'janitor') < limit(s, 'janitor')) {
+    if (level.items.includes('janitor') && income(s) >= 2.5 && standing(s, 'janitor') < limit(s, 'janitor')) {
       const closet = ground.nearest(1.5);
       if (closet !== undefined && place(s, 'janitor', closet) === null) return;
     }
@@ -140,12 +174,19 @@ export function playAs({ pace, miss, chairs, most, ring, cosy }: Person, level: 
       // Once the middle is full of furniture, the rest of the money goes into defences.
       if (wish) return;
     }
-    if (s.buildings.filter((b) => b && defences.includes(b.kind as Buildable)).length >= most) return;
+    if (s.buildings.filter((b) => b && defences.includes(b.kind as Buildable)).length >= most) {
+      ground.wipe();
+      return;
+    }
     while (standing(s, defences[0]) >= limit(s, defences[0])) defences.push(defences.shift()!);
     const kind = defences[0];
     const tile = any(s.buildings.map((_, t) => t).filter((t) => ground.free(t) && ground.away(t) >= ring[0] && ground.away(t) <= ring[1]));
     const paid = tile === undefined ? 0 : buy(s, kind, tile, ground.outwards(tile));
-    if (!paid) return;
+    if (!paid) {
+      // Nothing affordable, so there is time to clean.
+      ground.wipe();
+      return;
+    }
     defended += paid;
     defences.push(defences.shift()!);
   };
@@ -158,7 +199,7 @@ export function playAs({ pace, miss, chairs, most, ring, cosy }: Person, level: 
 }
 
 /** Acts twice a second, like an attentive but unimaginative person. Returns the finished game. */
-export function play(level: Level, seed: number, style: Style, until = Infinity): Siege {
+export function play(level: Level, seed: number, style: Style, until = level.end + 300): Siege {
   const s = newSiege(level, seed);
   const ground = new Ground(s);
   const nearest = (tiles: number[]): number | undefined => tiles.sort((a, b) => ground.far(a) - ground.far(b))[0];
@@ -173,16 +214,21 @@ export function play(level: Level, seed: number, style: Style, until = Infinity)
         const close = s.pigeons.filter((p) => p.soiling && !p.fleeing);
         if (close.length) clap(s, close[0].x, close[0].y);
       }
+      // Saves up for disinfectant when it is needed.
+      const urgent = style.builds !== false && ground.respond();
       const dirty = s.buildings.findIndex(
         (b, i) => b && i !== s.core && b.kind !== 'planter' && b.hp < SPECS[b.kind].hp * 0.35 && s.money >= scrubCost(b),
       );
       if (dirty >= 0) scrub(s, dirty);
       else if (ground.glowing() >= 0) scrub(s, ground.glowing());
+      if (style.claps && style.builds !== false && s.tick % (2 * TPS) === 0) ground.wipe();
       const sprinkler = ground.upgrade(3);
       if (sprinkler !== undefined && style.builds !== false) disinfect(s, sprinkler);
       while (standing(s, defences[wish % defences.length]) >= limit(s, defences[wish % defences.length])) wish++;
       const nice = spentNice < style.furniture * (spentAll + 1);
-      if (style.builds !== false && nice) {
+      if (urgent) {
+        // Nothing else is worth the money now.
+      } else if (style.builds !== false && nice) {
         const next = ground.furniture(3, nearest);
         const paid = next ? buy(s, ...next) : 0;
         spentAll += paid;

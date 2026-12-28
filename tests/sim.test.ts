@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { BIRDS, PAY_EVERY, SPECS, TPS, type Breed } from '../src/data';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { BIRDS, DISINFECTANT, DROPPINGS, PAY_EVERY, SPECS, TPS, type Breed } from '../src/data';
 import { isWall, LEVELS } from '../src/levels';
 import { flowField } from '../src/paths';
 import { clap, cleanliness, disinfect, income, isHatched, isNest, lostCafes, newSiege as start, nextFlock, payOf, place, price, remaining, scrub, scrubCost, sell, step, turn, type Siege } from '../src/sim';
@@ -23,6 +23,50 @@ const hold = (s: Siege, secs: number): void => {
 const pigeonAt = (s: Siege, x: number, y: number, breed: Breed = 'regular'): void => {
   s.pigeons.push({ x, y, ox: 0, oy: 0, nerve: BIRDS[breed].nerve, breed, fleeing: false, soiling: false, left: false });
 };
+
+// Droppings fall at random, so only the tests about them have any.
+const { rate } = DROPPINGS;
+beforeEach(() => void (DROPPINGS.rate = 0));
+afterAll(() => void (DROPPINGS.rate = rate));
+
+describe('droppings', () => {
+  const alone = (): Siege => Object.assign(newSiege(1), { spawnDebt: -1000, flocks: [] });
+
+  it('fall where pigeons walk, up to three on a tile', () => {
+    DROPPINGS.rate = TPS;
+    const s = alone();
+    pigeonAt(s, 0.5, 0.5);
+    run(s, 3);
+    expect(Math.max(...s.dirt)).toBe(DROPPINGS.most);
+  });
+
+  it('make pigeons faster and harder to scare', () => {
+    const after = (splats: number): [number, number] => {
+      const s = alone();
+      s.dirt.fill(splats);
+      pigeonAt(s, 0.5, 0.5);
+      const from = { ...s.pigeons[0] };
+      step(s);
+      const walked = Math.hypot(s.pigeons[0].x - from.x, s.pigeons[0].y - from.y);
+      clap(s, 0.5, 0.5);
+      return [walked, from.nerve - s.pigeons[0].nerve];
+    };
+    const [clean, dirty] = [after(0), after(3)];
+    expect(dirty[0] / clean[0]).toBeCloseTo(1 + 3 * DROPPINGS.faster);
+    expect(dirty[1] / clean[1]).toBeCloseTo(1 - 3 * DROPPINGS.calmer);
+  });
+
+  it('are scrubbed for free, with the tiles next to them', () => {
+    const s = alone();
+    s.money = 0;
+    const tile = s.buildings.findIndex((b, t) => !b && t > s.level.cols && t % s.level.cols > 0 && !s.buildings[t + 1]);
+    s.dirt[tile] = 3;
+    s.dirt[tile + 1] = 1;
+    expect(scrub(s, tile)).toBeNull();
+    expect([s.dirt[tile], s.dirt[tile + 1], s.money]).toEqual([0, 0, 0]);
+    expect(scrub(s, tile)).toMatch(/Nothing/);
+  });
+});
 
 describe('siege', () => {
   it('plays out the same for the same seed', () => {
@@ -535,18 +579,18 @@ describe('district', () => {
     expect(disinfect(s, tile)).toMatch(/Scrub/);
     scrub(s, tile);
     s.buildings[tile]!.overrun = false;
-    s.money = 79;
+    s.money = DISINFECTANT.cost - 1;
     expect(disinfect(s, tile)).toMatch(/Not enough/);
     s.money = 200;
     expect(disinfect(s, tile)).toBeNull();
-    expect(s.money).toBe(120);
+    expect(s.money).toBe(200 - DISINFECTANT.cost);
     expect(disinfect(s, tile)).toMatch(/already/);
     s.buildings[tile]!.hp = 5;
     scrub(s, tile);
     expect(s.buildings[tile]!.treated).toBe(true);
     const { money } = s;
     sell(s, tile);
-    expect(s.money).toBe(money + (SPECS.sprinkler.cost + 80) / 2);
+    expect(s.money).toBe(money + (SPECS.sprinkler.cost + DISINFECTANT.cost) / 2);
     const early = start(COURTYARD, 1);
     early.money = 1000;
     place(early, 'sprinkler', early.core + 2);
@@ -569,7 +613,7 @@ describe('district', () => {
     expect(s.buildings[s.cafes[0]]!.glows).toBe(true);
   });
 
-  it('scares glowing pigeons twice as fast, and others a little less', () => {
+  it('scares glowing pigeons three times as fast, and others a little less', () => {
     const nerves = (breed: Breed): number => {
       const s = quiet();
       place(s, 'sprinkler', s.core + 2);
@@ -579,6 +623,35 @@ describe('district', () => {
       return BIRDS[breed].nerve - s.pigeons[0].nerve;
     };
     expect(nerves('regular')).toBeCloseTo(4);
-    expect(nerves('glowing')).toBeCloseTo(8);
+    expect(nerves('glowing')).toBeCloseTo(12);
+  });
+
+  it('is the only thing that scares glowing pigeons', () => {
+    for (const kind of ['owl', 'sprinkler', 'hose', 'cat', 'radio'] as const) {
+      const nerve = (breed: Breed): number => {
+        const s = quiet();
+        s.money = 1000;
+        expect(place(s, kind, s.core + 2, 0)).toBeNull();
+        pigeonAt(s, 17.5, 8.5, breed);
+        run(s, 6);
+        return BIRDS[breed].nerve - (s.pigeons[0]?.nerve ?? 0);
+      };
+      expect([kind, nerve('glowing')]).toEqual([kind, 0]);
+      expect([kind, nerve('regular') > 0]).toEqual([kind, true]);
+    }
+    const s = quiet();
+    pigeonAt(s, 17.5, 8.5, 'glowing');
+    clap(s, 17.5, 8.5);
+    expect(s.pigeons[0].nerve).toBe(BIRDS.glowing.nerve);
+  });
+
+  it('goes for glowing pigeons first', () => {
+    const s = quiet();
+    place(s, 'sprinkler', s.core + 2);
+    disinfect(s, s.core + 2);
+    pigeonAt(s, 16.5, 8.5, 'regular');
+    pigeonAt(s, 18, 8.5, 'glowing');
+    run(s, 0.5);
+    expect(s.pigeons.map((p) => p.nerve < BIRDS[p.breed].nerve)).toEqual([false, true]);
   });
 });

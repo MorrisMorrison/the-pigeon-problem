@@ -66,7 +66,7 @@ const HELP: [string, string][] = [
   ['The job', 'Get rid of every flock. The last one is the largest, and once it is gone you have won. If the pigeons soil what you defend completely, it is lost.'],
   ['Earn', 'Guests sit on chairs and pay, twice as much at a table. Happy guests pay more and bring others.'],
   ['Defend', 'Spend the money on sprinklers, owls and more. Pigeons, dirt and noise close to guests spoil their mood.'],
-  ['Clean', 'A soiled item stops working. Scrub it, or hire a janitor from the second level on.'],
+  ['Clean', 'On droppings pigeons are faster and harder to scare, and a soiled item stops working. Scrub both, or hire a janitor from the second level on.'],
   ['Clap', 'Free, and it scares every pigeon in the circle. Hands get sore, so the wait grows if you clap a lot.'],
 ];
 const KEYS: [string, string][] = [['1 to 9, 0, P, J', 'pick an item'], ['C', 'clap'], ['S', 'scrub'], ['X', 'sell'], ['R or wheel', 'turn'], ['Space', 'pause'], ['F', 'speed: 1x, 2x, 4x'], ['M', 'sound'], ['Esc', 'menu']];

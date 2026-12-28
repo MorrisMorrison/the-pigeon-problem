@@ -1,5 +1,5 @@
 import './style.css';
-import { AT_TABLE, BOTHER, DISINFECTANT, JANITOR, NOTICE, PAY_EVERY, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
+import { AT_TABLE, BOTHER, DISINFECTANT, DROPPINGS, JANITOR, NOTICE, PAY_EVERY, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
 import { hint } from './hints';
 import { LEVELS, type Level } from './levels';
 import { finished, load, openLevels, record, save, tally, type Progress, type Store } from './progress';
@@ -68,9 +68,9 @@ let speech: { home: number; text: string; age: number } | null = null;
 
 const ACTIONS: Record<Action, { name: string; key: string; about: string }> = {
   clap: { name: 'Clap', key: 'C', about: 'Free. Scares every pigeon in the circle, then your hands need a moment, and a longer one each time you do it again soon. A right-click picks it as well.' },
-  scrub: { name: 'Scrub', key: 'S', about: 'Makes a dirty item clean again. Hold the button to scrub several.' },
+  scrub: { name: 'Scrub', key: 'S', about: 'Makes a dirty item clean again. The ground is free: hold the button and drag. On droppings pigeons are faster and harder to scare.' },
   sell: { name: 'Sell', key: 'X', about: 'Gives half the price back.' },
-  disinfect: { name: 'Disinfect', key: 'D', about: `Fills one sprinkler with disinfectant. It then cleans a glowing thing in its reach every ${DISINFECTANT.every} seconds, and glowing pigeons hate it. Others mind it a little less than water.` },
+  disinfect: { name: 'Disinfect', key: 'D', about: `Fills one sprinkler with disinfectant. Nothing else scares glowing pigeons. It also cleans a glowing thing in its reach every ${DISINFECTANT.every} seconds. Other pigeons mind it a little less than water.` },
   turn: { name: 'Turn', key: 'R', about: 'Turns chairs and hoses. R or the mouse wheel do it without picking this first.' },
 };
 /** What the player can do in this level besides building. */
@@ -415,7 +415,9 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
 let shownInfo = '';
 function info(): void {
   const b = hover && siege.buildings[hover.tile];
-  const text = peek ? describe(peek) : b ? inspect(b, hover!.tile) : describe(tool);
+  const splats = hover ? siege.dirt[hover.tile] : 0;
+  const ground = { title: 'Droppings', about: 'Pigeons feel at home here. Scrubbing the ground is free: hold the button and drag.', rows: [['Pigeons walk', `+${percent(splats * DROPPINGS.faster)}`], ['Harder to scare', `+${percent(splats * DROPPINGS.calmer)}`]] as Row[], tip: '' };
+  const text = peek ? describe(peek) : b ? inspect(b, hover!.tile) : splats && tool === 'scrub' ? ground : describe(tool);
   const key = JSON.stringify(text);
   if (key === shownInfo) return;
   shownInfo = key;

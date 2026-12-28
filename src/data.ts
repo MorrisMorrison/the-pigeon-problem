@@ -53,9 +53,14 @@ export const SPECS: Record<Kind, Spec> = {
   radio: { ...plain, name: 'Radio', about: 'Scares a whole crowd at once with the shipping forecast.', cost: 170, hp: 60, radius: 3, hit: 8, every: 2.5, noise: 0.24, most: 1 },
   kite: { ...plain, name: 'Kite', about: 'Looks like a falcon from below. Silent, reaches far, and goes for gulls first.', cost: 120, hp: 50, radius: 6, hit: 12, every: 1, most: 2 },
   parasol: { ...plain, name: 'Parasol', about: 'Guests close to it keep their food. Gulls cannot see what is underneath.', cost: 35, rise: 5, hp: 60, radius: 1.6, furniture: true },
-  janitor: { ...plain, name: 'Janitor', about: 'Walks around and cleans what is dirty, free of charge. Takes a share of everything you earn, and breaks in his closet.', cost: 120, hp: 60, most: 0.5 },
+  janitor: { ...plain, name: 'Janitor', about: 'Walks around and cleans what is dirty, free of charge. Takes a share of everything you earn, and breaks in his closet.', cost: 60, hp: 60, most: 0.5 },
 };
 
+/**
+ * Walking pigeons soil the ground: how often per second, how many splats fit on a tile, and what each does
+ * for whoever walks there: they are faster, and feel so much at home that everything scares them less.
+ */
+export const DROPPINGS = { rate: 0.06, most: 3, faster: 0.1, calmer: 0.1 };
 /** Pigeons near strips walk this much slower. */
 export const SLOW = 0.5;
 /** Half the width of the hose's jet, in tiles. */
@@ -109,7 +114,7 @@ export const BIRDS: Record<Breed, Bird> = {
   builder: regular,
   /** Hatched here. */
   resident: { ...regular, nerve: 20 },
-  /** Whatever it soils keeps glowing. */
+  /** Whatever it soils keeps glowing, and only disinfectant scares it. */
   glowing: regular,
   /** Flies over everything to a guest and takes their food. Without a guest in sight it behaves like a pigeon. */
   gull: { nerve: 60, walk: 2.2, soil: 4 },
@@ -120,10 +125,10 @@ export const GLOW = 1;
 
 /** An upgrade for one sprinkler. */
 export const DISINFECTANT = {
-  cost: 80,
-  /** That sprinkler hits this much less hard, but glowing pigeons so many times harder. */
+  cost: 50,
+  /** That sprinkler hits this much less hard, but glowing pigeons so many times harder. Nothing else scares those at all. */
   weaker: 0.8,
-  glowing: 2,
+  glowing: 3,
   /** Cleans one glowing thing in its reach every so many seconds. */
   every: 3,
 };
@@ -145,7 +150,7 @@ export const CLAP_EVERY = 2;
 export const SORE = { most: 8, recovers: 0.12 };
 
 /** Things he cleans are dirtier than `notices`. Times in seconds, stamina in things cleaned before a break, wage as a share of the income. */
-export const JANITOR = { wage: 0.2, payday: 10, walk: 2, notices: 0.6, sweeps: 1.5, overrun: 3, nest: 6, stamina: 6, pause: 15 };
+export const JANITOR = { wage: 0.05, payday: 10, walk: 2.5, notices: 0.6, floor: 0.4, floorCounts: 0.2, sweeps: 1.5, overrun: 3, nest: 6, stamina: 6, pause: 15 };
 
 /** The first single pigeon does not come earlier than this. */
 export const FIRST_PIGEON = 4;

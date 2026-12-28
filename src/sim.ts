@@ -75,6 +75,8 @@ export interface Siege {
   tick: number;
   money: number;
   buildings: (Building | null)[];
+  /** Splats on the ground, per tile. */
+  dirt: Uint8Array;
   pigeons: Pigeon[];
   guests: Guest[];
   guestCount: number;
@@ -145,7 +147,7 @@ export function newSiege(level: Level, seed: number, cleanliness = 0): Siege {
     level, core, cafes, corePay: SPECS.core.pay + Math.round(D.CLEAN_BONUS * cleanliness),
     tick: 0, money: level.startMoney, buildings, pigeons: [], guests: [], guestCount: 0, outcome: 'playing', clapReady: 0, sore: 0, scared: 0, claps: 0,
     earned: 0, served: 0, overruns: 0, scrubs: 0, swept: 0, wages: 0, fame: D.FAME.start, joys: 0, visits: 0, noises: [],
-    flocks, effects: [], rng, spawnDebt: 0, flow: null,
+    dirt: new Uint8Array(buildings.length), flocks, effects: [], rng, spawnDebt: 0, flow: null,
   };
 }
 
@@ -211,6 +213,7 @@ export function place(s: Siege, kind: Buildable, tile: number, facing?: Facing):
   const cost = price(s, kind);
   if (s.money < cost) return `Not enough money. ${SPECS[kind].name} costs ${cost}.`;
   s.money -= cost;
+  s.dirt[tile] = 0;
   s.buildings[tile] = build(kind, facing ?? (kind === 'chair' ? towardsTable(s, tile) : undefined));
   if (kind === 'janitor') {
     s.buildings[tile]!.janitor = newJanitor(tile, s.level.cols);
@@ -239,7 +242,11 @@ export function turn(s: Siege, tile: number, by: 1 | -1 = 1): string | null {
 
 export function scrub(s: Siege, tile: number): string | null {
   const b = s.buildings[tile];
-  if (!b) return 'Nothing to scrub here.';
+  if (!b) {
+    if (!wipe(s, tile)) return 'Nothing to scrub here.';
+    s.scrubs++;
+    return null;
+  }
   if (b.kind === 'core') return `${s.level.core} recovers by itself once it is left alone.`;
   if (b.hp >= SPECS[b.kind].hp) return 'That is clean.';
   const cost = scrubCost(b);
@@ -248,6 +255,17 @@ export function scrub(s: Siege, tile: number): string | null {
   s.scrubs++;
   sweepUp(s, tile);
   return null;
+}
+
+/** Cleans the ground, one brush wide: this tile and its neighbours. False if it was clean. */
+export function wipe(s: Siege, tile: number): boolean {
+  let any = false;
+  for (const t of [tile, ...FACINGS.map((f) => ahead(s.level, tile, f))]) {
+    if (t < 0 || s.dirt[t] === 0) continue;
+    s.dirt[t] = 0;
+    any = true;
+  }
+  return any;
 }
 
 /** Makes something as good as new. Whoever sits, naps or works there stays. */
@@ -300,8 +318,16 @@ export function clap(s: Siege, x: number, y: number): boolean {
 /** Whether the cafés are why a level is lost. */
 export const lostCafes = (s: Siege): boolean => s.cafes.length > 0 && s.cafes.every((tile) => s.buildings[tile]!.overrun);
 
+/** Whether it can be scared at all: glowing pigeons mind nothing but disinfectant. */
+const minds = (p: Pigeon, treated = false): boolean => !p.fleeing && (treated || p.breed !== 'glowing');
+
+/** Splats under a pigeon. Outside there are none. */
+function splats({ level: { cols, rows }, dirt }: Siege, { x, y }: Pigeon): number {
+  return x < 0 || y < 0 || x >= cols || y >= rows ? 0 : dirt[Math.floor(y) * cols + Math.floor(x)];
+}
+
 function unsettle(s: Siege, p: Pigeon, amount: number): void {
-  p.nerve -= amount;
+  p.nerve -= amount * (1 - splats(s, p) * D.DROPPINGS.calmer);
   if (p.nerve <= 0 && !p.fleeing) {
     p.fleeing = true;
     p.soiling = false;
@@ -312,7 +338,7 @@ function unsettle(s: Siege, p: Pigeon, amount: number): void {
 function hitAll(s: Siege, x: number, y: number, radius: number, amount: number): boolean {
   let any = false;
   for (const p of s.pigeons) {
-    if (p.fleeing || Math.hypot(p.x - x, p.y - y) > radius) continue;
+    if (!minds(p) || Math.hypot(p.x - x, p.y - y) > radius) continue;
     unsettle(s, p, amount);
     any = true;
   }
@@ -404,15 +430,17 @@ function movePigeon(s: Siege, p: Pigeon, flow: Flow, strips: [x: number, y: numb
   const col = (tile: number): number => tile % cols;
   const row = (tile: number): number => Math.floor(tile / cols);
   const { walk, soil } = BIRDS[p.breed];
-  const speed = strips.some(([x, y]) => Math.hypot(p.x - x, p.y - y) <= SPECS.strips.radius) ? walk * D.SLOW : walk;
   const c = Math.floor(p.x);
   const r = Math.floor(p.y);
-  if (c < 0 || c >= cols || r < 0 || r >= rows) {
+  const outside = c < 0 || c >= cols || r < 0 || r >= rows;
+  const speed = walk * (1 + splats(s, p) * D.DROPPINGS.faster) * (strips.some(([x, y]) => Math.hypot(p.x - x, p.y - y) <= SPECS.strips.radius) ? D.SLOW : 1);
+  if (outside) {
     moveTo(p, Math.min(cols - 0.5, Math.max(0.5, p.x)), Math.min(rows - 0.5, Math.max(0.5, p.y)), speed);
     return;
   }
   const here = r * cols + c;
   const under = s.buildings[here];
+  if (!under && s.dirt[here] < D.DROPPINGS.most && s.rng() < D.DROPPINGS.rate / TPS) s.dirt[here]++;
   if (p.breed === 'builder' && under && needsTwigs(under)) {
     // Its work is done. From now on it is a pigeon like any other.
     p.breed = 'regular';
@@ -480,7 +508,7 @@ function work(s: Siege, b: Building, tile: number): void {
     for (const p of s.pigeons) {
       const along = (p.x - x) * dx + (p.y - y) * dy;
       const beside = Math.abs((p.x - x) * dy) + Math.abs((p.y - y) * dx);
-      if (p.fleeing || along < 0 || along > spec.radius + 0.5 || beside > D.JET) continue;
+      if (!minds(p) || along < 0 || along > spec.radius + 0.5 || beside > D.JET) continue;
       unsettle(s, p, spec.hit);
       any = true;
     }
@@ -502,10 +530,10 @@ function work(s: Siege, b: Building, tile: number): void {
   let nearest: Pigeon | null = null;
   let range = spec.radius;
   for (const p of s.pigeons) {
-    const far = p.fleeing ? Infinity : Math.hypot(p.x - x, p.y - y);
+    const far = minds(p, b.treated) ? Math.hypot(p.x - x, p.y - y) : Infinity;
     if (far > spec.radius) continue;
-    // To a kite, any gull is closer than any pigeon.
-    const order = b.kind === 'kite' && p.breed === 'gull' ? far - 100 : far;
+    // To a kite any gull is closer than any pigeon, and to disinfectant anything that glows.
+    const order = p.breed === (b.kind === 'kite' ? 'gull' : 'glowing') ? far - 100 : far;
     if (order <= range) {
       range = order;
       nearest = p;
@@ -557,7 +585,7 @@ function prowl(s: Siege, b: Building, cat: NonNullable<Building['cat']>, x: numb
   const { radius, hit, every } = SPECS.cat;
   if (cat.mood === 'nap') {
     if (b.timer < every * TPS) return;
-    const near = s.pigeons.filter((p) => !p.fleeing && Math.hypot(p.x - x, p.y - y) <= radius);
+    const near = s.pigeons.filter((p) => minds(p) && Math.hypot(p.x - x, p.y - y) <= radius);
     // Comparing everyone with everyone would be slow, and the first thirty are a good enough guess.
     const crowd = (p: Pigeon): number => near.filter((q) => Math.hypot(p.x - q.x, p.y - q.y) <= D.POUNCE).length;
     let most = 0;
@@ -586,7 +614,7 @@ function prowl(s: Siege, b: Building, cat: NonNullable<Building['cat']>, x: numb
   if (out) {
     const far = (p: Pigeon): number => Math.hypot(p.x - x - cat.x, p.y - y - cat.y);
     s.pigeons
-      .filter((p) => !p.fleeing && far(p) <= D.POUNCE)
+      .filter((p) => minds(p) && far(p) <= D.POUNCE)
       .sort((p, q) => far(p) - far(q))
       .slice(0, D.CAT_MOST)
       .forEach((p) => unsettle(s, p, hit));

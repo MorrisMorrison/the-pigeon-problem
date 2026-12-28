@@ -57,6 +57,15 @@ describe('janitor', () => {
     expect(s.swept).toBe(JANITOR.stamina + 1);
   });
 
+  it('cleans droppings when nothing else is dirty, and tires less of it', () => {
+    const s = hired();
+    s.dirt[at(8, 4)] = 3;
+    s.dirt[at(9, 4)] = 1;
+    run(s, 6);
+    expect([s.dirt[at(8, 4)], s.dirt[at(9, 4)], s.swept]).toEqual([0, 0, 1]);
+    expect(s.buildings[HOME]!.janitor!.done).toBeCloseTo(JANITOR.floorCounts);
+  });
+
   it('cleans his own closet first', () => {
     const s = hired();
     soil(s, at(6, 4));
@@ -66,7 +75,7 @@ describe('janitor', () => {
     expect(s.buildings[HOME]!.janitor).not.toBeNull();
   });
 
-  it('gets a fifth of the income, and never more than there is', () => {
+  it('gets a twentieth of the income, and never more than there is', () => {
     const s = hired();
     run(s, 40);
     // Whole coins only, the rest is paid later.

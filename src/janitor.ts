@@ -1,6 +1,6 @@
 import { JANITOR, SPECS, TPS } from './data';
 import { flowField } from './paths';
-import { isNest, sweepUp, type Building, type Siege } from './sim';
+import { isNest, sweepUp, wipe, type Building, type Siege } from './sim';
 
 /** Occasions on which the janitor has something to say. The words are in voices.ts. */
 export type Occasion = 'hired' | 'sweep' | 'nest' | 'break' | 'back' | 'closet' | 'flock' | 'won' | 'lost';
@@ -28,10 +28,15 @@ export const newJanitor = (tile: number, cols: number): Janitor => ({
 
 const messy = (b: Building): boolean => b.kind !== 'core' && (b.overrun || b.glows || b.hp < SPECS[b.kind].hp * JANITOR.notices);
 
+/** Whether there is work on this tile: something standing there, or the ground. */
+const dirty = (s: Siege, t: number): boolean => {
+  const b = s.buildings[t];
+  return b ? messy(b) : s.dirt[t] > 0;
+};
+
 /** Tiles from one to the other. Empty if there is no way. */
 function route(s: Siege, from: number, to: number): number[] {
-  const goal = s.buildings[to];
-  const next = flowField(s, (b) => b === goal);
+  const next = flowField(s, undefined, to);
   const path: number[] = [];
   for (let tile = from; tile !== to; tile = next[tile]) {
     if (next[tile] < 0) return [];
@@ -72,24 +77,25 @@ export function toil(s: Siege, home: number, j: Janitor): void {
     case 'waiting': {
       if (s.tick % 10 !== 0) return;
       // Overrun things first, his own closet before everything else, then whatever is close.
-      const worth = (t: number): number => (t === home ? -1000 : 0) + (s.buildings[t]!.overrun ? 0 : 6) + Math.hypot((t % cols) + 0.5 - j.x, Math.floor(t / cols) + 0.5 - j.y);
+      const worth = (t: number): number => (t === home ? -1000 : 0) + (!s.buildings[t] ? 8 - s.dirt[t] : s.buildings[t]!.overrun ? 0 : 6) + Math.hypot((t % cols) + 0.5 - j.x, Math.floor(t / cols) + 0.5 - j.y);
       const taken = s.buildings.flatMap((b, t) => (b?.janitor && t !== home ? [b.janitor.target] : []));
-      const [mess] = s.buildings.flatMap((b, t) => (b && messy(b) && !taken.includes(t) ? [t] : [])).sort((a, b) => worth(a) - worth(b));
+      const [mess] = s.buildings.flatMap((_, t) => (dirty(s, t) && !taken.includes(t) ? [t] : [])).sort((a, b) => worth(a) - worth(b));
       if (mess !== undefined) go(mess, 'walking');
       else if (here !== home) go(home, 'returning');
       return;
     }
     case 'walking': {
       const b = s.buildings[j.target];
-      if (!b || !messy(b)) {
+      if (!dirty(s, j.target)) {
         j.mood = 'waiting';
         j.target = -1;
         return;
       }
       if (!walk()) return;
       j.mood = 'sweeping';
-      j.busy = (isNest(b) ? JANITOR.nest : b.overrun ? JANITOR.overrun : JANITOR.sweeps) * TPS;
-      say(j.target === home ? 'closet' : isNest(b) ? 'nest' : 'sweep');
+      j.busy = (!b ? JANITOR.floor : isNest(b) ? JANITOR.nest : b.overrun ? JANITOR.overrun : JANITOR.sweeps) * TPS;
+      // The ground is a job without end, and he rarely wants to talk about it.
+      if (b || s.rng() < 0.15) say(j.target === home ? 'closet' : b && isNest(b) ? 'nest' : 'sweep');
       return;
     }
     case 'sweeping':
@@ -98,6 +104,9 @@ export function toil(s: Siege, home: number, j: Janitor): void {
         sweepUp(s, j.target);
         s.swept++;
         j.done++;
+      } else if (wipe(s, j.target)) {
+        s.swept++;
+        j.done += JANITOR.floorCounts;
       }
       j.target = -1;
       if (j.done >= JANITOR.stamina) go(home, 'returning');

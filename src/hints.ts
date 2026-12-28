@@ -12,6 +12,7 @@ export function hint(s: Siege): string {
   if (s.buildings.some((b) => b?.overrun)) return 'Something is overrun and attracts more pigeons. Pick Scrub and click it.';
   if (annoyed) return 'A guest is annoyed and pays half. Pigeons and noisy defences belong further away from the chairs.';
   if (count('table') === 0) return 'Put a table next to the chair. Guests who face a table pay double.';
+  if (s.scrubs === 0 && s.dirt.reduce((sum, d) => sum + d, 0) > 12) return 'Pigeons on droppings are faster and harder to scare. Pick Scrub and drag it over the ground. That is free.';
   const next = nextFlock(s);
   const defences = count('sprinkler', 'owl', 'hose', 'strips');
   if (defences === 0 && next && next.at - seconds(s) < 40) return 'A whole flock is coming from below. A sprinkler would help.';

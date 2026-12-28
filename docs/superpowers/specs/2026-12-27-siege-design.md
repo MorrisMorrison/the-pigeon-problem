@@ -132,7 +132,9 @@ These replace what the sections above say.
 - Clapping makes hands sore: every clap adds a second to the wait, up to 8, and one second is recovered in about 8.
 - Between flocks small groups arrive together and unannounced, larger over time. There are fewer single pigeons.
 - A level ends with its last flock, the largest. From then on nobody else comes, and the level is won once all of them are gone.
-- **Janitor** (120, from level 2, two from level 4): walks to what is overrun, glowing or less than 60% clean and cleans it for free. After six things he takes a break of 15 seconds in his closet. Every 10 seconds he gets 20% of what was earned. His remarks are in `src/voices.ts`, recordings go into `src/voices/`.
+- **Droppings:** walking pigeons soil the ground at random, up to three splats per tile. Each makes whoever walks there 10% faster and 10% harder to scare. Scrubbing the ground is free and cleans a tile with its four neighbours.
+- **Glowing pigeons** can only be scared by sprinklers with disinfectant, which cost 50 and go for them first. Strips still slow them down.
+- **Janitor** (60, from level 2, two from level 4): walks to what is overrun, glowing or less than 60% clean, then to droppings, and cleans it for free. After six things he takes a break of 15 seconds in his closet. Droppings count as a fifth of a thing. Every 10 seconds he gets 5% of what was earned. His remarks are in `src/voices.ts`, recordings go into `src/voices/`.
 - Balance is also tested with a greedy player who claps, fills every seat and only then builds defences. This one may win at most half of the games from level 2 on.
 
 ### Main menu

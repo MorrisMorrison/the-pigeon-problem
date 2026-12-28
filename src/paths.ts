@@ -15,16 +15,17 @@ export const works = (b: Building): boolean => !b.overrun && b.kind !== 'planter
 /**
  * Cheapest way from every tile to the closest target, by default whatever still
  * works. Walking through anything else that stands there costs as much as a
- * detour of 10 tiles. Nobody walks through walls.
+ * detour of 10 tiles. Nobody walks through walls. With a goal, the way leads
+ * to that tile, whatever is on it.
  */
-export function flowField({ buildings, level }: Pick<Siege, 'buildings' | 'level'>, isTarget = works): Int16Array {
+export function flowField({ buildings, level }: Pick<Siege, 'buildings' | 'level'>, isTarget = works, goal = -1): Int16Array {
   const { cols } = level;
   const tiles = buildings.length;
   const cost = new Float64Array(tiles).fill(Infinity);
   const next = new Int16Array(tiles).fill(-1);
   const open: number[] = [];
   buildings.forEach((b, i) => {
-    if (b && isTarget(b)) {
+    if (goal >= 0 ? i === goal : b && isTarget(b)) {
       cost[i] = 0;
       open.push(i);
     }
@@ -34,7 +35,7 @@ export function flowField({ buildings, level }: Pick<Siege, 'buildings' | 'level
     for (let i = 1; i < open.length; i++) if (cost[open[i]] < cost[open[best]]) best = i;
     const tile = open.splice(best, 1)[0];
     const there = buildings[tile];
-    const step = there && !there.overrun && !isTarget(there) ? 11 : 1;
+    const step = there && !there.overrun && tile !== goal && !isTarget(there) ? 11 : 1;
     for (const n of neighbours(tile, cols, tiles)) {
       if (isWall(level, n)) continue;
       if (cost[tile] + step < cost[n]) {

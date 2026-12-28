@@ -335,6 +335,18 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
   siege.buildings.forEach((b, i) => {
     if (b?.glows) zone(ctx, (i % cols) + 0.5, Math.floor(i / cols) + 0.5, 0.8, GLOW, 0.3 + 0.12 * Math.sin(time * 4));
   });
+  siege.dirt.forEach((splats, i) => {
+    if (siege.buildings[i]) return;
+    for (let k = 0; k < splats; k++) {
+      const x = (i % cols) * TILE + 2 + Math.floor(speck(i * 5 + k * 131) * 10);
+      const y = Math.floor(i / cols) * TILE + 2 + Math.floor(speck(i * 9 + k * 57) * 10);
+      ctx.fillStyle = '#f3f1ea';
+      ctx.fillRect(x, y, 3, 2);
+      ctx.fillRect(x + 1, y - 1, 1, 4);
+      ctx.fillStyle = '#6f7466';
+      ctx.fillRect(x + 1, y, 1, 1);
+    }
+  });
   const looks = new Map(siege.guests.filter((g) => g.mood === 'seated').map((g) => [g.chair, g.look]));
 
   siege.buildings.forEach((b, i) => {
