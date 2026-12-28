@@ -3,6 +3,7 @@ import { LEVELS, type Level } from './levels';
 import { finished, openLevels, type Progress } from './progress';
 import { draw, frame, icon } from './render';
 import { newSiege, step, type Siege } from './sim';
+import { VERSION } from './version';
 
 /** Five by seven dots for every letter of the title. */
 const LETTERS: Record<string, string[]> = {
@@ -169,7 +170,7 @@ export class Menu {
       el.disabled = !open.includes(level);
     }
     if (running) this.add(this.body, 'p', 'Choosing a level here gives up the one you are playing.', 'fine');
-    this.add(this.body, 'p', 'An early prototype. No pigeon is ever hurt. Your progress stays in this browser.', 'fine');
+    this.add(this.body, 'p', `Version ${VERSION.name}${VERSION.date && ` of ${VERSION.date}`}. An early prototype. No pigeon is ever hurt. Your progress stays in this browser.`, 'fine');
     this.add(this.body, 'p', 'Made for a mouse and a large screen. On a phone it is a squeeze.', 'fine touch');
     start.focus({ preventScroll: true });
   }

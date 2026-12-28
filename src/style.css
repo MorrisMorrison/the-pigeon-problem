@@ -23,6 +23,8 @@ header { display: grid; grid-template-columns: 170px 1fr 220px; gap: 20px; align
 #income { color: #7fe0a0; }
 #line { position: relative; height: 24px; }
 #line::before { content: ''; position: absolute; inset: 14px 0 0; background: #17122a; border: 1px solid #4a3f78; }
+#below { display: flex; justify-content: space-between; gap: 12px; }
+#version { flex: none; color: #857da8; }
 #passed { position: absolute; left: 1px; top: 15px; height: 8px; background: #7fe0a0; }
 #line span { position: absolute; top: 0; padding-left: 7px; font-size: 12px; line-height: 13px; color: #ffb3a3; border-left: 4px solid #ff5a3c; height: 23px; white-space: nowrap; }
 #line span.past { color: #857da8; border-color: #6d6394; }

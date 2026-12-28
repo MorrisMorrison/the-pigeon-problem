@@ -26,5 +26,6 @@ Then open `dist/index.html` with a double-click. It needs no server and no inter
 ## Develop
 
 - `npm test` runs all tests, including simulated players that check the balance.
+- The version number in the menu and above the picture is the number of commits. It is set when the game is built.
 - Items and pigeons are in `src/data.ts`, levels in `src/levels.ts`, pictures in `src/art.ts`.
 - Design: `docs/superpowers/specs/`. Plans: `docs/superpowers/plans/`.

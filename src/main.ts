@@ -5,6 +5,7 @@ import { LEVELS, type Level } from './levels';
 import { finished, load, openLevels, record, save, tally, type Progress, type Store } from './progress';
 import { cars, inviting } from './guests';
 import { Menu } from './menu';
+import { VERSION } from './version';
 import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
 import { crowd, feeling } from './moods';
 import { score, summary } from './score';
@@ -67,6 +68,7 @@ let debt = 0;
 let zoomed = 0;
 let lastTime = 0;
 const menu = new Menu();
+document.getElementById('version')!.textContent = `v${VERSION.name}`;
 const mouth = new Mouth();
 /** What the janitor of this closet is saying, and since when. */
 let speech: { home: number; text: string; age: number } | null = null;
