@@ -104,6 +104,7 @@ button:focus-visible { outline: 2px solid #ffffff; outline-offset: 1px; }
 #menu .choices { display: grid; gap: 8px; width: min(340px, 100%); margin: 6px 0; }
 #menu .choices button { font-size: 16px; padding: 10px; box-shadow: inset 0 -4px 0 #2c2450; }
 #menu .choices .first { background: #ffc75a; border-color: #ffe08a; color: #241a42; box-shadow: inset 0 -4px 0 #d99a35; font-weight: bold; }
+#menu .pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #menu .levels { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 #menu .levels button { width: 140px; padding: 8px 6px 10px; display: grid; gap: 2px; box-shadow: inset 0 -4px 0 #2c2450; }
 #menu .levels b { font-size: 20px; color: #ffe08a; }
@@ -112,6 +113,9 @@ button:focus-visible { outline: 2px solid #ffffff; outline-offset: 1px; }
 #menu .fine { font-size: 12px; color: #d5cff0; text-align: center; }
 #menu .touch { display: none; }
 #menu .help { width: min(620px, 100%); padding: 12px 16px; }
+#menu h2 { font-size: 16px; color: #ffe08a; margin-bottom: 8px; }
+#menu .credit { font-size: 18px; text-align: center; padding: 14px 0 18px; }
+#menu dd p + p { margin-top: 4px; }
 #menu dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; }
 #menu dt { color: #ffe08a; }
 #menu dd { margin: 0; }

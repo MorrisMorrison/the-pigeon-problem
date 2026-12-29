@@ -147,7 +147,7 @@ These replace what the sections above say.
 
 ### Main menu
 
-The game starts with a menu: continue, how to play, sound, and all five levels with their best scores. Esc or a button opens it at any time except during the zoom, and the game waits behind it.
+The game starts with a menu: continue, how to play, sound, and all five levels with their best scores. Esc or a button opens it at any time except during the zoom, and the game waits behind it. Credits and a changelog of the last five versions have their own buttons; both texts are in `src/news.ts`.
 
 ## 7. Zooming out
 
@@ -237,6 +237,4 @@ Each stage gets its own plan. What playing stage A shows may change the later on
 ## Next, not built yet
 
 - More depth for the economy: café upgrades (more seats, or fewer guests who pay more and hate noise) and regulars who pay more the longer they sit undisturbed.
-- A credits screen behind its own button in the menu.
-- A changelog behind a button in the menu, with only the last few versions.
 - To explore on a separate test page: pick one of three random modifiers.

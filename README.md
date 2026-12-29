@@ -4,7 +4,7 @@ A small browser game about a breakfast, its furniture, and the pigeons who disag
 
 There are five levels: the balcony, the roof terrace, the courtyard, the district and the city. Each ends once its last flock is gone, with a summary and a score.
 
-Guests sit on clean chairs and pay, twice as much when the chair faces a table. Pigeons and noisy defences close by spoil their mood, peace and quiet makes them generous. In the district and the city there are cafés instead of chairs: each seats four, and parking lots bring the guests. There can be as many guests as there are seats, but everyone drops crumbs, and those attract more pigeons. Bins take crumbs away until they are full, a cake counter makes guests pay more and drop more, and a happy hour (H) doubles for 20 seconds what guests pay and how many pigeons come between the flocks. Keys 1 to 9, 0, P and J pick items, C claps, S scrubs, X sells, D disinfects, R or the mouse wheel turns, space pauses, F changes the speed, V fills the screen, M turns the sound off and on, Esc opens the menu.
+Guests sit on clean chairs and pay, twice as much when the chair faces a table. Pigeons and noisy defences close by spoil their mood, peace and quiet makes them generous. In the district and the city there are cafés instead of chairs: each seats four, and parking lots bring the guests. There can be as many guests as there are seats, but everyone drops crumbs, and those attract more pigeons. Bins take crumbs away until they are full, a cake counter makes guests pay more and drop more, and a happy hour (H) doubles for 20 seconds what guests pay and how many pigeons come between the flocks. Keys 1 to 9, 0, P, J, K and B pick items, C claps, S scrubs, X sells, D disinfects, R or the mouse wheel turns, space pauses, F changes the speed, V fills the screen, M turns the sound off and on, Esc opens the menu.
 
 Every further item of a kind costs more, and hands that clap all the time get sore. Pigeons leave droppings on their way, and on those they are faster and harder to scare. Scrubbing the ground is free, but there is only one brush: things are cleaned one after the other, and whatever glows takes much longer. From the second level on a janitor does it for 5% of the income. Glowing pigeons mind nothing but sprinklers with disinfectant. He can be given a voice: see `src/voices/README.md`.
 
@@ -27,5 +27,6 @@ Then open `dist/index.html` with a double-click. It needs no server and no inter
 
 - `npm test` runs all tests, including simulated players that check the balance.
 - The version number in the menu and above the picture is the number of commits. It is set when the game is built.
+- With every release, add an entry to the changelog in `src/news.ts`. The credits are there as well.
 - Items and pigeons are in `src/data.ts`, levels in `src/levels.ts`, pictures in `src/art.ts`.
 - Design: `docs/superpowers/specs/`. Plans: `docs/superpowers/plans/`.

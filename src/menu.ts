@@ -1,5 +1,6 @@
 import { TPS } from './data';
 import { LEVELS, type Level } from './levels';
+import { CHANGES, CREDITS } from './news';
 import { finished, openLevels, type Progress } from './progress';
 import { draw, frame, icon } from './render';
 import { newSiege, step, type Siege } from './sim';
@@ -70,7 +71,7 @@ const HELP: [string, string][] = [
   ['Clean', 'On droppings pigeons are faster and harder to scare, and a soiled item stops working. Scrub both, or hire a janitor from the second level on.'],
   ['Clap', 'Free, and it scares every pigeon in the circle. Hands get sore, so the wait grows if you clap a lot.'],
 ];
-const KEYS: [string, string][] = [['1 to 9, 0, P, J', 'pick an item'], ['C', 'clap'], ['S', 'scrub'], ['X', 'sell'], ['R or wheel', 'turn'], ['Space', 'pause'], ['F', 'speed: 1x, 2x, 4x'], ['M', 'sound'], ['V', 'full screen'], ['Esc', 'menu']];
+const KEYS: [string, string][] = [['1 to 9, 0, P, J, K, B', 'pick an item'], ['C', 'clap'], ['H', 'happy hour'], ['S', 'scrub'], ['X', 'sell'], ['R or wheel', 'turn'], ['Space', 'pause'], ['F', 'speed: 1x, 2x, 4x'], ['M', 'sound'], ['V', 'full screen'], ['Esc', 'menu']];
 
 /** Covers the whole page. The game behind it stands still. */
 export class Menu {
@@ -154,10 +155,14 @@ export class Menu {
     const start = running
       ? this.button(column, 'Back to the game', resume, 'first')
       : this.button(column, newest.id === 1 ? 'Start' : finished(progress) ? `Play ${newest.name.toLowerCase()} again` : `Continue with ${newest.name.toLowerCase()}`, () => play(newest), 'first');
-    this.button(column, 'How to play', () => this.help());
-    const sound = this.button(column, '', () => label(this.choices.sound()));
+    // Two in a row, so that everything fits into a low window.
+    const pairs = this.add(column, 'div', '', 'pairs');
+    this.button(pairs, 'How to play', () => this.help());
+    const sound = this.button(pairs, '', () => label(this.choices.sound()));
     const label = (muted: boolean): string => (sound.textContent = muted ? 'Sound is off' : 'Sound is on');
     label(this.choices.muted);
+    this.button(pairs, 'Changelog', () => this.changelog());
+    this.button(pairs, 'Credits', () => this.credits());
     if (finished(progress) && !running) this.button(column, 'Read the last letter', letter);
 
     const levels = this.add(this.body, 'section', '', 'levels');
@@ -175,9 +180,34 @@ export class Menu {
     start.focus({ preventScroll: true });
   }
 
-  private help(): void {
+  /** A page of the menu with a way back. Returns the panel to fill. */
+  private sheet(): HTMLElement {
     this.body.replaceChildren(title());
     const panel = this.add(this.body, 'section', '', 'help panel');
+    const column = this.add(this.body, 'div', '', 'choices');
+    this.button(column, 'Back', () => this.main(), 'first').focus({ preventScroll: true });
+    return panel;
+  }
+
+  private credits(): void {
+    const panel = this.sheet();
+    this.add(panel, 'h2', 'Credits');
+    for (const line of CREDITS) this.add(panel, 'p', line, 'credit');
+  }
+
+  private changelog(): void {
+    const panel = this.sheet();
+    this.add(panel, 'h2', 'Changelog');
+    const list = this.add(panel, 'dl', '');
+    for (const { version, news } of CHANGES) {
+      this.add(list, 'dt', `v${version}`);
+      const entry = this.add(list, 'dd', '');
+      for (const line of news) this.add(entry, 'p', line);
+    }
+  }
+
+  private help(): void {
+    const panel = this.sheet();
     const list = this.add(panel, 'dl', '');
     for (const [name, text] of HELP) {
       this.add(list, 'dt', name);
@@ -189,7 +219,5 @@ export class Menu {
       this.add(one, 'kbd', key);
       one.append(` ${text}`);
     }
-    const column = this.add(this.body, 'div', '', 'choices');
-    this.button(column, 'Back', () => this.main(), 'first').focus({ preventScroll: true });
   }
 }
