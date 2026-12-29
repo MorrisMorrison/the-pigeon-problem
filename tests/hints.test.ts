@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { TPS } from '../src/data';
+import { BIN, TPS } from '../src/data';
 import { hint } from '../src/hints';
 import { LEVELS } from '../src/levels';
 import { clap, newSiege, place, step } from '../src/sim';
@@ -42,4 +42,12 @@ it('explains cafés and parking lots', () => {
 
 it('says nothing in later levels', () => {
   expect(hint(newSiege(LEVELS[1], 1))).toBe('');
+});
+
+it('points out a full bin', () => {
+  const s = newSiege(LEVELS[2], 1);
+  place(s, 'bin', s.core + 2);
+  expect(hint(s)).toBe('');
+  s.buildings[s.core + 2]!.fill = BIN.holds;
+  expect(hint(s)).toMatch(/bin is full/);
 });

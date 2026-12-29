@@ -1,7 +1,7 @@
 export const TPS = 20;
 
 /** The core is what the level is about: breakfast first, later the place defended before. */
-export type Kind = 'core' | 'cafe' | 'lot' | 'chair' | 'table' | 'strips' | 'owl' | 'sprinkler' | 'hose' | 'planter' | 'cat' | 'radio' | 'kite' | 'parasol' | 'janitor';
+export type Kind = 'core' | 'cafe' | 'lot' | 'chair' | 'table' | 'strips' | 'owl' | 'sprinkler' | 'hose' | 'planter' | 'cat' | 'radio' | 'kite' | 'parasol' | 'cake' | 'bin' | 'janitor';
 export type Buildable = Exclude<Kind, 'core'>;
 export type Side = 'north' | 'east' | 'south' | 'west';
 
@@ -53,6 +53,8 @@ export const SPECS: Record<Kind, Spec> = {
   radio: { ...plain, name: 'Radio', about: 'Scares a whole crowd at once with the shipping forecast.', cost: 170, hp: 60, radius: 3, hit: 8, every: 2.5, noise: 0.24, most: 1 },
   kite: { ...plain, name: 'Kite', about: 'Looks like a falcon from below. Silent, reaches far, and goes for gulls first.', cost: 120, hp: 50, radius: 6, hit: 12, every: 1, most: 2 },
   parasol: { ...plain, name: 'Parasol', about: 'Guests close to it keep their food. Gulls cannot see what is underneath.', cost: 35, rise: 5, hp: 60, radius: 1.6, furniture: true },
+  cake: { ...plain, name: 'Cake counter', about: 'Guests close to it pay 40% more. They also drop three times the crumbs. A second counter does not add to it.', cost: 150, rise: 150, hp: 60, radius: 2, furniture: true },
+  bin: { ...plain, name: 'Bin', about: 'Takes all the crumbs of the guests close to it, so they attract nobody. Scrub it for free before it is full: a full one attracts pigeons itself.', cost: 45, rise: 35, hp: 60, radius: 2.5, furniture: true },
   janitor: { ...plain, name: 'Janitor', about: 'Walks around and cleans what is dirty, free of charge. Takes a share of everything you earn, and breaks in his closet.', cost: 60, hp: 60, most: 0.5 },
 };
 
@@ -65,6 +67,12 @@ export const DROPPINGS = { rate: 0.06, most: 3, faster: 0.1, calmer: 0.1 };
 export const CAFE = { seats: 4, pay: 4, opens: 15, regulars: 3 };
 /** Cars on a parking lot, and how much faster pigeons soil it than anything else. */
 export const LOT = { cars: 3, soils: 1.5 };
+/** What guests near a cake counter pay and drop, compared with others. */
+export const CAKE = { pays: 1.4, crumbs: 3 };
+/** Holds what one guest drops in so many seconds. A full one attracts as many pigeons as so many guests. The janitor empties it from `notices` on. */
+export const BIN = { holds: 150, overflow: 8, notices: 0.7 };
+/** Seconds a happy hour lasts, and until the next one may start. Meanwhile guests pay more, and more pigeons come between the flocks. */
+export const PARTY = { lasts: 20, every: 120, pays: 2, pigeons: 2 };
 /** Pigeons near strips walk this much slower. */
 export const SLOW = 0.5;
 /** Half the width of the hose's jet, in tiles. */

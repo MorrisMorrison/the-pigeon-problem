@@ -51,6 +51,16 @@ export function balance(level: Level, { person, people, oneSided, idle, furnitur
       expect(pushed(0.8).filter((s) => s.outcome === 'won').length).toBeLessThanOrEqual(2);
     });
 
+    it.runIf(level.items.includes('bin'))('makes cake, bins and happy hours worth it together, but cake without bins a risk', () => {
+      const found = (extras: Style['extras']) => games({ furniture: 0.5, claps: true, apart, extras });
+      const earned = (extras: Style['extras']): number => found(extras).reduce((sum, s) => sum + s.earned, 0);
+      const plain = earned(undefined);
+      const all = found(['cake', 'bin', 'party']);
+      expect(all.reduce((sum, s) => sum + s.earned, 0)).toBeGreaterThan(1.1 * plain);
+      expect(all.filter((s) => s.outcome === 'won').length).toBeGreaterThanOrEqual(6);
+      if (level.id === 4) expect(earned(['cake'])).toBeLessThan(plain);
+    });
+
     it('can be won at the speed of a person', () => {
       const won = Array.from({ length: GAMES }, (_, i) => playAs(person, level, i + 1)).filter((s) => s.outcome === 'won');
       expect(won.length).toBeGreaterThanOrEqual(people);

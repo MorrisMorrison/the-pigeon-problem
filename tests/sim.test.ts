@@ -1,12 +1,13 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { BIRDS, CAFE, DISINFECTANT, DROPPINGS, LOT, PAY_EVERY, SCRUB, SPECS, TPS, type Breed } from '../src/data';
+import { BIN, BIRDS, CAFE, CAKE, PARTY, DISINFECTANT, DROPPINGS, LOT, PAY_EVERY, SCRUB, SPECS, TPS, type Breed } from '../src/data';
 import { isWall, LEVELS } from '../src/levels';
 import { cars } from '../src/guests';
 import { flowField } from '../src/paths';
-import { clap, cleanliness, disinfect, income, isHatched, isNest, lostCafes, newSiege as start, nextFlock, crumbs, payOf, place, price, remaining, scrub, scrubCost, scrubTime, sell, step, turn, type Siege } from '../src/sim';
+import { clap, cleanliness, disinfect, happyHour, income, isHatched, isNest, lostCafes, newSiege as start, nextFlock, crumbs, payOf, place, price, remaining, scrub, scrubCost, scrubTime, sell, step, turn, type Siege } from '../src/sim';
 
 const [BALCONY, ROOF, COURTYARD, DISTRICT] = LEVELS;
 const COLS = ROOF.cols;
+const COLS_YARD = COURTYARD.cols;
 const newSiege = (seed: number): Siege => start(ROOF, seed);
 const CENTRE = newSiege(1).core;
 const START_MONEY = ROOF.startMoney;
@@ -758,5 +759,95 @@ describe('district', () => {
     pigeonAt(s, 18, 8.5, 'glowing');
     run(s, 0.5);
     expect(s.pigeons.map((p) => p.nerve < BIRDS[p.breed].nerve)).toEqual([false, true]);
+  });
+});
+
+describe('cake, bins and happy hour', () => {
+  /** A guest at a table in the courtyard, without pigeons. */
+  const visit = (): { s: Siege; chair: number } => {
+    const s = start({ ...COURTYARD, trickle: [0, 0], gangs: { every: 999, size: 0, grows: 0 }, flocks: [{ at: 420, size: 1, sides: 1 }] }, 1);
+    s.money = 5000;
+    const chair = s.core + 3;
+    place(s, 'table', chair + 1);
+    place(s, 'chair', chair);
+    while (!s.buildings[chair]!.seated) step(s);
+    return { s, chair };
+  };
+
+  it('let guests near a counter pay more and drop more, however many counters there are', () => {
+    const { s, chair } = visit();
+    expect([payOf(s, chair), crumbs(s)]).toEqual([4, COURTYARD.crumbs]);
+    place(s, 'cake', chair - 1);
+    expect(payOf(s, chair)).toBe(Math.round(4 * CAKE.pays));
+    expect(crumbs(s)).toBeCloseTo(CAKE.crumbs * COURTYARD.crumbs);
+    place(s, 'cake', chair + COLS_YARD);
+    expect(payOf(s, chair)).toBe(Math.round(4 * CAKE.pays));
+    for (const t of [chair - 1, chair + COLS_YARD]) s.buildings[t]!.overrun = true;
+    expect(payOf(s, chair)).toBe(4);
+    place(s, 'cake', chair + 4);
+    expect(payOf(s, chair)).toBe(4);
+  });
+
+  it('take crumbs away until the bin is full, and scrubbing empties it for free', () => {
+    const { s, chair } = visit();
+    const bin = chair + 2;
+    place(s, 'bin', bin);
+    expect(crumbs(s)).toBe(0);
+    run(s, 10);
+    expect(s.buildings[bin]!.fill).toBeCloseTo(10);
+    s.buildings[bin]!.fill = BIN.holds;
+    expect(crumbs(s)).toBeCloseTo((1 + BIN.overflow) * COURTYARD.crumbs);
+    const { money } = s;
+    expect(scrub(s, bin)).toBeNull();
+    expect(s.money).toBe(money);
+    s.money = 0;
+    s.buildings[chair]!.timer = 0;
+    run(s, SCRUB.item + 0.1);
+    expect(s.buildings[bin]!.fill).toBeLessThan(1);
+    expect(crumbs(s)).toBe(0);
+    place(s, 'bin', chair - 1);
+    s.buildings[bin]!.fill = 0;
+    expect(scrub(s, bin)).toMatch(/empty/);
+  });
+
+  it('are emptied by the janitor before they are full', () => {
+    const { s, chair } = visit();
+    place(s, 'bin', chair + 2);
+    place(s, 'janitor', chair + 4);
+    s.buildings[chair + 2]!.fill = BIN.holds * BIN.notices;
+    run(s, 8);
+    expect(s.buildings[chair + 2]!.fill).toBeLessThan(10);
+  });
+
+  it('double what guests pay and how many pigeons come, for a while and not again at once', () => {
+    const { s, chair } = visit();
+    const [pay, drop] = [payOf(s, chair), crumbs(s)];
+    expect(happyHour(s)).toBeNull();
+    expect([payOf(s, chair), crumbs(s)]).toEqual([pay * PARTY.pays, drop * PARTY.pigeons]);
+    expect(payOf(s, s.core)).toBe(s.corePay);
+    expect(happyHour(s)).toMatch(/already/);
+    run(s, PARTY.lasts);
+    expect(crumbs(s)).toBe(drop);
+    expect(happyHour(s)).toMatch(/rest/);
+    run(s, PARTY.every - PARTY.lasts);
+    expect(happyHour(s)).toBeNull();
+  });
+
+  it('need guests, and no last flock', () => {
+    expect(happyHour(start(BALCONY, 1))).toMatch(/not allow/);
+    expect(happyHour(start(ROOF, 1))).toMatch(/guests/);
+    const { s } = visit();
+    s.tick = COURTYARD.end * TPS;
+    expect(happyHour(s)).toMatch(/last flock/);
+  });
+
+  it('send larger groups during a happy hour', () => {
+    const arrivals = (happy: boolean): number => {
+      const s = start({ ...ROOF, trickle: [0, 0], crumbs: 0, flocks: [{ at: 360, size: 1, sides: 1 }] }, 1);
+      if (happy) s.partyUntil = 1e6;
+      run(s, ROOF.gangs.every);
+      return s.pigeons.length;
+    };
+    expect(arrivals(true)).toBe(arrivals(false) * PARTY.pigeons);
   });
 });

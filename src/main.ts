@@ -1,5 +1,5 @@
 import './style.css';
-import { LOT, CAFE, AT_TABLE, BOTHER, DISINFECTANT, DROPPINGS, JANITOR, NOTICE, PAY_EVERY, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
+import { BIN, CAKE, LOT, PARTY, CAFE, AT_TABLE, BOTHER, DISINFECTANT, DROPPINGS, JANITOR, NOTICE, PAY_EVERY, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
 import { hint } from './hints';
 import { LEVELS, type Level } from './levels';
 import { finished, load, openLevels, record, save, tally, type Progress, type Store } from './progress';
@@ -9,13 +9,13 @@ import { VERSION } from './version';
 import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
 import { feeling } from './moods';
 import { score, summary } from './score';
-import { atTable, clap, crumbs, disinfect, income, isNest, limit, finale, lostCafes, newSiege, nextFlock, payOf, place, price, remaining, scrub, scrubCost, scrubTime, toScrub, seconds, sell, sellPrice, standing, step, towardsTable, turn, type Building, type Siege } from './sim';
+import { atTable, clap, crumbs, disinfect, happyHour, hasCake, income, isNest, limit, finale, lostCafes, newSiege, nextFlock, party, payOf, place, price, remaining, scrub, scrubCost, scrubTime, toScrub, seconds, sell, sellPrice, standing, step, towardsTable, turn, type Building, type Siege } from './sim';
 import { cooing, soundOf, Speaker } from './sound';
 import type { Occasion } from './janitor';
 import { Mouth } from './voices';
 import { ZOOM_SECONDS, zoomCamera } from './zoom';
 
-type Action = 'clap' | 'scrub' | 'sell' | 'turn' | 'disinfect';
+type Action = 'clap' | 'happy' | 'scrub' | 'sell' | 'turn' | 'disinfect';
 type Tool = Buildable | Action;
 
 const find = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -53,7 +53,7 @@ let note = loaded.note;
 let siege: Siege;
 let phase: 'intro' | 'running' | 'over' | 'zoom' = 'intro';
 let before: HTMLCanvasElement | null = null;
-let tool: Tool = 'chair';
+let tool: Exclude<Tool, 'happy'> = 'chair';
 /** Under the mouse in the item bar, and therefore explained. */
 let peek: Tool | null = null;
 /** Which way the next item faces, once the player has turned it. */
@@ -75,13 +75,14 @@ let speech: { home: number; text: string; age: number } | null = null;
 
 const ACTIONS: Record<Action, { name: string; key: string; about: string }> = {
   clap: { name: 'Clap', key: 'C', about: 'Free. Scares every pigeon in the circle, then your hands need a moment, and a longer one each time you do it again soon. A right-click picks it as well.' },
+  happy: { name: 'Happy hour', key: 'H', about: `Starts at once. For ${PARTY.lasts} seconds guests pay double, and between the flocks twice as many pigeons come. Then everybody needs a rest.` },
   scrub: { name: 'Scrub', key: 'S', about: 'Makes a dirty item clean again. You have one brush, so things wait for their turn, and whatever glows takes much longer. The ground is free: hold the button and drag. On droppings pigeons are faster and harder to scare.' },
   sell: { name: 'Sell', key: 'X', about: 'Gives half the price back.' },
   disinfect: { name: 'Disinfect', key: 'D', about: `Fills one sprinkler with disinfectant. Nothing else scares glowing pigeons. It also cleans a glowing thing in its reach every ${DISINFECTANT.every} seconds. Other pigeons mind it a little less than water.` },
   turn: { name: 'Turn', key: 'R', about: 'Turns chairs and hoses. R or the mouse wheel do it without picking this first.' },
 };
 /** What the player can do in this level besides building. */
-const actions = (): Action[] => (Object.keys(ACTIONS) as Action[]).filter((id) => id !== 'disinfect' || siege.level.disinfectant);
+const actions = (): Action[] => (Object.keys(ACTIONS) as Action[]).filter((id) => (id !== 'disinfect' || siege.level.disinfectant) && (id !== 'happy' || siege.level.happyHour));
 const priceOf = (id: Tool): number => (id === 'disinfect' ? DISINFECTANT.cost : isAction(id) ? 0 : price(siege, id));
 const isAction = (id: Tool): id is Action => id in ACTIONS;
 
@@ -103,6 +104,15 @@ function add(parent: HTMLElement, tag: string, text: string, className = ''): HT
 }
 
 function pick(next: Tool): void {
+  // Nothing to aim at, so what was picked before stays in hand.
+  if (next === 'happy') {
+    if (phase !== 'running') return;
+    const problem = happyHour(siege);
+    speaker.play(problem ? 'refuse' : 'party');
+    message = problem ?? '';
+    messageAge = 0;
+    return;
+  }
   tool = next;
   turned = null;
   message = '';
@@ -116,7 +126,7 @@ function slot(id: Tool, key: string): HTMLButtonElement {
   el.setAttribute('aria-pressed', String(tool === id));
   add(el, 'kbd', key);
   el.append(icon(id));
-  add(el, 'span', isAction(id) ? ACTIONS[id].name : SPECS[id].name.replace('Plastic owl', 'Owl').replace('Garden hose', 'Hose'));
+  add(el, 'span', isAction(id) ? ACTIONS[id].name : SPECS[id].name.replace('Plastic owl', 'Owl').replace('Garden hose', 'Hose').replace('Cake counter', 'Cake'));
   add(el, 'b', priceOf(id) ? String(priceOf(id)) : '');
   el.addEventListener('pointerenter', () => (peek = id));
   el.addEventListener('pointerleave', () => (peek = null));
@@ -124,8 +134,8 @@ function slot(id: Tool, key: string): HTMLButtonElement {
 }
 
 /** Rebuilds the buttons. Only called when a choice changes, so that no click gets lost. */
-/** Digits in the order of the items. Two have a letter, because ten digits are not enough in the city. */
-const keyOf = (id: Buildable): string => ({ parasol: 'P', janitor: 'J' } as Partial<Record<Buildable, string>>)[id] ?? '1234567890'[siege.level.items.indexOf(id)];
+/** Digits in the order of the items. Some have a letter, because ten digits are not enough in the city. */
+const keyOf = (id: Buildable): string => ({ parasol: 'P', janitor: 'J', cake: 'K', bin: 'B' } as Partial<Record<Buildable, string>>)[id] ?? '1234567890'[siege.level.items.indexOf(id)];
 
 function controls(): void {
   peek = null;
@@ -388,6 +398,8 @@ function describe(id: Tool): { title: string; about: string; rows: Row[]; tip: s
   if (id === 'janitor') rows.push(['Wage', `${percent(JANITOR.wage)} of your income`]);
   if (pay) rows.push(['Pays', `${pay} every ${PAY_EVERY} s`], ['At a table', `${pay * AT_TABLE} every ${PAY_EVERY} s`]);
   if (id === 'cafe') rows.push(['Each guest pays', `${CAFE.pay} every ${PAY_EVERY} s`], ['Opens after', `${CAFE.opens} s`]);
+  if (id === 'cake') rows.push(['Guests pay', `+${percent(CAKE.pays - 1)}`], ['Crumbs', `${CAKE.crumbs} times as many`]);
+  if (id === 'bin') rows.push(['Is full after', `${BIN.holds / 8} s with 8 guests`]);
   if (id === 'lot') rows.push(['Brings', `${LOT.cars} guests`]);
   if (radius) rows.push(['Reach', `${radius} tiles`]);
   if (hit) rows.push(['Works', `every ${every} s`]);
@@ -415,6 +427,7 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
     if (b.seated) rows.push(['Mood', `${feeling(b.joy)}, ${percent(b.joy)}`]);
     if (b.seated && b.bother) rows.push(['Bothered by', b.bother]);
     if (b.seated) rows.push(['Pays', `${payOf(siege, tile)} every ${PAY_EVERY} s`]);
+    if (hasCake(siege, tile)) rows.push(['Cake', `pays +${percent(CAKE.pays - 1)}, ${CAKE.crumbs} times the crumbs`]);
     if (!atTable(siege, tile, b.facing)) return { title: spec.name, about: 'Turn it towards a table and it pays double.', rows, tip: '' };
   }
   if (b.kind === 'cafe' && b.opens > 0) rows.push(['Opens in', `${Math.ceil(b.opens / TPS)} s`]);
@@ -424,6 +437,8 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
     if (b.seated && b.bother) rows.push(['Bothered by', b.bother]);
     rows.push(['Pays', `${payOf(siege, tile)} every ${PAY_EVERY} s`]);
   }
+  if (b.kind === 'bin' && !b.overrun) rows.push(['Full', percent(b.fill / BIN.holds)], ['Emptying', toScrub(siege, tile) ? 'on the list' : `free, takes ${scrubTime(b)} s`]);
+  if (b.kind === 'cafe' && hasCake(siege, tile)) rows.push(['Cake', `pays +${percent(CAKE.pays - 1)}, ${CAKE.crumbs} times the crumbs`]);
   if (b.kind === 'lot') rows.push(['Cars', `${cars(siege, tile).length} of ${LOT.cars}`]);
   if (siege.cafes.includes(tile)) return { title: spec.name, about: `Was here before you. If all ${siege.cafes.length} of these are overrun at once, the level is lost.`, rows, tip: '' };
   if (!b.overrun) rows.push(['Sells for', String(sellPrice(siege, b))]);
@@ -480,14 +495,15 @@ function status(): void {
 
   const notice = level.notices?.find(({ at }) => at <= now && now < at + NOTICE)?.text;
   const news = notice ?? (next && wait <= WARNING ? `Building management reports ${next.size} pigeons approaching. Please remain seated.` : finale(siege) ? 'This is the last flock. Nobody else is coming.' : 'Building management has nothing to report.');
-  write('message', phase === 'running' ? message || (paused ? 'Paused. You can still build.' : hint(siege) || news) : 'Building management wishes you a pleasant stay.');
+  write('message', phase === 'running' ? message || (paused ? 'Paused. You can still build.' : party(siege) ? `Happy hour for another ${Math.ceil((siege.partyUntil - siege.tick) / TPS)} seconds. The pigeons have heard.` : hint(siege) || news) : 'Building management wishes you a pleasant stay.');
   for (const el of find('tools').querySelectorAll<HTMLElement>('.slot')) {
     const id = el.dataset.tool as Tool;
     el.classList.toggle('poor', siege.money < priceOf(id) || (!isAction(id) && standing(siege, id) >= limit(siege, id)));
     if (!isAction(id) && el.lastElementChild!.textContent !== String(priceOf(id))) el.lastElementChild!.textContent = String(priceOf(id));
-    if (id !== 'clap') continue;
-    const left = (siege.clapReady - siege.tick) / TPS;
-    const text = left > 0 ? `${left.toFixed(1)} s` : 'ready';
+    if (id !== 'clap' && id !== 'happy') continue;
+    const left = ((id === 'clap' ? siege.clapReady : party(siege) ? siege.partyUntil : siege.partyReady) - siege.tick) / TPS;
+    if (id === 'happy') el.setAttribute('aria-pressed', String(party(siege)));
+    const text = left > 0 ? (id === 'clap' ? `${left.toFixed(1)} s` : `${Math.ceil(left)} s`) : 'ready';
     if (el.lastElementChild!.textContent !== text) el.lastElementChild!.textContent = text;
   }
   info();

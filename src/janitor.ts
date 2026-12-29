@@ -1,4 +1,4 @@
-import { JANITOR, SPECS, TPS } from './data';
+import { BIN, JANITOR, SPECS, TPS } from './data';
 import { flowField } from './paths';
 import { isNest, sweepUp, wipe, type Building, type Siege } from './sim';
 
@@ -26,7 +26,7 @@ export const newJanitor = (tile: number, cols: number): Janitor => ({
   mood: 'waiting', x: (tile % cols) + 0.5, y: Math.floor(tile / cols) + 0.5, left: false, target: -1, path: [], busy: 0, done: 0, due: 0,
 });
 
-const messy = (b: Building): boolean => b.kind !== 'core' && (b.overrun || b.glows || b.hp < SPECS[b.kind].hp * JANITOR.notices);
+const messy = (b: Building): boolean => b.kind !== 'core' && (b.overrun || b.glows || b.fill >= BIN.holds * BIN.notices || b.hp < SPECS[b.kind].hp * JANITOR.notices);
 
 /** Whether there is work on this tile: something standing there, or the ground. */
 const dirty = (s: Siege, t: number): boolean => {

@@ -40,6 +40,8 @@ export interface Level {
   /** Special pigeons: from this second on, this share of all arrivals. */
   special: { breed: Breed; from: number; share: number }[];
   flocks: Flock[];
+  /** Guests can be invited to a happy hour. */
+  happyHour?: boolean;
   /** Sprinklers can be upgraded. */
   disinfectant?: boolean;
   /** Announcements: from this second on, for NOTICE seconds. */
@@ -99,6 +101,7 @@ export const LEVELS: Level[] = [
     crumbs: 0.015,
     startMoney: 600,
     items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'janitor'],
+    happyHour: true,
     sides: ['north', 'east', 'south', 'west'],
     trickle: [0.1, 0.07],
     gangs: { every: 7, size: 3, grows: 0.25 },
@@ -116,6 +119,7 @@ export const LEVELS: Level[] = [
       'Your balcony is now one small part of the roof terrace. The last flock is expected at 14:00.',
       'New: planters block the way, the view and the noise. Guests behind them have their peace. A cat has moved in as well. It mostly naps.',
       'New: a janitor cleans for you. He takes a small share of what you earn and has opinions.',
+      'Also new: happy hour. For 20 seconds guests pay double, and between the flocks twice as many pigeons come. Choose the moment well.',
       'Up here they come from all sides. Some of them have been eating well.',
     ],
     won: 'The roof terrace is yours. Building management is reviewing its opinion of you.',
@@ -133,7 +137,8 @@ export const LEVELS: Level[] = [
     end: 420,
     crumbs: 0.012,
     startMoney: 720,
-    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'janitor'],
+    items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'janitor', 'cake', 'bin'],
+    happyHour: true,
     sides: ['north', 'east', 'south', 'west'],
     trickle: [0.155, 0.08],
     gangs: { every: 7, size: 3, grows: 0.2 },
@@ -171,6 +176,7 @@ export const LEVELS: Level[] = [
     intro: [
       'Your roof terrace now overlooks the courtyard. The last flock is expected at 15:00. There are four gateways, and nobody has a key.',
       'New: a radio scares a whole crowd at once. Planters can close a gateway for a while.',
+      'Also new: at a cake counter guests spend more and drop far more crumbs. A bin takes crumbs away, as long as somebody empties it.',
       'Some pigeons carry twigs. They take them to anything overrun that used to pay you. Three twigs make a nest, and the eggs hatch after 30 seconds. Scrub early: clearing a nest costs the full price.',
     ],
     won: 'The courtyard is yours. Building management has started to greet you first.',
@@ -190,7 +196,8 @@ export const LEVELS: Level[] = [
     end: 480,
     crumbs: 0.02,
     startMoney: 680,
-    items: ['cafe', 'lot', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'janitor'],
+    items: ['cafe', 'lot', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'janitor', 'cake', 'bin'],
+    happyHour: true,
     sides: ['north', 'east', 'south', 'west'],
     trickle: [0.04, 0.02],
     gangs: { every: 6.5, size: 2.2, grows: 0.25 },
@@ -254,9 +261,10 @@ export const LEVELS: Level[] = [
     door: [15, 0],
     centre: [15, 9],
     end: 600,
-    crumbs: 0.05,
+    crumbs: 0.07,
     startMoney: 2000,
-    items: ['cafe', 'lot', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'kite', 'parasol', 'janitor'],
+    items: ['cafe', 'lot', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'kite', 'parasol', 'janitor', 'cake', 'bin'],
+    happyHour: true,
     disinfectant: true,
     sides: ['north', 'east', 'south', 'west'],
     trickle: [0.04, 0.04],

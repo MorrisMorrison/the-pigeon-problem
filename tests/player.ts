@@ -1,8 +1,8 @@
-import { CAFE, LOT, SPECS, TPS, type Buildable, type Facing } from '../src/data';
+import { BIN, CAFE, LOT, SPECS, TPS, type Buildable, type Facing } from '../src/data';
 import { isWall, type Level } from '../src/levels';
 import { shaded } from '../src/moods';
 import { createRng } from '../src/rng';
-import { ahead, clap, disinfect, income, limit, newSiege, nextFlock, place, price, scrub, scrubCost, seconds, standing, toScrub, step, type Siege } from '../src/sim';
+import { ahead, clap, crumbs, disinfect, happyHour, income, limit, newSiege, nextFlock, place, price, scrub, scrubCost, seconds, standing, toScrub, step, type Siege } from '../src/sim';
 
 export interface Style {
   /** Share of all spending that goes into furniture. */
@@ -10,6 +10,8 @@ export interface Style {
   claps: boolean;
   /** False: never builds anything. */
   builds?: boolean;
+  /** Which extras for the economy to use. */
+  extras?: ('cake' | 'bin' | 'party' | 'nonstop')[];
   /** Tiles between the middle, where the guests are, and the closest defence. */
   apart?: number;
 }
@@ -123,6 +125,26 @@ class Ground {
     const spot = s.buildings.map((_, t) => t).filter((t) => this.free(t) && far(bird, t) >= 1.2 && far(bird, t) <= reach).sort((a, b) => this.far(a) - this.far(b))[0];
     if (spot !== undefined) place(s, 'sprinkler', spot);
     return spot !== undefined;
+  }
+  /** Cake where most guests sit, bins where crumbs are, emptied in time, and happy hours in quiet moments, or nonstop. One of each for every eight guests. */
+  extras(use: NonNullable<Style['extras']>): void {
+    const { s } = this;
+    const { cols, items } = s.level;
+    const seated = s.buildings.flatMap((b, t) => (b?.seated ? [{ t, n: Math.max(1, b.guests) }] : []));
+    const guests = seated.reduce((sum, { n }) => sum + n, 0);
+    // A good moment is one without a flock on its way and without many pigeons around.
+    const quiet = (nextFlock(s)?.at ?? 0) - seconds(s) > 25 && s.pigeons.length < 12;
+    if (guests >= 6 && (use.includes('nonstop') || (use.includes('party') && quiet))) happyHour(s);
+    const full = s.buildings.findIndex((b, t) => b?.kind === 'bin' && !b.overrun && b.fill >= BIN.holds * 0.75 && !toScrub(s, t));
+    if (full >= 0) scrub(s, full);
+    for (const kind of ['bin', 'cake'] as const) {
+      if (!use.includes(kind) || !items.includes(kind) || standing(s, kind) >= Math.floor(guests / 8) || s.money < price(s, kind)) continue;
+      if (kind === 'bin' && crumbs(s) * 60 < 4) continue;
+      const far = (a: number, b: number): number => Math.hypot((a % cols) - (b % cols), Math.floor(a / cols) - Math.floor(b / cols));
+      const reached = (t: number): number => seated.reduce((sum, g) => sum + (far(t, g.t) <= SPECS[kind].radius && !s.buildings.some((b, x) => b?.kind === kind && far(x, g.t) <= SPECS[kind].radius) ? g.n : 0), 0);
+      const best = s.buildings.map((_, t) => t).filter(this.free).map((t) => ({ t, n: reached(t) })).sort((a, b) => b.n - a.n)[0];
+      if (best && best.n >= 4) place(s, kind, best.t);
+    }
   }
   /** Wipes the worst spot of the ground, the closer to the middle the better. */
   wipe(): void {
@@ -245,6 +267,7 @@ export function play(level: Level, seed: number, style: Style, until = level.end
       if (dirty >= 0) scrub(s, dirty);
       else if (ground.glowing() >= 0) scrub(s, ground.glowing());
       if (style.claps && style.builds !== false && s.tick % (2 * TPS) === 0) ground.wipe();
+      if (style.extras) ground.extras(style.extras);
       const sprinkler = ground.upgrade(3);
       if (sprinkler !== undefined && style.builds !== false) disinfect(s, sprinkler);
       while (standing(s, defences[wish % defences.length]) >= limit(s, defences[wish % defences.length])) wish++;

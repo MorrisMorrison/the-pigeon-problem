@@ -66,6 +66,10 @@ export const LOCAL = {
   gullB: ['......kk......', '.kkk.kwwk.kkk.', 'kvwwkwwwwkwwvk', '.kvwwwwwwwwYY.', '..kkwwwwwkk...', '....kkkkk.....', '..............'],
   kite: ['.......kk.......', '......kbbk......', '.....kbnnbk.....', '.kkkkbnnnnbkkkk.', 'kbbbbnnkknnbbbbk', '.kkbnnnnnnnnbkk.', '...kkbnnnnbkk...', '.....kbnnbk.....', '......kbbk......', '.......kk.......', '.......r........', '........r.......', '.......k........', '......kkk.......'],
   parasol: ['.......k........', '....kkkkkkk.....', '..kkrrwwwrrkk...', '.krrrwwwwwrrrk..', 'kwrrrwwwwwrrrwk.', 'kwwkkkkkkkkkwwk.', '.kk....k....kk..', '.......k........', '.......k........', '.......k........', '.......k........', '.......k........', '.....kkkkk......'],
+  cake: ['......rr......', '.....krrk.....', '...kkwwwwkk...', '..kwwwwwwwwk..', '..krrrrrrrrk..', '..kyyyyyyyyk..', '.kkkkkkkkkkkk.', 'kwwwwwwwwwwwwk', 'kkkkkkkkkkkkkk', '.knbnnnnnnbnk.', '.knbnnnnnnbnk.', '.knbnnnnnnbnk.', '.kkkkkkkkkkkk.'],
+  bin: ['...kkkk...', '.kkeeeekk.', 'keeeeeeeek', 'kkkkkkkkkk', '.keteetek.', '.keteetek.', '.keteetek.', '.keteetek.', '.keteetek.', '.keteetek.', '.kkkkkkkk.'],
+  binFull: ['....w.....', '..w.nn.w..', '.wnkwwyknw', 'kwynwwnwyk', 'kkkkkkkkkk', '.keteetek.', '.keteetek.', '.keteetek.', '.keteetek.', '.keteetek.', '.kkkkkkkk.'],
+  happy: ['........kk..', '.......kr...', '.kkkkkkrkkk.', '.kyyyyyryyk.', '..kyyyryyk..', '...kyyyyk...', '....kyyk....', '.....kk.....', '.....kk.....', '.....kk.....', '...kkkkkk...'],
   // His closet: a narrow door, a bucket and a broom.
   janitor: ['kkkkkkkkkk......', 'kbbbbbbbbk..kk..', 'kbnnnnnnbk..kn..', 'kbnkkkknbk..kn..', 'kbnkwwknbk..kn..', 'kbnkkkknbk..kn..', 'kbnnnnnnbk..kn..', 'kbnnnnnybk..kn..', 'kbnnnnnnbk.kknk.', 'kbnnnnnnbkkyyyyk', 'kbnnnnnnbkkyYyYk', 'kbbbbbbbbkkYyYyk', 'kkkkkkkkkk.kkkk.'],
   broom: ['..k', '..n', '..n', '..n', '..n', '..n', '.kn', 'kyy', 'kyY', 'kYy'],

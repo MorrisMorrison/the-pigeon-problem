@@ -2,7 +2,7 @@ import type { Effect } from './sim';
 
 export type Sound =
   | 'coo' | 'flock' | 'clap' | 'water' | 'jet' | 'clean' | 'meow' | 'radio' | 'overrun' | 'snatch'
-  | 'build' | 'scrub' | 'sell' | 'turn' | 'refuse' | 'won' | 'lost';
+  | 'party' | 'build' | 'scrub' | 'sell' | 'turn' | 'refuse' | 'won' | 'lost';
 
 /** Which sound something that happened makes. Guests pay all the time, so that stays silent. */
 export function soundOf(effect: Effect): Sound | null {
@@ -103,6 +103,9 @@ export function make(ctx: BaseAudioContext, out: AudioNode, sound: Sound, t: num
     case 'overrun': tone(ctx, out, t, [330, 110], 0.5, 0.12, 'triangle'); break;
     case 'snatch':
       for (let k = 0; k < 3; k++) tone(ctx, out, t + k * 0.13, [980 * vary, 760 * vary], 0.12, 0.05, 'triangle');
+      break;
+    case 'party':
+      [523, 659, 784, 1047].forEach((pitch, k) => tone(ctx, out, t + k * 0.11, [pitch, pitch], 0.22, 0.14, 'triangle'));
       break;
     case 'build':
       tone(ctx, out, t, [220, 130], 0.1, 0.35, 'triangle');

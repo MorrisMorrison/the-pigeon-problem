@@ -3,12 +3,12 @@ import { balcony } from './balcony';
 import { city } from './city';
 import { courtyard } from './courtyard';
 import { district } from './district';
-import { AHEAD, BOTHER, CAFE, CLAP_RADIUS, HATCH, JET, SPECS, TPS, type Buildable, type Facing, type Kind, type Side } from './data';
+import { AHEAD, BIN, BOTHER, CAFE, CLAP_RADIUS, HATCH, JET, SPECS, TPS, type Buildable, type Facing, type Kind, type Side } from './data';
 import { cars } from './guests';
 import { gate, isWall, type Level } from './levels';
 import { feeling, type Feeling } from './moods';
 import type { Item } from './progress';
-import { isHatched, isNest, price, scrubTime, type Building, type Effect, type Siege } from './sim';
+import { isFull, isHatched, isNest, party, price, scrubTime, type Building, type Effect, type Siege } from './sim';
 import { roof } from './roof';
 import { speck, TILE, type Ctx } from './scenery';
 import { DAY, SPRITES } from './sprites';
@@ -415,6 +415,7 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
       // Not open yet, so it is still a little see-through.
       if (b.opens > 0) ctx.globalAlpha = 0.55;
       building(ctx, b.kind, x, y, share, b.overrun, Math.floor(time * 2) % 2 === 1, b.facing, b.glows);
+      if (b.kind === 'bin' && !b.overrun && isFull(b)) sprite(ctx, 'binFull', x, y);
       ctx.globalAlpha = 1;
     }
     if (b.kind === 'lot' && !isNest(b)) cars(siege, i).forEach((g, place) => car(ctx, x, y, place, g.look));
@@ -427,6 +428,7 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     // A nest shows how close its eggs are to hatching.
     if (isNest(b) && !isHatched(b)) bar(ctx, x, y, b.nestAge / (HATCH * TPS), '#ffffff');
     else if (b.opens > 0 && !b.overrun) bar(ctx, x, y, 1 - b.opens / (CAFE.opens * TPS), '#ffffff');
+    else if (b.kind === 'bin' && !b.overrun && share === 1 && b.fill > 0) bar(ctx, x, y, b.fill / BIN.holds, isFull(b) && Math.floor(time * 3) % 2 ? '#ff5a3c' : '#bfa8ff');
     else if (share < 1 && !isNest(b)) bar(ctx, x, y, share, share > 0.5 ? '#7fe0a0' : share > 0.25 ? '#ffc75a' : '#ff5a3c');
   });
 
@@ -489,14 +491,22 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     sprite(ctx, Math.floor(siege.tick / 2) % 2 ? 'catRunA' : 'catRunB', ((i % cols) + 0.5 + x) * TILE, (Math.floor(i / cols) + 0.5 + y) * TILE + 6, !right);
   });
 
+  // Strings of lights along the upper and lower edge.
+  if (party(siege)) {
+    for (let x = 4; x < cols * TILE; x += 8) {
+      ctx.fillStyle = ['#ffd45e', '#ff7a8a', '#7fe0a0', '#8fc7ff'][(x / 4 + Math.floor(time * 3) * 2) % 8 >> 1];
+      const sag = Math.round(Math.abs(Math.sin((x / 64) * Math.PI)) * 4);
+      for (const y of [1, rows * TILE - 8]) ctx.fillRect(x, y + sag, 3, 3);
+    }
+  }
   // The brush on what is being scrubbed, and a pale one on everything that waits.
-  siege.brush.forEach(({ tile, cost }, i) => {
-    if (i > 0 && cost === 0) return;
+  siege.brush.forEach(({ tile }, i) => {
+    if (i > 0 && !siege.buildings[tile]) return;
     const [x, y] = [(tile % cols) * TILE + 8, Math.floor(tile / cols) * TILE + 14];
     ctx.globalAlpha = i ? 0.5 : 1;
     sprite(ctx, 'scrub', x + (i ? 0 : (Math.floor(siege.tick / 3) % 3) - 1), y);
     ctx.globalAlpha = 1;
-    if (i === 0 && cost > 0) bar(ctx, x, y + 1, siege.brushed / (scrubTime(siege.buildings[tile]) * TPS), '#bfe8ff');
+    if (i === 0 && siege.buildings[tile]) bar(ctx, x, y + 1, siege.brushed / (scrubTime(siege.buildings[tile]) * TPS), '#bfe8ff');
   });
 
   for (const { effect, age } of effects) {

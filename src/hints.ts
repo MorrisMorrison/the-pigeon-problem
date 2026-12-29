@@ -1,5 +1,5 @@
 import { feeling } from './moods';
-import { nextFlock, seconds, type Siege } from './sim';
+import { isFull, nextFlock, seconds, type Siege } from './sim';
 
 /** One line of help at the moment it matters, mostly in the first level. */
 export function hint(s: Siege): string {
@@ -8,6 +8,7 @@ export function hint(s: Siege): string {
   const count = (...kinds: string[]): number => s.buildings.filter((b) => b && kinds.includes(b.kind)).length;
   if (s.level.cars && count('cafe') === 0) return 'Guests pay. Open a café in a quiet place.';
   if (s.level.cars && count('lot') === 0) return 'Your cafés have empty seats. A parking lot brings three guests by car.';
+  if (s.buildings.some((b) => b?.kind === 'bin' && !b.overrun && isFull(b))) return 'A bin is full and attracts pigeons. Scrub it to empty it, that is free.';
   if (s.level.id !== 1) return '';
   if (count('chair') === 0) return 'Guests pay. Pick the chair and put one on the balcony.';
   if (s.claps === 0 && s.pigeons.length > 0) return 'A pigeon. Press C or right-click to get ready, then click next to it to clap.';

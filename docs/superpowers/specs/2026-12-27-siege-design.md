@@ -130,6 +130,9 @@ These replace what the sections above say.
 
 - From level 4 on there are no chairs and tables. A **café** (190, each further one 70 more) seats four guests who pay 4 each every 5 seconds, multiplied by their shared mood. It opens 15 seconds after it was built. One guest per café comes on foot. A **parking lot** (120, each further one 40 more) brings three to the closest café with free seats; pigeons soil it 1.5 times as fast, and without it its guests leave. The three cafés of level 4 also pay 3 by themselves, cannot be sold, and only they decide whether the level is lost.
 - **There is no limit to the number of guests**, only to seats. Instead every seated guest drops crumbs, which attract more pigeons per second (`crumbs` in `src/levels.ts`, more in later levels). The top bar shows guests and the pigeons they attract. This is what makes putting everything into guests a bad idea: a friend had 1282 coins to spare after 141 seconds in the first version.
+- **Cake counter** (150, each further one 150 more, from level 3): guests within 2 tiles pay 40% more and drop three times the crumbs. Several do not add up.
+- **Bin** (45, each further one 35 more, from level 3): takes all crumbs of guests within 2.5 tiles. It is full after 150 seconds of one guest's crumbs, and then attracts as many pigeons as eight guests. Scrubbing empties it for free in 1.5 seconds; the janitor does it from 70% on. Overrun, bins and cake counters are roosts like any other furniture.
+- **Happy hour** (H, from level 2): for 20 seconds guests pay double, and twice as many pigeons come between the flocks and because of crumbs. It can start every 120 seconds, not without guests and not once the last flock is there.
 - **Reputation** no longer decides how many guests come, but how soon a free seat is taken: every 0.5 seconds at 100%, every 3 seconds at 0%.
 - Scrubbing by hand takes time, one thing after the other: 0.2 s for the ground, 1.5 s for something dirty, 3 s overrun, 6 s for a nest, and 2.5 s more if it glows. Things come before the ground. It is paid when it is put on the list, and paid back if somebody else was faster.
 - Guests pay every 5 seconds. Every further chair, table, strip, owl, sprinkler and parasol costs more than the one before.
@@ -233,7 +236,7 @@ Each stage gets its own plan. What playing stage A shows may change the later on
 
 ## Next, not built yet
 
-- More depth for the economy, each a choice with a price: a cake counter (guests nearby pay more, but drop more crumbs), a bin (removes crumbs, has to be emptied), happy hour (double income and double pigeons for 20 seconds). Later perhaps café upgrades and regulars.
+- More depth for the economy: café upgrades (more seats, or fewer guests who pay more and hate noise) and regulars who pay more the longer they sit undisturbed.
 - A credits screen behind its own button in the menu.
 - A changelog behind a button in the menu, with only the last few versions.
 - To explore on a separate test page: pick one of three random modifiers.

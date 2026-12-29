@@ -27,6 +27,8 @@ export interface Building {
   seated: boolean;
   /** How many sit in this café. They share one mood. */
   guests: number;
+  /** What is in a bin, in seconds of one guest's crumbs. */
+  fill: number;
   /** Steps until a new café opens. */
   opens: number;
   /** Mood of the guest from 0 to 1, and what spoils it. */
@@ -86,6 +88,9 @@ export interface Siege {
   guestCount: number;
   outcome: 'playing' | 'won' | 'lost';
   clapReady: number;
+  /** Step in which the happy hour ends, and from which on there can be another. */
+  partyUntil: number;
+  partyReady: number;
   /** Where the last small group came from. */
   gangFrom?: Side;
   /** Seconds that sore hands add to the wait between claps. */
@@ -128,7 +133,7 @@ interface Flow {
 }
 
 const build = (kind: Kind, facing: Facing = 0): Building => ({
-  kind, hp: SPECS[kind].hp, overrun: false, timer: 0, twigs: 0, nestAge: 0, facing, glows: false, treated: false, cleaned: 0, seated: false, guests: 0, opens: 0, joy: 0, bother: null, sulk: 0,
+  kind, hp: SPECS[kind].hp, overrun: false, timer: 0, twigs: 0, nestAge: 0, facing, glows: false, treated: false, cleaned: 0, seated: false, guests: 0, fill: 0, opens: 0, joy: 0, bother: null, sulk: 0,
   cat: kind === 'cat' ? { mood: 'nap', x: 0, y: 0, toX: 0, toY: 0 } : null,
   janitor: null,
 });
@@ -156,7 +161,7 @@ export function newSiege(level: Level, seed: number, cleanliness = 0): Siege {
   });
   return {
     level, core, cafes, corePay: SPECS.core.pay + Math.round(D.CLEAN_BONUS * cleanliness),
-    tick: 0, money: level.startMoney, buildings, pigeons: [], guests: [], guestCount: 0, outcome: 'playing', clapReady: 0, sore: 0, scared: 0, claps: 0,
+    tick: 0, money: level.startMoney, buildings, pigeons: [], guests: [], guestCount: 0, outcome: 'playing', clapReady: 0, partyUntil: 0, partyReady: 0, sore: 0, scared: 0, claps: 0,
     earned: 0, served: 0, overruns: 0, scrubs: 0, brush: [], brushed: 0, swept: 0, wages: 0, fame: D.FAME.start, waited: D.FAME.waits[1] * TPS, joys: 0, visits: 0, noises: [],
     dirt: new Uint8Array(buildings.length), flocks, effects: [], rng, spawnDebt: 0, flow: null,
   };
@@ -179,15 +184,47 @@ export const atTable = (s: Siege, tile: number, facing: Facing): boolean => work
 /** Which way a chair on this tile turns by itself. */
 export const towardsTable = (s: Siege, tile: number): Facing | undefined => FACINGS.find((f) => atTable(s, tile, f));
 
+/** Whether one of these works close enough to this tile. */
+function within(s: Siege, tile: number, kind: 'cake' | 'bin', suits: (b: Building) => boolean = () => true): number {
+  const { cols } = s.level;
+  let best = -1;
+  let range = SPECS[kind].radius;
+  s.buildings.forEach((b, t) => {
+    if (b?.kind !== kind || b.overrun || !suits(b)) return;
+    const far = Math.hypot((t % cols) - (tile % cols), Math.floor(t / cols) - Math.floor(tile / cols));
+    if (far > range || (far === range && best >= 0)) return;
+    range = far;
+    best = t;
+  });
+  return best;
+}
+export const hasCake = (s: Siege, tile: number): boolean => within(s, tile, 'cake') >= 0;
+export const isFull = (b: Building): boolean => b.fill >= D.BIN.holds;
+export const party = (s: Siege): boolean => s.tick < s.partyUntil;
+
+/** Twice the money from guests for a while, and twice the pigeons between the flocks. */
+export function happyHour(s: Siege): string | null {
+  if (!s.level.happyHour) return 'Building management does not allow a happy hour here.';
+  if (party(s)) return 'It is happy hour already.';
+  if (s.tick < s.partyReady) return `Everybody needs a rest. The next one can start in ${Math.ceil((s.partyReady - s.tick) / TPS)} s.`;
+  if (finale(s)) return 'The last flock is here. Nobody is in the mood.';
+  if (!s.buildings.some((b) => b?.seated)) return 'A happy hour needs guests.';
+  s.partyUntil = s.tick + D.PARTY.lasts * TPS;
+  s.partyReady = s.tick + D.PARTY.every * TPS;
+  return null;
+}
+
 /** What a building on this tile earns every PAY_EVERY seconds right now. */
 export function payOf(s: Siege, tile: number): number {
   const b = s.buildings[tile];
   if (!b || b.overrun) return 0;
   if (b.kind === 'core') return s.corePay;
-  if (b.kind === 'cafe') return (s.cafes.includes(tile) ? D.CAFE.regulars : 0) + Math.round(b.guests * D.CAFE.pay * generosity(b.joy));
+  if (b.kind === 'cafe') return (s.cafes.includes(tile) ? D.CAFE.regulars : 0) + Math.round(b.guests * D.CAFE.pay * generosity(b.joy) * extra(s, tile));
   if (!b.seated) return 0;
-  return SPECS[b.kind].pay * (atTable(s, tile, b.facing) ? D.AT_TABLE : 1) * generosity(b.joy);
+  return Math.round(SPECS[b.kind].pay * (atTable(s, tile, b.facing) ? D.AT_TABLE : 1) * generosity(b.joy) * extra(s, tile));
 }
+/** Cake and happy hour make guests spend more. */
+const extra = (s: Siege, tile: number): number => (hasCake(s, tile) ? D.CAKE.pays : 1) * (party(s) ? D.PARTY.pays : 1);
 
 /** Money per second from everything that still works. */
 export const income = (s: Siege): number => s.buildings.reduce((sum, _, tile) => sum + payOf(s, tile), 0) / D.PAY_EVERY;
@@ -273,8 +310,9 @@ export function scrub(s: Siege, tile: number): string | null {
     return null;
   }
   if (b.kind === 'core') return `${s.level.core} recovers by itself once it is left alone.`;
-  if (b.hp >= SPECS[b.kind].hp) return 'That is clean.';
-  const cost = scrubCost(b);
+  if (b.hp >= SPECS[b.kind].hp && b.fill === 0) return b.kind === 'bin' ? 'That is empty.' : 'That is clean.';
+  // Emptying a bin costs only time.
+  const cost = b.hp >= SPECS[b.kind].hp ? 0 : scrubCost(b);
   if (s.money < cost) return `Not enough money. Scrubbing this costs ${cost}.`;
   s.money -= cost;
   // Furniture and defences come before the ground, but nothing is left half done.
@@ -288,8 +326,9 @@ function brush(s: Siege): void {
   while (s.brush.length > 0) {
     const { tile, cost } = s.brush[0];
     const b = s.buildings[tile];
-    const ground = cost === 0;
-    const needed = ground ? !b && brushWide(s, tile).some((t) => s.dirt[t] > 0) : b !== null && b.hp < SPECS[b.kind].hp;
+    // Something that was scrubbed for money and is gone does not become ground.
+    const ground = !b && cost === 0;
+    const needed = b ? b.hp < SPECS[b.kind].hp || b.fill > 0 : ground && brushWide(s, tile).some((t) => s.dirt[t] > 0);
     if (needed && ++s.brushed < scrubTime(b) * TPS) return;
     if (!needed) s.money += cost;
     else {
@@ -411,22 +450,40 @@ function addPigeon(s: Siege, x: number, y: number, breed: Breed): void {
   });
 }
 
+/** Where crumbs end up: on the ground or in which bin. Counted in guests who drop them. */
+function litter(s: Siege): { loose: number; bins: Map<number, number> } {
+  const bins = new Map<number, number>();
+  let loose = 0;
+  s.buildings.forEach((b, tile) => {
+    if (!b) return;
+    if (b.kind === 'bin' && !b.overrun && isFull(b)) loose += D.BIN.overflow;
+    const guests = Math.max(b.guests, Number(b.seated));
+    if (guests === 0) return;
+    const amount = guests * (hasCake(s, tile) ? D.CAKE.crumbs : 1);
+    const bin = within(s, tile, 'bin', (x) => !isFull(x));
+    if (bin < 0) loose += amount;
+    else bins.set(bin, (bins.get(bin) ?? 0) + amount);
+  });
+  return { loose, bins };
+}
+
 /** Pigeons per second that only come because of what seated guests drop. */
-export const crumbs = (s: Siege): number => s.buildings.reduce((sum, b) => sum + (b ? Math.max(b.guests, Number(b.seated)) : 0), 0) * s.level.crumbs;
+export const crumbs = (s: Siege): number => litter(s).loose * s.level.crumbs * (party(s) ? D.PARTY.pigeons : 1);
 
 function arrivals(s: Siege): void {
   const now = seconds(s);
   const { trickle, sides, gangs } = s.level;
   const special = s.level.special.filter((x) => now >= x.from);
   const breed = (i: number): Breed => special.find((x) => (i + 1) % Math.round(1 / x.share) === 0)?.breed ?? 'regular';
-  if (now >= D.FIRST_PIGEON && !finale(s)) s.spawnDebt += (trickle[0] + (trickle[1] * now) / 60 + crumbs(s)) / TPS;
+  const more = party(s) ? D.PARTY.pigeons : 1;
+  if (now >= D.FIRST_PIGEON && !finale(s)) s.spawnDebt += ((trickle[0] + (trickle[1] * now) / 60) * more + crumbs(s)) / TPS;
   // A few friends who arrive together, unannounced, between the flocks.
   if (!finale(s) && s.spawnDebt > -10 && s.tick > 0 && s.tick % (gangs.every * TPS) === 0) {
     // Never twice in a row from the same side, so that one clap cannot wait for them.
     const others = sides.length > 1 ? sides.filter((x) => x !== s.gangFrom) : sides;
     const side = others[Math.floor(s.rng() * others.length)];
     s.gangFrom = side;
-    const size = Math.round(gangs.size + (gangs.grows * now) / 60);
+    const size = Math.round((gangs.size + (gangs.grows * now) / 60) * more);
     for (let i = 0; i < size; i++) spawn(s, side, s.rng() * 2, breed(i + Math.floor(now)));
   }
   while (s.spawnDebt >= 1 && !finale(s)) {
@@ -689,6 +746,7 @@ export function step(s: Siege): void {
   s.tick++;
   s.sore = Math.max(0, s.sore - D.SORE.recovers / TPS);
   arrivals(s);
+  for (const [tile, amount] of litter(s).bins) s.buildings[tile]!.fill = Math.min(D.BIN.holds, s.buildings[tile]!.fill + amount / TPS);
   const flow = (s.flow ??= {
     work: flowField(s),
     roosts: s.buildings.some((b) => b && needsTwigs(b)) ? flowField(s, needsTwigs) : null,
