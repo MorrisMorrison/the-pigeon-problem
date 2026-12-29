@@ -100,8 +100,6 @@ class Ground {
       const spot = bare < 0 ? undefined : this.around(bare).find(this.free);
       if (spot !== undefined) return ['parasol', spot];
     }
-    const guests = Math.min(cafes * CAFE.seats, lots * LOT.cars + cafes);
-    if (guests >= s.level.guests) return undefined;
     const lot = lots * LOT.cars + cafes < cafes * CAFE.seats;
     const spots = s.buildings.map((_, t) => t).filter((t) => this.free(t) && this.around(t).filter(this.free).length >= 2);
     const tile = lot ? choose(spots.filter((t) => this.far(t) >= 2 && this.far(t) <= reach + 1.5)) : choose(spots.filter((t) => this.far(t) <= reach));
@@ -285,7 +283,7 @@ export interface Greed {
   s: Siege;
   /** Most defences standing at once. */
   defences: number;
-  /** Seconds until every guest who could come has a seat. */
+  /** Seconds until as many seats are there as the first public version allowed guests. */
   seated: number;
   /** Most money that lay around unused in the first 150 seconds. */
   hoard: number;
@@ -297,6 +295,8 @@ export interface Greed {
  * A third one had so much money by then that the sprinklers could wait: that one does not defend at all.
  */
 export function greedy(level: Level, seed: number, defends = true): Greed {
+  const enough = [10, 14, 18, 20, 26][level.id - 1];
+  const seats = (): number => (level.cars ? Math.min(standing(s, 'cafe') * CAFE.seats, standing(s, 'lot') * LOT.cars + standing(s, 'cafe')) : chairs());
   const s = newSiege(level, seed);
   const ground = new Ground(s);
   const nearest = (tiles: number[]): number | undefined => tiles.sort((a, b) => ground.far(a) - ground.far(b))[0];
@@ -312,10 +312,10 @@ export function greedy(level: Level, seed: number, defends = true): Greed {
       if (best && (best.soiling || crowd(best) > 2)) clap(s, best.x, best.y);
       const dirty = s.buildings.findIndex((b, i) => b && i !== s.core && !toScrub(s, i) && b.kind !== 'planter' && b.hp < SPECS[b.kind].hp * 0.5 && s.money >= scrubCost(b));
       if (dirty >= 0) scrub(s, dirty);
-      const wish = level.cars || chairs() < level.guests ? ground.furniture(3, nearest) : undefined;
+      const wish = !defends || seats() < enough ? ground.furniture(3, nearest) : undefined;
       if (wish) place(s, ...wish);
       if (seconds(s) <= 150 && seconds(s) > 5) hoard = Math.max(hoard, s.money - (wish ? price(s, wish[0]) : 0));
-      if (defends && (level.cars ? !wish : chairs() >= level.guests)) {
+      if (defends && !wish) {
         seated = Math.min(seated, seconds(s));
         const free = s.buildings.map((_, t) => t).filter((t) => ground.free(t) && ground.away(t) >= 4.2);
         const spot = nearest(free);

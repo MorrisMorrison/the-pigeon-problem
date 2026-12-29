@@ -7,9 +7,9 @@ import { cars, inviting } from './guests';
 import { Menu } from './menu';
 import { VERSION } from './version';
 import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
-import { crowd, feeling } from './moods';
+import { feeling } from './moods';
 import { score, summary } from './score';
-import { atTable, clap, disinfect, income, isNest, limit, finale, lostCafes, newSiege, nextFlock, payOf, place, price, remaining, scrub, scrubCost, scrubTime, toScrub, seconds, sell, sellPrice, standing, step, towardsTable, turn, type Building, type Siege } from './sim';
+import { atTable, clap, crumbs, disinfect, income, isNest, limit, finale, lostCafes, newSiege, nextFlock, payOf, place, price, remaining, scrub, scrubCost, scrubTime, toScrub, seconds, sell, sellPrice, standing, step, towardsTable, turn, type Building, type Siege } from './sim';
 import { cooing, soundOf, Speaker } from './sound';
 import type { Occasion } from './janitor';
 import { Mouth } from './voices';
@@ -411,7 +411,7 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
   if (toScrub(siege, tile)) rows.push(['Scrubbing', siege.brush[0].tile === tile ? 'right now' : 'waiting for the brush']);
   else if (share < 1) rows.push(['Scrubbing', `costs ${scrubCost(b)}, takes ${scrubTime(b)} s`]);
   if (b.kind === 'chair') {
-    rows.push(['Guest', b.seated ? 'seated' : inviting(b) ? (present() < crowd(siege) || siege.guests.some((g) => g.chair === tile && g.mood === 'coming') ? 'on the way' : 'nobody left to come') : b.sulk > 0 ? 'left in anger' : 'refuses to sit here']);
+    rows.push(['Guest', b.seated ? 'seated' : inviting(b) ? 'on the way' : b.sulk > 0 ? 'left in anger' : 'refuses to sit here']);
     if (b.seated) rows.push(['Mood', `${feeling(b.joy)}, ${percent(b.joy)}`]);
     if (b.seated && b.bother) rows.push(['Bothered by', b.bother]);
     if (b.seated) rows.push(['Pays', `${payOf(siege, tile)} every ${PAY_EVERY} s`]);
@@ -465,7 +465,9 @@ function status(): void {
   const share = Math.max(0, siege.buildings[siege.core]!.hp) / SPECS.core.hp;
   write('money', String(siege.money));
   write('income', `+${income(siege).toFixed(1)}/s`);
-  write('guests', `${present()} of ${crowd(siege)} guests`);
+  const extra = Math.round(crumbs(siege) * 60);
+  write('guests', `${present()} guest${present() === 1 ? '' : 's'}${extra ? ` · +${extra} pigeon${extra === 1 ? '' : 's'}/min` : ''}`);
+  find('guests').title = `Crumbs attract pigeons: every guest brings a few more. Reputation ${percent(siege.fame)}: the better it is, the sooner free seats are taken.`;
   write('clock', `${level.name} · ${clock()} · ${flock}`);
   const open = siege.cafes.filter((tile) => !siege.buildings[tile]!.overrun).length;
   write('core', `${level.core} ${Math.ceil(share * 100)}%${siege.cafes.length ? ` · ${open} of ${siege.cafes.length} cafés` : ''}`);

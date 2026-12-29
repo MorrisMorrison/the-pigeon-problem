@@ -9,17 +9,18 @@ body { margin: 0; }
 main { padding: 8px 12px; }
 .beside { overflow-x: hidden; }
 .beside header, .beside aside, .beside #tools { zoom: var(--panels); }
-.beside header { grid-template-columns: 210px 1fr 260px; }
+.beside header { grid-template-columns: 250px 1fr 260px; }
 p, h2, h3 { margin: 0; }
 small { display: block; font-size: 12px; color: #b9b1dc; }
 .panel { background: #2a2348; border: 2px solid #4a3f78; box-shadow: 0 3px 0 #120e22; }
 canvas { image-rendering: pixelated; }
 #scene { image-rendering: auto; }
 
-header { display: grid; grid-template-columns: 170px 1fr 220px; gap: 20px; align-items: center; padding: 5px 12px; margin: 0 auto 10px; }
+header { display: grid; grid-template-columns: 240px 1fr 170px; gap: 20px; align-items: center; padding: 5px 12px; margin: 0 auto 10px; }
 #purse { display: flex; align-items: center; gap: 8px; }
 #purse canvas { width: calc(9 * var(--coin, 3px)); }
 #money { font-size: 20px; line-height: 1; color: #ffe08a; }
+#guests { white-space: nowrap; }
 #income { color: #7fe0a0; }
 #line { position: relative; height: 24px; }
 #line::before { content: ''; position: absolute; inset: 14px 0 0; background: #17122a; border: 1px solid #4a3f78; }
@@ -85,9 +86,11 @@ button:focus-visible { outline: 2px solid #ffffff; outline-offset: 1px; }
 #card .score b { font-size: 22px; }
 #card button { margin-top: 8px; width: 100%; text-align: center; background: #e4d8ba; border-color: #2b2b3a; color: #241a42; }
 #card button:first-of-type { margin-top: 12px; background: #ffc75a; }
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   header { grid-template-columns: 1fr 1fr; }
   #day { grid-column: 1 / -1; order: 1; }
+}
+@media (max-width: 760px) {
   body:not(.beside) aside { grid-template-columns: 1fr; }
   #card { position: static; width: 100%; margin-top: 8px; }
 }

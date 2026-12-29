@@ -121,7 +121,7 @@ describe('siege', () => {
     const s = newSiege(1);
     s.spawnDebt = -1000;
     place(s, 'chair', 41);
-    run(s, 10);
+    run(s, 9);
     expect(income(s)).toBe(6 / PAY_EVERY);
     s.buildings[41]!.hp = SPECS.chair.hp * 0.3;
     step(s);
@@ -131,7 +131,7 @@ describe('siege', () => {
     turn(s, 41);
     scrub(s, 41);
     expect(s.buildings[41]!.facing).toBe(1);
-    run(s, 10);
+    run(s, 9);
     expect(income(s)).toBe(6 / PAY_EVERY);
   });
 
@@ -627,7 +627,7 @@ describe('district', () => {
     const s = quiet();
     expect(crumbs(s)).toBe(0);
     run(s, 15);
-    expect(crumbs(s)).toBeCloseTo(3 * CAFE.crumbs);
+    expect(crumbs(s)).toBeCloseTo(3 * DISTRICT.crumbs);
   });
 
   it('soils parked cars faster than anything else', () => {

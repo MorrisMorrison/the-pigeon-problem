@@ -43,6 +43,14 @@ export function balance(level: Level, { person, people, oneSided, idle, furnitur
       expect(found.filter(({ s }) => s.outcome === 'won')).toHaveLength(0);
     });
 
+    // Nothing limits the number of guests, so pushing them must pay, and overdoing it must not.
+    it.runIf(level.id > 1)('rewards pushing the economy, but not beyond what the defences can take', () => {
+      const pushed = (furniture: number) => games({ furniture, claps: true, apart });
+      const earned = (found: ReturnType<typeof pushed>): number => found.reduce((sum, s) => sum + s.earned, 0);
+      expect(earned(pushed(0.5))).toBeGreaterThan(1.2 * earned(pushed(0.2)));
+      expect(pushed(0.8).filter((s) => s.outcome === 'won').length).toBeLessThanOrEqual(2);
+    });
+
     it('can be won at the speed of a person', () => {
       const won = Array.from({ length: GAMES }, (_, i) => playAs(person, level, i + 1)).filter((s) => s.outcome === 'won');
       expect(won.length).toBeGreaterThanOrEqual(people);

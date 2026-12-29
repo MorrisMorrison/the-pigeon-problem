@@ -106,6 +106,8 @@ export interface Siege {
   /** Moods of all paying guests added up, and how often one paid. */
   /** What people say about the place, from 0 to 1. */
   fame: number;
+  /** Steps since the last guest was on their way. */
+  waited: number;
   joys: number;
   visits: number;
   /** What was loud since guests were asked last. */
@@ -155,7 +157,7 @@ export function newSiege(level: Level, seed: number, cleanliness = 0): Siege {
   return {
     level, core, cafes, corePay: SPECS.core.pay + Math.round(D.CLEAN_BONUS * cleanliness),
     tick: 0, money: level.startMoney, buildings, pigeons: [], guests: [], guestCount: 0, outcome: 'playing', clapReady: 0, sore: 0, scared: 0, claps: 0,
-    earned: 0, served: 0, overruns: 0, scrubs: 0, brush: [], brushed: 0, swept: 0, wages: 0, fame: D.FAME.start, joys: 0, visits: 0, noises: [],
+    earned: 0, served: 0, overruns: 0, scrubs: 0, brush: [], brushed: 0, swept: 0, wages: 0, fame: D.FAME.start, waited: D.FAME.waits[1] * TPS, joys: 0, visits: 0, noises: [],
     dirt: new Uint8Array(buildings.length), flocks, effects: [], rng, spawnDebt: 0, flow: null,
   };
 }
@@ -409,8 +411,8 @@ function addPigeon(s: Siege, x: number, y: number, breed: Breed): void {
   });
 }
 
-/** Pigeons per second that only come because of what guests in cafés drop. */
-export const crumbs = (s: Siege): number => s.buildings.reduce((sum, b) => sum + (b?.guests ?? 0), 0) * D.CAFE.crumbs;
+/** Pigeons per second that only come because of what seated guests drop. */
+export const crumbs = (s: Siege): number => s.buildings.reduce((sum, b) => sum + (b ? Math.max(b.guests, Number(b.seated)) : 0), 0) * s.level.crumbs;
 
 function arrivals(s: Siege): void {
   const now = seconds(s);

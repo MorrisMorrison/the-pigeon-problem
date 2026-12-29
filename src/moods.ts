@@ -73,8 +73,8 @@ export function feel(s: Siege): void {
   });
 }
 
-/** How many guests want to be here at the same time. */
-export const crowd = (s: Siege): number => Math.round(s.level.guests * (FAME.least + (1 - FAME.least) * s.fame));
+/** Seconds until the next guest comes, if there is a free seat. */
+export const patience = (s: Siege): number => FAME.waits[1] + (FAME.waits[0] - FAME.waits[1]) * s.fame;
 
 /** A guest pays, and tells others how it was. */
 export function recommend(s: Siege, joy: number): void {

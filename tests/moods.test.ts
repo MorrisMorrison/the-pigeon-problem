@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { SPECS, BOTHER, MOOD, PAY_EVERY, SULK, TPS } from '../src/data';
+import { SPECS, BOTHER, FAME, MOOD, PAY_EVERY, SULK, TPS } from '../src/data';
 import { LEVELS } from '../src/levels';
-import { crowd, feeling, noise, satisfaction, shaded, sheltered } from '../src/moods';
-import { clap, newSiege, payOf, place, scrub, step, type Siege } from '../src/sim';
+import { patience, feeling, noise, satisfaction, shaded, sheltered } from '../src/moods';
+import { clap, crumbs, newSiege, payOf, place, scrub, step, type Siege } from '../src/sim';
 
 const ROOF = LEVELS[1];
 const at = (x: number, y: number): number => y * ROOF.cols + x;
@@ -113,19 +113,34 @@ it('keeps a guest who is seated while the chair is scrubbed', () => {
 });
 
 describe('reputation', () => {
-  it('limits how many guests come, and grows with their mood', () => {
+  it('grows with the mood of the guests, and then free seats are taken sooner', () => {
     const { s } = visit();
     s.flocks = [];
-    const before = crowd(s);
-    expect(before).toBeLessThan(ROOF.guests);
+    const before = patience(s);
+    expect(before).toBeGreaterThan(FAME.waits[0]);
+    run(s, 120);
+    expect(patience(s)).toBeLessThan(before);
+    const arrivals = (fame: number): number => {
+      const t = newSiege(ROOF, 1);
+      Object.assign(t, { spawnDebt: -1000, flocks: [], money: 1e5, fame });
+      for (let x = 1; x < 18; x++) place(t, 'chair', at(x, 11));
+      run(t, 6);
+      return t.guests.length;
+    };
+    expect(arrivals(1)).toBeGreaterThan(2 * arrivals(0));
+  });
+
+  it('never limits how many guests come', () => {
+    const { s } = visit();
+    s.flocks = [];
     s.money = 1e5;
     for (let x = 1; x < 18; x++) for (const y of [1, 11]) place(s, 'chair', at(x, y));
-    run(s, 40);
-    expect(s.guests.length).toBeLessThanOrEqual(crowd(s));
-    expect(crowd(s)).toBeGreaterThan(before);
-    run(s, 180);
-    expect(crowd(s)).toBe(ROOF.guests);
-    expect(s.guests).toHaveLength(ROOF.guests);
+    for (let t = 0; t < 120 * TPS; t++) {
+      s.pigeons = [];
+      step(s);
+    }
+    expect(s.buildings.filter((b) => b?.seated)).toHaveLength(35);
+    expect(crumbs(s)).toBeCloseTo(35 * ROOF.crumbs);
   });
 
   it('suffers from everyone who leaves in anger', () => {

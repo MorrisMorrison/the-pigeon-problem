@@ -17,7 +17,7 @@ export interface Level {
   rows: number;
   /** Scenery around the field, in tiles. Must come to whole pixels. Nothing can be built there. */
   margin?: { top: number; side: number; bottom: number };
-  /** Guests sit in cafés and come by car, instead of on chairs. Their crumbs attract pigeons. */
+  /** Guests sit in cafés and come by car, instead of on chairs. */
   cars?: boolean;
   /** Column and row of cafés that are there from the start. If all of them are overrun at once, the level is lost. */
   cafes?: [number, number][];
@@ -27,8 +27,8 @@ export interface Level {
   centre: [number, number];
   /** Second in which the last flock arrives. The level is won once that one is gone. One second is one minute on the clock. */
   end: number;
-  /** Guests at the same time if everybody speaks well of the place. */
-  guests: number;
+  /** Every guest drops crumbs, which attract so many more pigeons per second. There can be as many guests as there are seats, so this is what they cost. */
+  crumbs: number;
   startMoney: number;
   items: Buildable[];
   /** Where pigeons can come from. */
@@ -63,7 +63,7 @@ export const LEVELS: Level[] = [
     door: [5, 0],
     centre: [5, 2],
     end: 240,
-    guests: 10,
+    crumbs: 0.015,
     startMoney: 230,
     items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose'],
     sides: ['south'],
@@ -79,7 +79,7 @@ export const LEVELS: Level[] = [
     floor: 'balcony',
     intro: [
       'Breakfast is served on the balcony. The last flock is expected at 12:00. Once it is gone, the balcony is yours. The pigeons have been informed.',
-      'Every clean chair brings a guest, and guests pay. Facing a table they order twice as much. That money buys your defences.',
+      'Every clean chair brings a guest, and guests pay. Facing a table they order twice as much. That money buys your defences. Guests also drop crumbs: the more of them, the more pigeons.',
       'Guests want peace. Left alone they pay more, but pigeons and noisy defences close by annoy them until they leave.',
       'Anything that gets overrun stops working, and an overrun chair sends out more pigeons. Scrub it to win it back.',
     ],
@@ -96,11 +96,11 @@ export const LEVELS: Level[] = [
     door: [9, 0],
     centre: [9, 6],
     end: 360,
-    guests: 14,
+    crumbs: 0.015,
     startMoney: 600,
     items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'janitor'],
     sides: ['north', 'east', 'south', 'west'],
-    trickle: [0.1, 0.09],
+    trickle: [0.1, 0.07],
     gangs: { every: 7, size: 3, grows: 0.25 },
     special: [{ breed: 'fat', from: 150, share: 0.08 }],
     flocks: [
@@ -131,7 +131,7 @@ export const LEVELS: Level[] = [
     door: [5, 0],
     centre: [11, 7],
     end: 420,
-    guests: 18,
+    crumbs: 0.012,
     startMoney: 720,
     items: ['chair', 'table', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'janitor'],
     sides: ['north', 'east', 'south', 'west'],
@@ -188,7 +188,7 @@ export const LEVELS: Level[] = [
     door: [13, 0],
     centre: [13, 8],
     end: 480,
-    guests: 20,
+    crumbs: 0.02,
     startMoney: 680,
     items: ['cafe', 'lot', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'janitor'],
     sides: ['north', 'east', 'south', 'west'],
@@ -238,7 +238,7 @@ export const LEVELS: Level[] = [
       'The courtyard is now one address in the district. The last flock is expected at 16:00.',
       'New: three cafés have asked for your help. If all three are overrun at the same moment, the level is lost.',
       'Chairs are a thing of the past. A café seats four guests, but most of them come by car. A parking lot brings three. You can build more of both.',
-      'Guests drop crumbs, and pigeons hear about it. The more guests you have, the more pigeons come.',
+      'Café guests drop more crumbs than anybody before them. There is no limit to how many you invite. Building management advises against finding out.',
     ],
     won: 'The district is yours. Building management has asked whether you also do cities.',
     lost: 'Building management has moved to another district.',
@@ -254,7 +254,7 @@ export const LEVELS: Level[] = [
     door: [15, 0],
     centre: [15, 9],
     end: 600,
-    guests: 26,
+    crumbs: 0.05,
     startMoney: 2000,
     items: ['cafe', 'lot', 'strips', 'owl', 'sprinkler', 'hose', 'planter', 'cat', 'radio', 'kite', 'parasol', 'janitor'],
     disinfectant: true,

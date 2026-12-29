@@ -61,11 +61,8 @@ export const SPECS: Record<Kind, Spec> = {
  * for whoever walks there: they are faster, and feel so much at home that everything scares them less.
  */
 export const DROPPINGS = { rate: 0.06, most: 3, faster: 0.1, calmer: 0.1 };
-/**
- * For levels with cafés: seats, what each guest pays, seconds until a new one opens, and what the ones that
- * were there first earn without any guest. Every guest drops crumbs, which attract so many more pigeons per second.
- */
-export const CAFE = { seats: 4, pay: 4, opens: 15, regulars: 3, crumbs: 0.025 };
+/** For levels with cafés: seats, what each guest pays, seconds until a new one opens, and what the ones that were there first earn without any guest. */
+export const CAFE = { seats: 4, pay: 4, opens: 15, regulars: 3 };
 /** Cars on a parking lot, and how much faster pigeons soil it than anything else. */
 export const LOT = { cars: 3, soils: 1.5 };
 /** Pigeons near strips walk this much slower. */
@@ -88,8 +85,8 @@ export const HAPPY = { from: 0.8, pays: 1.5 };
 export const ANNOYED = { below: 0.35, pays: 0.5 };
 /** What costs guests their mood per second, within reach. Noise is part of each item. */
 export const BOTHER = { reach: 2.5, pigeon: 0.05, mostPigeons: 5, dirt: 0.05, mostDirt: 3, noiseReach: 3, clap: 0.12 };
-/** What people say about the place, from 0 to 1. It decides how many of the guests a level could have really come. */
-export const FAME = { start: 0.6, least: 0.4, payment: 0.04, anger: 0.05 };
+/** What people say about the place, from 0 to 1. It decides how soon a free seat is taken: seconds between guests at the best and at the worst. */
+export const FAME = { start: 0.6, payment: 0.04, anger: 0.05, waits: [0.5, 3] };
 /** How much of their mood it costs guests to lose their food to a gull. */
 export const SNATCH = 0.4;
 /** Seconds a chair stays empty after somebody left it in anger. */

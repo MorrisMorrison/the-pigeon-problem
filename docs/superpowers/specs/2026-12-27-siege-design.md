@@ -129,7 +129,8 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 These replace what the sections above say.
 
 - From level 4 on there are no chairs and tables. A **café** (190, each further one 70 more) seats four guests who pay 4 each every 5 seconds, multiplied by their shared mood. It opens 15 seconds after it was built. One guest per café comes on foot. A **parking lot** (120, each further one 40 more) brings three to the closest café with free seats; pigeons soil it 1.5 times as fast, and without it its guests leave. The three cafés of level 4 also pay 3 by themselves, cannot be sold, and only they decide whether the level is lost.
-- Every guest in a café attracts 0.025 more pigeons per second. This is what makes putting everything into guests first a bad idea: a friend had 1282 coins to spare after 141 seconds in the first version.
+- **There is no limit to the number of guests**, only to seats. Instead every seated guest drops crumbs, which attract more pigeons per second (`crumbs` in `src/levels.ts`, more in later levels). The top bar shows guests and the pigeons they attract. This is what makes putting everything into guests a bad idea: a friend had 1282 coins to spare after 141 seconds in the first version.
+- **Reputation** no longer decides how many guests come, but how soon a free seat is taken: every 0.5 seconds at 100%, every 3 seconds at 0%.
 - Scrubbing by hand takes time, one thing after the other: 0.2 s for the ground, 1.5 s for something dirty, 3 s overrun, 6 s for a nest, and 2.5 s more if it glows. Things come before the ground. It is paid when it is put on the list, and paid back if somebody else was faster.
 - Guests pay every 5 seconds. Every further chair, table, strip, owl, sprinkler and parasol costs more than the one before.
 - Clapping makes hands sore: every clap adds a second to the wait, up to 8, and one second is recovered in about 8.
@@ -229,3 +230,10 @@ When this version is built, the calm version's page and code are removed from th
 | D | Level 5, closing letter, final polish | The game can be finished from start to end |
 
 Each stage gets its own plan. What playing stage A shows may change the later ones.
+
+## Next, not built yet
+
+- More depth for the economy, each a choice with a price: a cake counter (guests nearby pay more, but drop more crumbs), a bin (removes crumbs, has to be emptied), happy hour (double income and double pigeons for 20 seconds). Later perhaps café upgrades and regulars.
+- A credits screen behind its own button in the menu.
+- A changelog behind a button in the menu, with only the last few versions.
+- To explore on a separate test page: pick one of three random modifiers.

@@ -1,5 +1,5 @@
 import { CAFE, GUEST_FLEE, GUEST_WALK, MOOD, LOT, SPECS, TPS, TOO_DIRTY } from './data';
-import { crowd } from './moods';
+import { patience } from './moods';
 import { flowField } from './paths';
 import { payOf, type Building, type Siege } from './sim';
 
@@ -51,7 +51,9 @@ const booked = (s: Siege, tile: number): Guest[] => s.guests.filter((g) => g.cha
 export const cars = (s: Siege, lot: number): Guest[] => s.guests.filter((g) => g.lot === lot);
 const parked = (s: Siege, g: Guest): boolean => g.lot < 0 || (s.buildings[g.lot]?.kind === 'lot' && !s.buildings[g.lot]!.overrun);
 
+/** Sends somebody to this seat. */
 function invite(s: Siege, chair: number, lot: number): void {
+  s.waited = 0;
   const target = s.buildings[chair];
   const next = flowField(s, (b) => b === target);
   const path = [lot < 0 ? door(s) : lot];
@@ -110,7 +112,8 @@ export function moveGuests(s: Siege): void {
     b.seated = b.guests > 0;
   });
   // One at a time, so that they do not come through the door as a clump.
-  if (s.tick % (TPS / 2) !== 0 || s.guests.filter((g) => g.mood !== 'leaving').length >= crowd(s)) return;
+  s.waited++;
+  if (s.waited < patience(s) * TPS) return;
   if (s.level.cars) {
     drive(s);
     return;
