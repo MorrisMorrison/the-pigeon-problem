@@ -55,11 +55,11 @@ export const cardOf = (id: CardId): Card => CARDS[id];
 
 /** So many to choose from. */
 export const CHOICES = 3;
-/** Seconds after every second flock until there is a choice. By then the worst is over. */
+/** Seconds after a flock until there is a choice. By then the worst is over. */
 export const OFFERED = 30;
 
-/** When there is a choice in this level: after every second flock, but not after the last one. */
-export const offers = (level: Level): number[] => level.flocks.flatMap(({ at }, i) => (i % 2 === 1 && i < level.flocks.length - 1 ? [at + OFFERED] : []));
+/** When there is a choice in this level: after every flock but the last one. */
+export const offers = (level: Level): number[] => level.flocks.slice(0, -1).map(({ at }) => at + OFFERED);
 
 export function combine(held: CardId[]): Mods {
   const mods = { ...PLAIN };

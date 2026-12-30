@@ -39,8 +39,8 @@ describe('cards', () => {
     }
   });
 
-  it('are offered after every second flock, in quiet moments, and enough of them', () => {
-    expect(LEVELS.map((l) => offers(l).length)).toEqual([1, 2, 3, 3, 4]);
+  it('are offered after every flock, in quiet moments, and enough of them', () => {
+    expect(LEVELS.map((l) => offers(l).length)).toEqual(LEVELS.map((l) => l.flocks.length - 1));
     for (const level of LEVELS) {
       for (const at of offers(level)) expect(level.flocks.some((f) => f.at > at && f.at - at < 20)).toBe(false);
       let held: CardId[] = [];
@@ -52,14 +52,14 @@ describe('cards', () => {
   it('stop time until one is chosen', () => {
     const s = newSiege(BALCONY, 1, 0, true);
     run(s, 200);
-    expect(s.tick).toBe((120 + OFFERED) * TPS);
+    expect(s.tick).toBe((BALCONY.flocks[0].at + OFFERED) * TPS);
     expect(s.offer).toHaveLength(CHOICES);
     expect(choose(s, IDS.find((id) => !s.offer!.includes(id))!)).toBe(false);
     const [id] = s.offer!;
     expect(choose(s, id)).toBe(true);
     expect(s.cards).toEqual([id]);
     step(s);
-    expect(s.tick).toBe((120 + OFFERED) * TPS + 1);
+    expect(s.tick).toBe((BALCONY.flocks[0].at + OFFERED) * TPS + 1);
   });
 
   it('do not appear in games without them', () => {

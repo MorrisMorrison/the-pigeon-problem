@@ -154,7 +154,7 @@ const isRoost = (b: Building): boolean => b.overrun && SPECS[b.kind].furniture;
 export const scrubCost = (b: Building): number =>
   Math.max(4, Math.round(SPECS[b.kind].cost * (isNest(b) ? 1 : D.SCRUB_SHARE)));
 
-/** Cleanliness of the place defended before, from 0 to 1. With cards there is a choice after every second flock. */
+/** Cleanliness of the place defended before, from 0 to 1. With cards there is a choice after every flock. */
 export function newSiege(level: Level, seed: number, cleanliness = 0, cards = false): Siege {
   const rng = createRng(seed);
   const core = level.centre[1] * level.cols + level.centre[0];
