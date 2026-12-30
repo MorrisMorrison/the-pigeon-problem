@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="A small browser game about a breakfast, its furniture, and the pigeons who disagree." />
     <meta property="og:title" content="The Pigeon Problem" />
     <meta property="og:description" content="Breakfast is served. They have noticed. Build, clap and hold out." />
@@ -23,6 +23,7 @@
       <div id="middle">
         <div id="stage">
           <canvas id="scene" role="img" aria-label="The place you defend"></canvas>
+          <canvas id="loupe" hidden></canvas>
           <p id="bubble" hidden></p>
           <section id="card" aria-live="polite"></section>
         </div>
@@ -31,7 +32,9 @@
           <section id="info" class="panel"></section>
           <div id="wave"></div>
         </aside>
+        <nav id="tabs"></nav>
         <div id="tools"></div>
+        <div id="thumbs"></div>
       </div>
     </main>
     <div id="menu" hidden></div>

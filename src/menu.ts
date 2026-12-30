@@ -176,7 +176,7 @@ export class Menu {
     }
     if (running) this.add(this.body, 'p', 'Choosing a level here gives up the one you are playing.', 'fine');
     this.add(this.body, 'p', `Version ${VERSION.name}${VERSION.date && ` of ${VERSION.date}`}. An early prototype. No pigeon is ever hurt. Your progress stays in this browser.`, 'fine');
-    this.add(this.body, 'p', 'Made for a mouse and a large screen. On a phone it is a squeeze.', 'fine touch');
+    this.add(this.body, 'p', 'On a phone, hold it sideways to see more.', 'fine touch');
     start.focus({ preventScroll: true });
   }
 
@@ -213,6 +213,7 @@ export class Menu {
       this.add(list, 'dt', name);
       this.add(list, 'dd', text);
     }
+    this.add(panel, 'p', 'Slide a finger over the picture to aim, and let go to build. Slide off the picture to change your mind. Two fingers zoom and move it. Tap the line of text for a longer explanation.', 'touch');
     const keys = this.add(panel, 'p', '', 'keys');
     for (const [key, text] of KEYS) {
       const one = this.add(keys, 'span', '');
