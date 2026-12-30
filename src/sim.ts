@@ -1,4 +1,5 @@
 import { createRng, type Rng } from './rng';
+import { cardOf, combine, draw, offers, PLAIN, type CardId, type Mods } from './cards';
 import * as D from './data';
 import { AHEAD, BIRDS, SPECS, TPS, type Breed, type Buildable, type Facing, type Kind, type Side } from './data';
 import { moveGuests, type Guest } from './guests';
@@ -72,6 +73,13 @@ export type Effect =
 
 export interface Siege {
   level: Level;
+  /** Cards the player has chosen, what they change together, and which ones there is a choice between right now. Time stands still until then. */
+  cards: CardId[];
+  mods: Mods;
+  offer: CardId[] | null;
+  /** Seconds at which there will be a choice, and what decides about the cards. */
+  offers: number[];
+  deck: Rng;
   /** Tile that must not be lost. */
   core: number;
   /** Tiles of the cafés that were there first. If all are overrun at once, the level is lost. */
@@ -146,8 +154,8 @@ const isRoost = (b: Building): boolean => b.overrun && SPECS[b.kind].furniture;
 export const scrubCost = (b: Building): number =>
   Math.max(4, Math.round(SPECS[b.kind].cost * (isNest(b) ? 1 : D.SCRUB_SHARE)));
 
-/** Cleanliness of the place defended before, from 0 to 1. */
-export function newSiege(level: Level, seed: number, cleanliness = 0): Siege {
+/** Cleanliness of the place defended before, from 0 to 1. With cards there is a choice after every second flock. */
+export function newSiege(level: Level, seed: number, cleanliness = 0, cards = false): Siege {
   const rng = createRng(seed);
   const core = level.centre[1] * level.cols + level.centre[0];
   const buildings: (Building | null)[] = Array(level.cols * level.rows).fill(null);
@@ -160,12 +168,34 @@ export function newSiege(level: Level, seed: number, cleanliness = 0): Siege {
     return { at, size, sides: chosen };
   });
   return {
+    cards: [], mods: { ...PLAIN }, offer: null, offers: cards ? offers(level) : [], deck: createRng(seed + 77777),
     level, core, cafes, corePay: SPECS.core.pay + Math.round(D.CLEAN_BONUS * cleanliness),
     tick: 0, money: level.startMoney, buildings, pigeons: [], guests: [], guestCount: 0, outcome: 'playing', clapReady: 0, partyUntil: 0, partyReady: 0, sore: 0, scared: 0, claps: 0,
     earned: 0, served: 0, overruns: 0, scrubs: 0, brush: [], brushed: 0, swept: 0, wages: 0, fame: D.FAME.start, waited: D.FAME.waits[1] * TPS, joys: 0, visits: 0, noises: [],
     dirt: new Uint8Array(buildings.length), flocks, effects: [], rng, spawnDebt: 0, flow: null,
   };
 }
+
+/** Puts a card into force. */
+export function take(s: Siege, id: CardId): void {
+  const { grant, flocks } = cardOf(id).mods;
+  s.cards.push(id);
+  s.mods = combine(s.cards);
+  if (grant) s.money += Math.round(s.level.startMoney * grant);
+  if (flocks) for (const f of s.flocks) if (f.at > seconds(s)) f.size = Math.round(f.size * flocks);
+}
+
+/** Takes one of the cards on offer, and time goes on. */
+export function choose(s: Siege, id: CardId): boolean {
+  if (!s.offer?.includes(id)) return false;
+  s.offer = null;
+  take(s, id);
+  return true;
+}
+
+/** How far something reaches, in tiles. */
+export const reachOf = (s: Siege, kind: Kind): number => SPECS[kind].radius + (kind === 'sprinkler' ? s.mods.sprinklerReach : kind === 'owl' ? s.mods.owlReach : 0);
+export const clapRadius = (s: Siege): number => D.CLAP_RADIUS + s.mods.clapReach;
 
 /** The tile in front of something, or -1 at the edge. */
 export function ahead({ cols, rows }: Level, tile: number, facing: Facing): number {
@@ -224,7 +254,7 @@ export function payOf(s: Siege, tile: number): number {
   return Math.round(SPECS[b.kind].pay * (atTable(s, tile, b.facing) ? D.AT_TABLE : 1) * generosity(b.joy) * extra(s, tile));
 }
 /** Cake and happy hour make guests spend more. */
-const extra = (s: Siege, tile: number): number => (hasCake(s, tile) ? D.CAKE.pays : 1) * (party(s) ? D.PARTY.pays : 1);
+const extra = (s: Siege, tile: number): number => (hasCake(s, tile) ? D.CAKE.pays : 1) * (party(s) ? D.PARTY.pays : 1) * s.mods.pay;
 
 /** Money per second from everything that still works. */
 export const income = (s: Siege): number => s.buildings.reduce((sum, _, tile) => sum + payOf(s, tile), 0) / D.PAY_EVERY;
@@ -244,10 +274,15 @@ export function cleanliness(s: Siege): number {
 export const nextFlock = (s: Siege): Siege['flocks'][number] | undefined => s.flocks.find((f) => f.at > seconds(s));
 
 /** How many of a kind may stand at once. */
-export const limit = (s: Siege, kind: Kind): number => (SPECS[kind].most ? Math.max(1, Math.floor(SPECS[kind].most * s.level.id)) : Infinity);
+export const limit = (s: Siege, kind: Kind): number => (SPECS[kind].most ? Math.max(1, Math.floor(SPECS[kind].most * s.level.id)) + (kind === 'cat' ? s.mods.cats : 0) : Infinity);
 export const standing = (s: Siege, kind: Kind): number => s.buildings.filter((b) => b?.kind === kind).length;
 /** What the next one costs. Cafés that were there first do not make it more expensive. */
-export const price = (s: Siege, kind: Kind): number => SPECS[kind].cost + SPECS[kind].rise * (standing(s, kind) - (kind === 'cafe' ? s.cafes.length : 0));
+export const price = (s: Siege, kind: Kind): number => priceAfter(s, kind, standing(s, kind) - (kind === 'cafe' ? s.cafes.length : 0));
+const priceAfter = (s: Siege, kind: Kind, others: number): number => {
+  const { furniturePrice, defencePrice, owlPrice, stripsPrice } = s.mods;
+  const factor = (SPECS[kind].furniture ? furniturePrice : defencePrice) * (kind === 'owl' ? owlPrice : kind === 'strips' ? stripsPrice : 1);
+  return Math.round((SPECS[kind].cost + SPECS[kind].rise * others) * factor);
+};
 
 /** The level ends with its last flock: from then on nobody else joins, and it is won once all of them are gone. */
 export const finale = (s: Siege): boolean => seconds(s) >= s.level.end;
@@ -292,9 +327,9 @@ export function turn(s: Siege, tile: number, by: 1 | -1 = 1): string | null {
 export const toScrub = (s: Siege, tile: number): boolean => s.brush.some((x) => x.tile === tile);
 
 /** Seconds it takes to scrub this tile. */
-export function scrubTime(b: Building | null): number {
-  if (!b) return D.SCRUB.ground;
-  return (isNest(b) ? D.SCRUB.nest : b.overrun ? D.SCRUB.overrun : D.SCRUB.item) + (b.glows ? D.SCRUB.glowing : 0);
+export function scrubTime(s: Siege, b: Building | null): number {
+  if (!b) return D.SCRUB.ground * s.mods.scrub;
+  return s.mods.scrub * ((isNest(b) ? D.SCRUB.nest : b.overrun ? D.SCRUB.overrun : D.SCRUB.item) + (b.glows ? D.SCRUB.glowing : 0));
 }
 
 /** This tile and its neighbours: the ground is cleaned one brush wide. */
@@ -329,7 +364,7 @@ function brush(s: Siege): void {
     // Something that was scrubbed for money and is gone does not become ground.
     const ground = !b && cost === 0;
     const needed = b ? b.hp < SPECS[b.kind].hp || b.fill > 0 : ground && brushWide(s, tile).some((t) => s.dirt[t] > 0);
-    if (needed && ++s.brushed < scrubTime(b) * TPS) return;
+    if (needed && ++s.brushed < scrubTime(s, b) * TPS) return;
     if (!needed) s.money += cost;
     else {
       if (ground) wipe(s, tile);
@@ -362,7 +397,7 @@ export function sweepUp(s: Siege, tile: number): void {
 
 /** Half of what the last one of its kind did cost. */
 export const sellPrice = (s: Siege, b: Building): number =>
-  Math.floor((price(s, b.kind) - SPECS[b.kind].rise + (b.treated ? D.DISINFECTANT.cost : 0)) * D.SELL_SHARE);
+  Math.floor((priceAfter(s, b.kind, standing(s, b.kind) - 1 - (b.kind === 'cafe' ? s.cafes.length : 0)) + (b.treated ? D.DISINFECTANT.cost : 0)) * D.SELL_SHARE);
 
 /** Fills a sprinkler with disinfectant. */
 export function disinfect(s: Siege, tile: number): string | null {
@@ -393,10 +428,10 @@ export function sell(s: Siege, tile: number): string | null {
 export function clap(s: Siege, x: number, y: number): boolean {
   if (s.tick < s.clapReady) return false;
   s.claps++;
-  s.clapReady = s.tick + Math.round((D.CLAP_EVERY + s.sore) * TPS);
+  s.clapReady = s.tick + Math.round((D.CLAP_EVERY + s.mods.clapWait + s.sore) * TPS);
   s.sore = Math.min(D.SORE.most, s.sore + 1);
-  s.effects.push({ type: 'ring', by: 'clap', x, y, radius: D.CLAP_RADIUS });
-  hitAll(s, x, y, D.CLAP_RADIUS, D.CLAP_HIT);
+  s.effects.push({ type: 'ring', by: 'clap', x, y, radius: clapRadius(s) });
+  hitAll(s, x, y, clapRadius(s), D.CLAP_HIT);
   noise(s, x, y, D.BOTHER.clap);
   return true;
 }
@@ -446,7 +481,7 @@ function spawn(s: Siege, side: Side, back: number, breed: Breed): void {
 function addPigeon(s: Siege, x: number, y: number, breed: Breed): void {
   s.pigeons.push({
     x, y, ox: (s.rng() - 0.5) * 0.7, oy: (s.rng() - 0.5) * 0.7,
-    nerve: BIRDS[breed].nerve, breed, fleeing: false, soiling: false, left: false,
+    nerve: BIRDS[breed].nerve * (breed === 'fat' ? s.mods.fat : 1), breed, fleeing: false, soiling: false, left: false,
   });
 }
 
@@ -459,7 +494,7 @@ function litter(s: Siege): { loose: number; bins: Map<number, number> } {
     if (b.kind === 'bin' && !b.overrun && isFull(b)) loose += D.BIN.overflow;
     const guests = Math.max(b.guests, Number(b.seated));
     if (guests === 0) return;
-    const amount = guests * (hasCake(s, tile) ? D.CAKE.crumbs : 1);
+    const amount = guests * (hasCake(s, tile) ? D.CAKE.crumbs : 1) * s.mods.crumbs;
     const bin = within(s, tile, 'bin', (x) => !isFull(x));
     if (bin < 0) loose += amount;
     else bins.set(bin, (bins.get(bin) ?? 0) + amount);
@@ -483,7 +518,7 @@ function arrivals(s: Siege): void {
     const others = sides.length > 1 ? sides.filter((x) => x !== s.gangFrom) : sides;
     const side = others[Math.floor(s.rng() * others.length)];
     s.gangFrom = side;
-    const size = Math.round((gangs.size + (gangs.grows * now) / 60) * more);
+    const size = Math.round((gangs.size + (gangs.grows * now) / 60) * more * s.mods.gangs);
     for (let i = 0; i < size; i++) spawn(s, side, s.rng() * 2, breed(i + Math.floor(now)));
   }
   while (s.spawnDebt >= 1 && !finale(s)) {
@@ -544,7 +579,7 @@ function movePigeon(s: Siege, p: Pigeon, flow: Flow, strips: [x: number, y: numb
   const c = Math.floor(p.x);
   const r = Math.floor(p.y);
   const outside = c < 0 || c >= cols || r < 0 || r >= rows;
-  const speed = walk * (1 + splats(s, p) * D.DROPPINGS.faster) * (strips.some(([x, y]) => Math.hypot(p.x - x, p.y - y) <= SPECS.strips.radius) ? D.SLOW : 1);
+  const speed = walk * (1 + splats(s, p) * D.DROPPINGS.faster) * (strips.some(([x, y]) => Math.hypot(p.x - x, p.y - y) <= SPECS.strips.radius) ? D.SLOW * s.mods.strips : 1);
   if (outside) {
     moveTo(p, Math.min(cols - 0.5, Math.max(0.5, p.x)), Math.min(rows - 0.5, Math.max(0.5, p.y)), speed);
     return;
@@ -566,7 +601,7 @@ function movePigeon(s: Siege, p: Pigeon, flow: Flow, strips: [x: number, y: numb
   if (b && !b.overrun) {
     p.soiling = true;
     p.left = target === here ? p.left : col(target) + 0.5 < p.x;
-    b.hp -= (soil * (b.kind === 'lot' ? D.LOT.soils : 1)) / TPS;
+    b.hp -= (soil * (b.kind === 'lot' ? D.LOT.soils : 1) * (b.kind === 'core' ? 1 : SPECS[b.kind].furniture ? s.mods.furnitureDirt : s.mods.defenceDirt)) / TPS;
     if (p.breed === 'glowing') b.glows = true;
     // Step up close instead of stopping in the middle of the neighbouring tile.
     if (target !== here && Math.hypot(col(target) + 0.5 - p.x, row(target) + 0.5 - p.y) > 0.9) {
@@ -579,6 +614,7 @@ function movePigeon(s: Siege, p: Pigeon, flow: Flow, strips: [x: number, y: numb
 
 function work(s: Siege, b: Building, tile: number): void {
   const spec = SPECS[b.kind];
+  const radius = reachOf(s, b.kind);
   const x = (tile % s.level.cols) + 0.5;
   const y = Math.floor(tile / s.level.cols) + 0.5;
   b.timer++;
@@ -604,7 +640,7 @@ function work(s: Siege, b: Building, tile: number): void {
     const amount = payOf(s, tile);
     s.money += amount;
     s.earned += amount;
-    for (const x of s.buildings) if (x?.janitor) x.janitor.due += amount * D.JANITOR.wage;
+    for (const x of s.buildings) if (x?.janitor) x.janitor.due += amount * D.JANITOR.wage * s.mods.wage;
     // Everyone in a café tells others about it.
     for (let i = 0; i < Math.max(b.guests, Number(b.seated)); i++) recommend(s, b.joy);
     s.effects.push({ type: 'pay', tile, amount });
@@ -621,7 +657,7 @@ function work(s: Siege, b: Building, tile: number): void {
     for (const p of s.pigeons) {
       const along = (p.x - x) * dx + (p.y - y) * dy;
       const beside = Math.abs((p.x - x) * dy) + Math.abs((p.y - y) * dx);
-      if (!minds(p) || along < 0 || along > spec.radius + 0.5 || beside > D.JET) continue;
+      if (!minds(p) || along < 0 || along > radius + 0.5 || beside > D.JET) continue;
       unsettle(s, p, spec.hit);
       any = true;
     }
@@ -633,18 +669,18 @@ function work(s: Siege, b: Building, tile: number): void {
     return;
   }
   if (b.kind !== 'sprinkler' && b.kind !== 'kite') {
-    if (!hitAll(s, x, y, spec.radius, spec.hit)) return;
+    if (!hitAll(s, x, y, radius, spec.hit)) return;
     b.timer = 0;
     noise(s, x, y, spec.noise);
     // The owl works all the time, so a ring for each hit would only flicker.
-    if (b.kind === 'radio') s.effects.push({ type: 'ring', by: 'radio', x, y, radius: spec.radius });
+    if (b.kind === 'radio') s.effects.push({ type: 'ring', by: 'radio', x, y, radius });
     return;
   }
   let nearest: Pigeon | null = null;
-  let range = spec.radius;
+  let range = radius;
   for (const p of s.pigeons) {
     const far = minds(p, b.treated) ? Math.hypot(p.x - x, p.y - y) : Infinity;
-    if (far > spec.radius) continue;
+    if (far > radius) continue;
     // To a kite any gull is closer than any pigeon, and to disinfectant anything that glows.
     const order = p.breed === (b.kind === 'kite' ? 'gull' : 'glowing') ? far - 100 : far;
     if (order <= range) {
@@ -662,7 +698,7 @@ function work(s: Siege, b: Building, tile: number): void {
     b.timer = 0;
     const { weaker, glowing } = D.DISINFECTANT;
     unsettle(s, nearest, b.treated ? spec.hit * weaker * (nearest.breed === 'glowing' ? glowing : 1) : spec.hit);
-    noise(s, x, y, spec.noise);
+    noise(s, x, y, spec.noise * s.mods.sprinklerNoise);
     s.effects.push({ type: 'water', tile, x: nearest.x, y: nearest.y });
   }
 }
@@ -685,7 +721,7 @@ function clean(s: Siege, b: Building, tile: number): void {
   const { cols } = s.level;
   const far = (t: number): number => Math.hypot((t % cols) - (tile % cols), Math.floor(t / cols) - Math.floor(tile / cols));
   const [closest] = s.buildings
-    .flatMap((x, t) => (x?.glows && !x.overrun && far(t) <= SPECS.sprinkler.radius ? [t] : []))
+    .flatMap((x, t) => (x?.glows && !x.overrun && far(t) <= reachOf(s, 'sprinkler') ? [t] : []))
     .sort((p, q) => far(p) - far(q));
   if (closest === undefined) return;
   b.cleaned = 0;
@@ -697,7 +733,7 @@ function clean(s: Siege, b: Building, tile: number): void {
 function prowl(s: Siege, b: Building, cat: NonNullable<Building['cat']>, x: number, y: number): void {
   const { radius, hit, every } = SPECS.cat;
   if (cat.mood === 'nap') {
-    if (b.timer < every * TPS) return;
+    if (b.timer < every * s.mods.nap * TPS) return;
     const near = s.pigeons.filter((p) => minds(p) && Math.hypot(p.x - x, p.y - y) <= radius);
     // Comparing everyone with everyone would be slow, and the first thirty are a good enough guess.
     const crowd = (p: Pigeon): number => near.filter((q) => Math.hypot(p.x - q.x, p.y - q.y) <= D.POUNCE).length;
@@ -742,9 +778,9 @@ function prowl(s: Siege, b: Building, cat: NonNullable<Building['cat']>, x: numb
 
 /** Moves the game on by 1/20 second. Changes the given state: hundreds of pigeons are too many to copy. */
 export function step(s: Siege): void {
-  if (s.outcome !== 'playing') return;
+  if (s.outcome !== 'playing' || s.offer) return;
   s.tick++;
-  s.sore = Math.max(0, s.sore - D.SORE.recovers / TPS);
+  s.sore = Math.max(0, s.sore - (D.SORE.recovers * s.mods.hands) / TPS);
   arrivals(s);
   for (const [tile, amount] of litter(s).bins) s.buildings[tile]!.fill = Math.min(D.BIN.holds, s.buildings[tile]!.fill + amount / TPS);
   const flow = (s.flow ??= {
@@ -784,4 +820,5 @@ export function step(s: Siege): void {
   if (core.overrun || lostCafes(s)) s.outcome = 'lost';
   else if (finale(s) && remaining(s) === 0) s.outcome = 'won';
   else if (core.hp === before) core.hp = Math.min(SPECS.core.hp, core.hp + 1 / TPS);
+  if (s.outcome === 'playing' && s.offers.some((at) => at * TPS === s.tick)) s.offer = draw(s.level, s.cards, s.deck);
 }

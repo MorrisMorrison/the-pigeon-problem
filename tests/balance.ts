@@ -61,6 +61,10 @@ export function balance(level: Level, { person, people, oneSided, idle, furnitur
       if (level.id === 4) expect(earned(['cake'])).toBeLessThan(plain);
     });
 
+    it('stays fair whatever cards somebody picks', () => {
+      expect(wins({ furniture: 0.5, claps: true, apart, cards: 'random' })).toBeGreaterThanOrEqual(8);
+    });
+
     it('can be won at the speed of a person', () => {
       const won = Array.from({ length: GAMES }, (_, i) => playAs(person, level, i + 1)).filter((s) => s.outcome === 'won');
       expect(won.length).toBeGreaterThanOrEqual(people);

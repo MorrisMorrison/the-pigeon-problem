@@ -3,12 +3,12 @@ import { balcony } from './balcony';
 import { city } from './city';
 import { courtyard } from './courtyard';
 import { district } from './district';
-import { AHEAD, BIN, BOTHER, CAFE, CLAP_RADIUS, HATCH, JET, SPECS, TPS, type Buildable, type Facing, type Kind, type Side } from './data';
+import { AHEAD, BIN, BOTHER, CAFE, HATCH, JET, SPECS, TPS, type Buildable, type Facing, type Kind, type Side } from './data';
 import { cars } from './guests';
 import { gate, isWall, type Level } from './levels';
 import { feeling, type Feeling } from './moods';
 import type { Item } from './progress';
-import { isFull, isHatched, isNest, party, price, scrubTime, type Building, type Effect, type Siege } from './sim';
+import { clapRadius, reachOf, isFull, isHatched, isNest, party, price, scrubTime, type Building, type Effect, type Siege } from './sim';
 import { roof } from './roof';
 import { speck, TILE, type Ctx } from './scenery';
 import { DAY, SPRITES } from './sprites';
@@ -506,7 +506,7 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     ctx.globalAlpha = i ? 0.5 : 1;
     sprite(ctx, 'scrub', x + (i ? 0 : (Math.floor(siege.tick / 3) % 3) - 1), y);
     ctx.globalAlpha = 1;
-    if (i === 0 && siege.buildings[tile]) bar(ctx, x, y + 1, siege.brushed / (scrubTime(siege.buildings[tile]) * TPS), '#bfe8ff');
+    if (i === 0 && siege.buildings[tile]) bar(ctx, x, y + 1, siege.brushed / (scrubTime(siege, siege.buildings[tile]) * TPS), '#bfe8ff');
   });
 
   for (const { effect, age } of effects) {
@@ -556,11 +556,11 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
       ctx.fillStyle = '#bfe8ff';
       ctx.fillRect(...jet(hover.tile, cols, way, Math.round(JET * TILE)));
       ctx.globalAlpha = 1;
-    } else if (SPECS[kind].radius) range(ctx, x + 0.5, y + 0.5, SPECS[kind].radius, '#ffffff');
+    } else if (SPECS[kind].radius) range(ctx, x + 0.5, y + 0.5, reachOf(siege, kind), '#ffffff');
   };
   if (there) reach(there.kind, there.facing);
   if (tool === 'clap') {
-    range(ctx, hover.x, hover.y, CLAP_RADIUS, siege.tick >= siege.clapReady ? '#ffffff' : '#6b5a50');
+    range(ctx, hover.x, hover.y, clapRadius(siege), siege.tick >= siege.clapReady ? '#ffffff' : '#6b5a50');
     return;
   }
   if (tool !== 'scrub' && tool !== 'sell' && tool !== 'turn' && tool !== 'disinfect' && !there && !isWall(siege.level, hover.tile)) {

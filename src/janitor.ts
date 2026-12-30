@@ -121,7 +121,7 @@ export function toil(s: Siege, home: number, j: Janitor): void {
       }
       j.done = 0;
       j.mood = 'break';
-      j.busy = JANITOR.pause * TPS;
+      j.busy = Math.round(JANITOR.pause * s.mods.breaks * TPS);
       say('break');
       return;
     case 'break':

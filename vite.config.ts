@@ -11,7 +11,7 @@ function version(): { name: string; date: string; playground: boolean } {
     if (git('rev-parse', '--is-shallow-repository') === 'true') return { name: 'unknown', date: '', playground: false };
     const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
     const changed = git('status', '--porcelain', '--untracked-files=no') !== '';
-    return { name: git('rev-list', '--count', 'HEAD') + (branch === 'main' ? '' : ` ${branch}`) + (changed ? ' changed' : ''), date: git('log', '-1', '--format=%cs'), playground: branch === 'playground' };
+    return { name: git('rev-list', '--count', 'HEAD') + (branch === 'main' ? '' : ` ${branch}`) + (changed ? ' changed' : ''), date: git('log', '-1', '--format=%cs'), playground: branch === 'playground' || process.env.PLAYGROUND === 'yes' };
   } catch {
     return { name: 'unknown', date: '', playground: false };
   }

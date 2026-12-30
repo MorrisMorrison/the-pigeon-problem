@@ -1,5 +1,6 @@
 import './style.css';
 import { BIN, CAKE, LOT, PARTY, CAFE, AT_TABLE, BOTHER, DISINFECTANT, DROPPINGS, JANITOR, NOTICE, PAY_EVERY, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
+import { cardOf } from './cards';
 import { Fingers } from './fingers';
 import { hint } from './hints';
 import { LEVELS, type Level } from './levels';
@@ -10,7 +11,7 @@ import { VERSION } from './version';
 import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
 import { feeling } from './moods';
 import { score, summary } from './score';
-import { atTable, clap, crumbs, disinfect, happyHour, hasCake, income, isNest, limit, finale, lostCafes, newSiege, nextFlock, party, payOf, place, price, remaining, scrub, scrubCost, scrubTime, toScrub, seconds, sell, sellPrice, standing, step, towardsTable, turn, type Building, type Siege } from './sim';
+import { atTable, choose, clap, reachOf, crumbs, disinfect, happyHour, hasCake, income, isNest, limit, finale, lostCafes, newSiege, nextFlock, party, payOf, place, price, remaining, scrub, scrubCost, scrubTime, toScrub, seconds, sell, sellPrice, standing, step, towardsTable, turn, type Building, type Siege } from './sim';
 import { cooing, soundOf, Speaker } from './sound';
 import type { Occasion } from './janitor';
 import { Mouth } from './voices';
@@ -219,13 +220,17 @@ function controls(): void {
       return group;
     }),
   );
+  const inForce = siege.cards.length ? [phone ? extra(`Notices: ${siege.cards.length}`, notices) : button(`Notices: ${siege.cards.length}`, notices)] : [];
+  find('wave').classList.toggle('six', inForce.length > 0);
   find('wave').replaceChildren(
     button(paused ? 'Continue (space)' : 'Pause (space)', togglePause),
     button(`Speed ${speed}x (F)`, faster),
     button(speaker.muted ? 'Sound is off (M)' : 'Sound is on (M)', toggleSound),
     button(document.fullscreenElement ? 'Leave full screen (V)' : 'Full screen (V)', fullScreen),
     button('Menu (Esc)', showMenu),
+    ...inForce,
   );
+  if (phone && tab === 'tools') find('tools').querySelector('.group > div')!.append(...inForce);
 }
 
 /** The game waits behind the menu, exactly as it was. */
@@ -297,7 +302,9 @@ function faster(): void {
 }
 
 function togglePause(): void {
-  if (phase !== 'running') return;
+  if (phase !== 'running' || siege.offer) return;
+  // The list of notices covers the game, so it goes away when the game goes on.
+  if (find('card').querySelector('.notes')) find('card').replaceChildren();
   paused = !paused;
   controls();
 }
@@ -314,9 +321,70 @@ function card(title: string, lines: (string | HTMLElement)[], buttons: [label: s
   find('card').replaceChildren(heading, ...texts, ...buttons.map(([label, onClick]) => button(label, onClick)));
 }
 
+/** A choice does not take clicks right away, because it appears while somebody is busy. */
+const HESITATE = 0.7;
+let offered = 0;
+
+/** Three notices to choose from. The game waits. */
+function offer(): void {
+  const cards = siege.offer!;
+  fingers.forget();
+  offered = performance.now();
+  speaker.play('party');
+  card('Building management has three proposals.', ['One of them will be put into force until the end of this level.'], []);
+  const list = add(find('card'), 'div', '', 'proposals');
+  cards.forEach((id, i) => {
+    const { name, good, bad } = cardOf(id);
+    const el = button('', () => accept(i));
+    add(el, 'b', phone ? name : `${i + 1}. ${name}`);
+    add(el, 'span', good, 'good');
+    add(el, 'span', bad, 'bad');
+    list.append(el);
+  });
+}
+
+function accept(i: number): void {
+  const id = siege.offer?.[i];
+  if (!id || performance.now() - offered < HESITATE * 1000) return;
+  choose(siege, id);
+  find('card').replaceChildren();
+  speaker.play('build');
+  message = `${cardOf(id).name}: in force from now on.`;
+  messageAge = 0;
+  debt = 0;
+  timeline();
+  controls();
+}
+
+/** What has been put into force so far. */
+function notices(): void {
+  if (phase !== 'running' || siege.offer) return;
+  const before = paused;
+  paused = true;
+  controls();
+  card('In force until the end of this level', [notes()], [['Go on', () => {
+    paused = before;
+    find('card').replaceChildren();
+    controls();
+  }]]);
+}
+
+function notes(): HTMLElement {
+  const list = document.createElement('div');
+  list.className = 'notes';
+  for (const id of siege.cards) {
+    const { name, good, bad } = cardOf(id);
+    const one = add(list, 'p', '');
+    add(one, 'b', name);
+    one.append(` ${good} `);
+    add(one, 'i', bad);
+  }
+  return list;
+}
+
 /** Everything about a level except its letter. */
 function prepare(level: Level): void {
-  siege = newSiege(level, Date.now(), progress[level.id - 1]?.clean ?? 0);
+  siege = newSiege(level, Date.now(), progress[level.id - 1]?.clean ?? 0, VERSION.playground);
   before = corePicture(LEVELS, level.id, places());
   paused = false;
   speed = 1;
@@ -354,6 +422,7 @@ function letter(): void {
   const lines = [...level.intro];
   if (carried) lines.push(`You left it ${percent(carried.clean)} clean, so it pays ${siege.corePay} every ${PAY_EVERY} seconds.`);
   lines.push('You can build while the game is paused. Closing the page in the middle of a level starts it over.');
+  if (siege.offers.length) lines.push(`Being tried out: ${siege.offers.length === 1 ? 'once' : `${siege.offers.length} times`} during this level, building management lets you choose one of three notices.`);
   if (phone && window.innerHeight > window.innerWidth) lines.push('Turn your phone sideways to see more.');
   if (note) lines.push(note);
   card(`${level.id}. ${level.name}`, lines, [
@@ -389,7 +458,7 @@ function finish(): void {
   const { level } = siege;
   const again: [string, () => void] = [siege.outcome === 'won' ? 'Play it again' : 'Try again', () => open(level)];
   if (siege.outcome === 'lost') {
-    card(`${clock()}. ${lostCafes(siege) ? 'All three cafés have' : `${level.core} has`} been lost.`, [level.lost, results(false)], [again, ['Menu', showMenu]]);
+    card(`${clock()}. ${lostCafes(siege) ? 'All three cafés have' : `${level.core} has`} been lost.`, [level.lost, results(false), ...inHindsight()], [again, ['Menu', showMenu]]);
     return;
   }
   const before = progress[level.id]?.score;
@@ -400,11 +469,13 @@ function finish(): void {
   add(total, 'span', 'Score');
   add(total, 'b', String(points));
   const best = before === undefined ? 'Your first score here.' : points > before ? `A new best. Before: ${before}.` : `Your best is ${before}.`;
-  const lines = [level.won, results(true), total, best];
+  const lines = [level.won, results(true), total, best, ...inHindsight()];
   if (!save(store, progress)) lines.push('This browser did not store your progress.');
   const next = LEVELS.find((l) => l.id === level.id + 1);
   card(`${clock()}. ${level.name} has been defended.`, lines, next ? [['Zoom out', () => zoomTo(next)], again] : [['Read the last letter', farewell], again]);
 }
+
+const inHindsight = (): string[] => (siege.cards.length ? [`In force: ${siege.cards.map((id) => cardOf(id).name).join(', ')}.`] : []);
 
 /** The end of the game, with the best score of every level. */
 function farewell(): void {
@@ -443,7 +514,7 @@ function clock(): string {
 const FINALE = 0.88;
 
 function timeline(): void {
-  const { end, flocks } = siege.level;
+  const { level: { end }, flocks } = siege;
   find('line').querySelectorAll('span').forEach((el) => el.remove());
   for (const { at, size } of flocks) add(find('line'), 'span', String(size)).style.left = `${(at / end) * FINALE * 100}%`;
 }
@@ -463,10 +534,11 @@ type Row = [label: string, value: string];
 /** What the info panel says about something that could be built or done. */
 function describe(id: Tool): { title: string; about: string; rows: Row[]; tip: string } {
   if (isAction(id)) return { title: ACTIONS[id].name, about: ACTIONS[id].about, rows: priceOf(id) ? [['Price', String(priceOf(id))]] : [], tip: '' };
-  const { name, about, rise, pay, radius, every, hit, turns, noise } = SPECS[id];
+  const { name, about, rise, pay, every, hit, turns, noise } = SPECS[id];
+  const radius = Number(reachOf(siege, id).toFixed(1));
   const rows: Row[] = [['Price', String(price(siege, id))]];
   if (rise) rows.push(['Each further one', `+${rise}`]);
-  if (id === 'janitor') rows.push(['Wage', `${percent(JANITOR.wage)} of your income`]);
+  if (id === 'janitor') rows.push(['Wage', `${percent(JANITOR.wage * siege.mods.wage)} of your income`]);
   if (pay) rows.push(['Pays', `${pay} every ${PAY_EVERY} s`], ['At a table', `${pay * AT_TABLE} every ${PAY_EVERY} s`]);
   if (id === 'cafe') rows.push(['Each guest pays', `${CAFE.pay} every ${PAY_EVERY} s`], ['Opens after', `${CAFE.opens} s`]);
   if (id === 'cake') rows.push(['Guests pay', `+${percent(CAKE.pays - 1)}`], ['Crumbs', `${CAKE.crumbs} times as many`]);
@@ -487,12 +559,12 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
     return { title: siege.level.core, about: 'If this is overrun, the level is lost. It recovers by itself once it is left alone.', rows: [['Clean', percent(share)], ['Pays', `${siege.corePay} every ${PAY_EVERY} s`], ...(b.glows ? [['Glows', 'cannot recover'] as Row] : [])], tip: '' };
   }
   if (isNest(b)) {
-    return { title: 'A nest', about: 'Building management takes in the eggs and is not pleased.', rows: [['Clearing it', `costs ${scrubCost(b)}, takes ${scrubTime(b)} s`]], tip: '' };
+    return { title: 'A nest', about: 'Building management takes in the eggs and is not pleased.', rows: [['Clearing it', `costs ${scrubCost(b)}, takes ${scrubTime(siege, b)} s`]], tip: '' };
   }
   const rows: Row[] = [['Clean', b.overrun ? 'overrun' : percent(share)]];
   if (b.glows) rows.push(['Glows', 'gets dirtier by itself']);
   if (toScrub(siege, tile)) rows.push(['Scrubbing', siege.brush[0].tile === tile ? 'right now' : 'waiting for the brush']);
-  else if (share < 1) rows.push(['Scrubbing', `costs ${scrubCost(b)}, takes ${scrubTime(b)} s`]);
+  else if (share < 1) rows.push(['Scrubbing', `costs ${scrubCost(b)}, takes ${scrubTime(siege, b)} s`]);
   if (b.kind === 'chair') {
     rows.push(['Guest', b.seated ? 'seated' : inviting(b) ? 'on the way' : b.sulk > 0 ? 'left in anger' : 'refuses to sit here']);
     if (b.seated) rows.push(['Mood', `${feeling(b.joy)}, ${percent(b.joy)}`]);
@@ -508,7 +580,7 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
     if (b.seated && b.bother) rows.push(['Bothered by', b.bother]);
     rows.push(['Pays', `${payOf(siege, tile)} every ${PAY_EVERY} s`]);
   }
-  if (b.kind === 'bin' && !b.overrun) rows.push(['Full', percent(b.fill / BIN.holds)], ['Emptying', toScrub(siege, tile) ? 'on the list' : `free, takes ${scrubTime(b)} s`]);
+  if (b.kind === 'bin' && !b.overrun) rows.push(['Full', percent(b.fill / BIN.holds)], ['Emptying', toScrub(siege, tile) ? 'on the list' : `free, takes ${scrubTime(siege, b)} s`]);
   if (b.kind === 'cafe' && hasCake(siege, tile)) rows.push(['Cake', `pays +${percent(CAKE.pays - 1)}, ${CAKE.crumbs} times the crumbs`]);
   if (b.kind === 'lot') rows.push(['Cars', `${cars(siege, tile).length} of ${LOT.cars}`]);
   if (siege.cafes.includes(tile)) return { title: spec.name, about: `Was here before you. If all ${siege.cafes.length} of these are overrun at once, the level is lost.`, rows, tip: '' };
@@ -566,14 +638,14 @@ function status(): void {
   find('left').style.width = `${share * 100}%`;
   find('left').style.background = colour(share);
   // The rest of the line belongs to the last flock and fills while it gets smaller.
-  const beaten = finale(siege) ? 1 - Math.min(1, remaining(siege) / level.flocks.at(-1)!.size) : 0;
+  const beaten = finale(siege) ? 1 - Math.min(1, remaining(siege) / siege.flocks.at(-1)!.size) : 0;
   find('passed').style.width = `calc(${(Math.min(1, now / level.end) * FINALE + beaten * (1 - FINALE)) * 100}% - 2px)`;
   find('line').querySelectorAll('span').forEach((el, i) => el.classList.toggle('past', level.flocks[i].at <= now));
 
   const notice = level.notices?.find(({ at }) => at <= now && now < at + NOTICE)?.text;
   const news = notice ?? (next && wait <= WARNING ? `Building management reports ${next.size} pigeons approaching. Please remain seated.` : finale(siege) ? 'This is the last flock. Nobody else is coming.' : '');
   const line = info();
-  const report = phase !== 'running' ? 'Building management wishes you a pleasant stay.' : message || (phone && (finger || untouched < EXPLAINED) ? line : '') || (paused ? 'Paused. You can still build.' : party(siege) ? `Happy hour for another ${Math.ceil((siege.partyUntil - siege.tick) / TPS)} seconds. The pigeons have heard.` : worded(hint(siege)) || news) || (phone ? line : 'Building management has nothing to report.');
+  const report = phase !== 'running' ? 'Building management wishes you a pleasant stay.' : message || (siege.offer ? 'Building management is waiting for your answer.' : '') || (phone && (finger || untouched < EXPLAINED) ? line : '') || (paused ? 'Paused. You can still build.' : party(siege) ? `Happy hour for another ${Math.ceil((siege.partyUntil - siege.tick) / TPS)} seconds. The pigeons have heard.` : worded(hint(siege)) || news) || (phone ? line : 'Building management has nothing to report.');
   write('message', report);
   for (const el of find('tools').querySelectorAll<HTMLElement>('.slot')) {
     const id = el.dataset.tool as Tool;
@@ -765,6 +837,10 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   const key = event.key.toUpperCase();
+  if (siege.offer && '123'.includes(key)) {
+    accept(Number(key) - 1);
+    return;
+  }
   if (key === 'R' && rotate(1)) return;
   if (key === 'F') {
     if (!event.repeat) faster();
@@ -920,12 +996,17 @@ function loop(time: number): void {
     zoomed += elapsed;
     if (zoomed >= ZOOM_SECONDS) letter();
   }
-  if (phase === 'running' && !paused) {
+  if (phase === 'running' && !paused && !siege.offer) {
     debt += elapsed * speed;
     const next = nextFlock(siege);
     while (debt >= 1 / TPS) {
       debt -= 1 / TPS;
       step(siege);
+      if (siege.offer) {
+        debt = 0;
+        offer();
+        break;
+      }
     }
     if (nextFlock(siege) !== next) speaker.play('flock');
     for (const effect of siege.effects) if (effect.type === 'say') say(effect.occasion, effect.home);

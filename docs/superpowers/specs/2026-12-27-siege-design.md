@@ -237,4 +237,5 @@ Each stage gets its own plan. What playing stage A shows may change the later on
 ## Next, not built yet
 
 - More depth for the economy: café upgrades (more seats, or fewer guests who pay more and hate noise) and regulars who pay more the longer they sit undisturbed.
-- To explore on a separate test page: pick one of three random modifiers.
+- Being tried out in the playground: 30 seconds after every second flock (not the last), time stops and the player picks one of three random cards. Each has a good and a bad side and lasts until the end of the level. Cards that make no sense in a level are not offered, and none comes twice. With random picks, simulated players win about as often as without cards.
+- If that is fun: a whole run through all five levels that keeps the cards, and ends when a level is lost.

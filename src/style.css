@@ -46,6 +46,7 @@ body:not(.beside) aside { grid-template-columns: 1fr 1.3fr 150px; }
 .beside #wave { grid-template-columns: repeat(6, 1fr); }
 .beside #wave button { grid-column: span 2; }
 .beside #wave button:nth-child(n + 4) { grid-column: span 3; }
+.beside #wave.six button { grid-column: span 2; }
 .beside #info { min-height: 152px; }
 
 button { font: inherit; color: inherit; background: #3a3162; border: 2px solid #5a4d92; border-radius: 0; cursor: pointer; padding: 6px 8px; }
@@ -82,6 +83,19 @@ button:focus-visible { outline: 2px solid #ffffff; outline-offset: 1px; }
 #card dl.scored { grid-template-columns: 1fr auto auto; }
 #card dd { margin: 0; text-align: right; font-weight: bold; }
 #card .scored dd + dd { min-width: 48px; color: #6b4a86; }
+#card .proposals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+#card:has(.proposals) { width: min(680px, 94%); animation: arrive 0.25s; }
+#card .proposals button, #card .proposals button:first-of-type { margin: 0; padding: 10px; display: grid; gap: 6px; align-content: start; text-align: left; background: #fffaf0; }
+#card .proposals button:hover, #card .proposals button:first-of-type:hover { background: #ffe9b8; }
+#card .proposals b { font-size: 15px; }
+#card .proposals span::before { display: inline-block; width: 1.2em; font-weight: bold; }
+#card .good { color: #1f6b43; }
+#card .good::before { content: '+'; }
+#card .bad { color: #a3331d; }
+#card .bad::before { content: '−'; }
+#card .notes i { color: #a3331d; font-style: normal; }
+#card .notes p { margin-top: 8px; }
+@keyframes arrive { from { opacity: 0; } }
 #card .score { display: flex; justify-content: space-between; align-items: baseline; }
 #card .score b { font-size: 22px; }
 #card button { margin-top: 8px; width: 100%; text-align: center; background: #e4d8ba; border-color: #2b2b3a; color: #241a42; }
@@ -195,3 +209,5 @@ body:has(#menu:not([hidden])) { overflow: hidden; }
 .phone #card button { min-height: 40px; }
 .phone #bubble { font-size: 11px; }
 @media (hover: none) { button:hover { background: #3a3162; } .slot[aria-pressed='true']:hover { background: #54468a; } }
+.phone:not(.sideways) #card .proposals { grid-template-columns: 1fr; }
+.phone #card .proposals button { padding: 7px 9px; gap: 3px; }

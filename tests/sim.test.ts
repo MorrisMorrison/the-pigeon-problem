@@ -257,7 +257,7 @@ describe('siege', () => {
     for (const t of [20, 22, 24]) place(s, 'owl', t);
     for (const t of [20, 22, 24]) s.buildings[t]!.hp = 30;
     s.buildings[22]!.glows = true;
-    expect(scrubTime(s.buildings[22])).toBe(SCRUB.item + SCRUB.glowing);
+    expect(scrubTime(s, s.buildings[22])).toBe(SCRUB.item + SCRUB.glowing);
     s.dirt[40] = 1;
     scrub(s, 20);
     scrub(s, 40);

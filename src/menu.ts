@@ -151,7 +151,7 @@ export class Menu {
     const newest = open.at(-1)!;
     this.body.replaceChildren(title());
     this.add(this.body, 'p', 'Breakfast is served. They have noticed.', 'tagline');
-    if (VERSION.playground) this.add(this.body, 'p', 'This is the playground, where ideas are tried out. Progress here is separate from the real game.', 'fine');
+    if (VERSION.playground) this.add(this.body, 'p', 'This is the playground. Being tried out: a layout for phones, and notices to choose from during a level. Progress here is separate from the real game.', 'fine');
     const column = this.add(this.body, 'div', '', 'choices');
     const start = running
       ? this.button(column, 'Back to the game', resume, 'first')
