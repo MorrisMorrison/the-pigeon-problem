@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { LEVELS } from '../src/levels';
-import { BROKEN_KEY, finished, KEY, load, openLevels, parse, record, save, tally, type Store } from '../src/progress';
+import { apart, BROKEN_KEY, finished, KEY, load, openLevels, parse, record, save, tally, type Store } from '../src/progress';
 import { newSiege, place } from '../src/sim';
 
 const memory = (start: Record<string, string> = {}): Store & { data: Record<string, string> } => {
@@ -17,6 +17,16 @@ const won = (chairShare = 1) => {
   s.buildings[3]!.hp *= chairShare;
   return s;
 };
+
+it('keeps the playground apart from the game', () => {
+  const store = memory();
+  save(store, record({}, won()));
+  const playground = apart(store, 'playground.');
+  expect(load(playground).progress).toEqual({});
+  save(playground, record({}, won(0.5)));
+  expect(load(playground).progress).not.toEqual(load(store).progress);
+  expect(Object.keys(store.data)).toHaveLength(2);
+});
 
 it('survives saving and loading', () => {
   const store = memory();

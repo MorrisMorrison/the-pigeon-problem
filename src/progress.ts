@@ -17,6 +17,12 @@ export type Progress = Record<number, Best>;
 /** The part of localStorage that is needed, so tests can pass their own. */
 export type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
+/** The same storage under other names, so that the playground and the game leave each other alone. */
+export const apart = (store: Store, prefix: string): Store => ({
+  getItem: (key) => store.getItem(prefix + key),
+  setItem: (key, value) => store.setItem(prefix + key, value),
+});
+
 export const KEY = 'the-pigeon-problem';
 export const BROKEN_KEY = 'the-pigeon-problem.broken';
 

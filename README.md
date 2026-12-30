@@ -14,6 +14,8 @@ In the city there are also gulls. They fly over every wall and steal food from g
 
 In the browser: https://morrismorrison.github.io/the-pigeon-problem/
 
+The branch `playground` is published at https://morrismorrison.github.io/the-pigeon-problem/playground/ with its own saved progress. It is for ideas that may never make it into the game.
+
 This is an early prototype, made for a mouse and a large screen. To build it yourself:
 
 ```

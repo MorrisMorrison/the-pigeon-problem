@@ -2,7 +2,7 @@ import './style.css';
 import { BIN, CAKE, LOT, PARTY, CAFE, AT_TABLE, BOTHER, DISINFECTANT, DROPPINGS, JANITOR, NOTICE, PAY_EVERY, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
 import { hint } from './hints';
 import { LEVELS, type Level } from './levels';
-import { finished, load, openLevels, record, save, tally, type Progress, type Store } from './progress';
+import { apart, finished, load, openLevels, record, save, tally, type Progress, type Store } from './progress';
 import { cars, inviting } from './guests';
 import { Menu } from './menu';
 import { VERSION } from './version';
@@ -30,7 +30,7 @@ const PANEL = 450;
 /** Even asking for the storage can fail, depending on the browser's settings. */
 function storage(): Store | null {
   try {
-    return window.localStorage;
+    return VERSION.playground ? apart(window.localStorage, 'playground.') : window.localStorage;
   } catch {
     return null;
   }
