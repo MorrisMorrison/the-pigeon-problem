@@ -4,8 +4,8 @@ import { AHEAD, BIRDS, SPECS, TPS, type Breed, type Buildable, type Facing, type
 import { moveGuests, type Guest } from './guests';
 import { newJanitor, toil, type Janitor, type Occasion } from './janitor';
 import { feel, generosity, noise, recommend, shaded, type Bother } from './moods';
-import { gate, isWall, type Level } from './levels';
-import { flowField } from './paths';
+import { EDGE, gate, isWall, type Level } from './levels';
+import { flowField, isPrey, reached, sealed } from './paths';
 
 export interface Building {
   kind: Kind;
@@ -55,6 +55,9 @@ export interface Pigeon {
   left: boolean;
   /** A gull that got what it came for. */
   loot?: boolean;
+  /** The tile it flies to because nobody can walk there. In the air nothing but a kite reaches it. */
+  aim?: number;
+  aloft?: boolean;
 }
 
 /** Things that happened this step and only matter for the picture. */
@@ -130,7 +133,26 @@ interface Flow {
   work: Int16Array;
   /** To roosts that still need twigs. Null if there are none. */
   roosts: Int16Array | null;
+  /** To what must not fall and to furniture. */
+  prey: Int16Array;
+  /** Tiles that can be walked to from outside, and prey that cannot. */
+  outside: Uint8Array;
+  sealed: number[];
 }
+
+/** Every way through the level, until something is built or falls. */
+function flowOf(s: Siege): Flow {
+  if (s.flow) return s.flow;
+  const outside = reached(s);
+  return (s.flow = {
+    work: flowField(s, undefined, -1, true),
+    roosts: s.buildings.some((b) => b && needsTwigs(b)) ? flowField(s, needsTwigs, -1, true) : null,
+    prey: flowField(s, isPrey, -1, true),
+    outside,
+    sealed: sealed(s, outside),
+  });
+}
+export const closedOff = (s: Siege): number[] => flowOf(s).sealed;
 
 const build = (kind: Kind, facing: Facing = 0): Building => ({
   kind, hp: SPECS[kind].hp, overrun: false, timer: 0, twigs: 0, nestAge: 0, facing, glows: false, treated: false, cleaned: 0, seated: false, guests: 0, fill: 0, opens: 0, joy: 0, bother: null, sulk: 0,
@@ -404,8 +426,8 @@ export function clap(s: Siege, x: number, y: number): boolean {
 /** Whether the cafés are why a level is lost. */
 export const lostCafes = (s: Siege): boolean => s.cafes.length > 0 && s.cafes.every((tile) => s.buildings[tile]!.overrun);
 
-/** Whether it can be scared at all: glowing pigeons mind nothing but disinfectant. */
-const minds = (p: Pigeon, treated = false): boolean => !p.fleeing && (treated || p.breed !== 'glowing');
+/** Whether it can be scared at all: glowing pigeons mind nothing but disinfectant, and those flying over planters are out of reach. */
+const minds = (p: Pigeon, treated = false, high = false): boolean => !p.fleeing && (high || !p.aloft) && (treated || p.breed !== 'glowing');
 
 /** Splats under a pigeon. Outside there are none. */
 function splats({ level: { cols, rows }, dirt }: Siege, { x, y }: Pigeon): number {
@@ -435,7 +457,11 @@ const needsTwigs = (b: Building): boolean => isRoost(b) && !isNest(b);
 
 function spawn(s: Siege, side: Side, back: number, breed: Breed): void {
   const { cols, rows } = s.level;
-  const open = gate(s.level, side);
+  const all = gate(s.level, side);
+  // They land in front of the gaps between planters, if there are any.
+  const { outside, prey } = flowOf(s);
+  const gaps = all.filter((i) => outside[EDGE[side](s.level, i)] && prey[EDGE[side](s.level, i)] >= 0);
+  const open = gaps.length ? gaps : all;
   const spot = s.rng() * open.length;
   const along = open[Math.floor(spot)] + (spot % 1);
   const x = side === 'west' ? -0.5 - back : side === 'east' ? cols + 0.5 + back : along;
@@ -529,6 +555,23 @@ function raid(s: Siege, p: Pigeon, exposed: number[]): boolean {
   return true;
 }
 
+/** Dirt on whatever a pigeon has reached. */
+function soil(p: Pigeon, b: Building): void {
+  p.soiling = true;
+  b.hp -= (BIRDS[p.breed].soil * (b.kind === 'lot' ? D.LOT.soils : 1) * (p.aim === undefined ? 1 : D.ANGRY)) / TPS;
+  if (p.breed === 'glowing') b.glows = true;
+}
+
+/** Where a pigeon has to fly because planters are in the way, or -1 if it can walk. */
+function overPlanters(s: Siege, p: Pigeon, here: number, { outside, prey, sealed: shut }: Flow): number {
+  const b = s.buildings[here];
+  if (b && isPrey(b)) return -1;
+  const all = shut.length && outside[here] ? shut : prey[here] < 0 ? s.buildings.flatMap((x, t) => (x && isPrey(x) ? [t] : [])) : [];
+  const { cols } = s.level;
+  const far = (t: number): number => Math.hypot((t % cols) + 0.5 - p.x, Math.floor(t / cols) + 0.5 - p.y);
+  return all.reduce((best, t) => (best < 0 || far(t) < far(best) ? t : best), -1);
+}
+
 function movePigeon(s: Siege, p: Pigeon, flow: Flow, strips: [x: number, y: number][], exposed: number[]): void {
   if (p.fleeing) {
     p.x += ((p.left ? -1 : 1) * D.FLEE * 0.5) / TPS;
@@ -540,7 +583,15 @@ function movePigeon(s: Siege, p: Pigeon, flow: Flow, strips: [x: number, y: numb
   const { cols, rows } = s.level;
   const col = (tile: number): number => tile % cols;
   const row = (tile: number): number => Math.floor(tile / cols);
-  const { walk, soil } = BIRDS[p.breed];
+  const { walk } = BIRDS[p.breed];
+  if (p.aim !== undefined) {
+    const b = s.buildings[p.aim];
+    const [x, y] = [col(p.aim) + 0.5, row(p.aim) + 0.5];
+    p.aloft = !!b && !b.overrun && Math.hypot(x - p.x, y - p.y) > 0.8;
+    if (!b || b.overrun) p.aim = undefined;
+    else if (p.aloft) return moveTo(p, x, y, walk * D.HOP);
+    else return soil(p, b);
+  }
   const c = Math.floor(p.x);
   const r = Math.floor(p.y);
   const outside = c < 0 || c >= cols || r < 0 || r >= rows;
@@ -551,6 +602,17 @@ function movePigeon(s: Siege, p: Pigeon, flow: Flow, strips: [x: number, y: numb
   }
   const here = r * cols + c;
   const under = s.buildings[here];
+  const over = overPlanters(s, p, here, flow);
+  if (over >= 0) {
+    p.aim = over;
+    p.aloft = true;
+    return;
+  }
+  // Whoever walks past planters leaves something on them.
+  for (const t of [here - 1, here + 1, here - cols, here + cols]) {
+    const b = s.buildings[t];
+    if (b?.kind === 'planter' && Math.abs((t % cols) - c) <= 1) b.hp -= (BIRDS[p.breed].soil * D.BRUSHES) / TPS;
+  }
   if (!under && s.dirt[here] < D.DROPPINGS.most && s.rng() < D.DROPPINGS.rate / TPS) s.dirt[here]++;
   if (p.breed === 'builder' && under && needsTwigs(under)) {
     // Its work is done. From now on it is a pigeon like any other.
@@ -558,16 +620,14 @@ function movePigeon(s: Siege, p: Pigeon, flow: Flow, strips: [x: number, y: numb
     under.twigs++;
     if (isNest(under)) s.flow = null;
   }
-  const way = p.breed === 'builder' && flow.roosts ? flow.roosts : flow.work;
+  const way = p.breed === 'builder' && flow.roosts && flow.roosts[here] >= 0 ? flow.roosts : flow.work;
   // Something may have been built right on top of it.
-  const target = under && !under.overrun ? here : way[here];
+  const target = under && !under.overrun && under.kind !== 'planter' ? here : way[here];
   if (target < 0) return;
   const b = s.buildings[target];
   if (b && !b.overrun) {
-    p.soiling = true;
     p.left = target === here ? p.left : col(target) + 0.5 < p.x;
-    b.hp -= (soil * (b.kind === 'lot' ? D.LOT.soils : 1)) / TPS;
-    if (p.breed === 'glowing') b.glows = true;
+    soil(p, b);
     // Step up close instead of stopping in the middle of the neighbouring tile.
     if (target !== here && Math.hypot(col(target) + 0.5 - p.x, row(target) + 0.5 - p.y) > 0.9) {
       moveTo(p, col(target) + 0.5, row(target) + 0.5, speed);
@@ -643,7 +703,7 @@ function work(s: Siege, b: Building, tile: number): void {
   let nearest: Pigeon | null = null;
   let range = spec.radius;
   for (const p of s.pigeons) {
-    const far = minds(p, b.treated) ? Math.hypot(p.x - x, p.y - y) : Infinity;
+    const far = minds(p, b.treated, b.kind === 'kite') ? Math.hypot(p.x - x, p.y - y) : Infinity;
     if (far > spec.radius) continue;
     // To a kite any gull is closer than any pigeon, and to disinfectant anything that glows.
     const order = p.breed === (b.kind === 'kite' ? 'gull' : 'glowing') ? far - 100 : far;
@@ -747,10 +807,7 @@ export function step(s: Siege): void {
   s.sore = Math.max(0, s.sore - D.SORE.recovers / TPS);
   arrivals(s);
   for (const [tile, amount] of litter(s).bins) s.buildings[tile]!.fill = Math.min(D.BIN.holds, s.buildings[tile]!.fill + amount / TPS);
-  const flow = (s.flow ??= {
-    work: flowField(s),
-    roosts: s.buildings.some((b) => b && needsTwigs(b)) ? flowField(s, needsTwigs) : null,
-  });
+  const flow = flowOf(s);
   const before = s.buildings[s.core]!.hp;
   const strips = s.buildings.flatMap((b, tile): [number, number][] =>
     b?.kind === 'strips' && !b.overrun ? [[(tile % s.level.cols) + 0.5, Math.floor(tile / s.level.cols) + 0.5]] : [],

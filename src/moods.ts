@@ -44,6 +44,7 @@ export function feel(s: Siege): void {
   const { cols } = s.level;
   const noises = s.noises.splice(0);
   const dirty = s.buildings.flatMap((b, t) => (b && (b.overrun || b.glows) ? [{ x: (t % cols) + 0.5, y: Math.floor(t / cols) + 0.5 }] : []));
+  const splats = Array.from(s.dirt).flatMap((n, t) => Array<{ x: number; y: number }>(n).fill({ x: (t % cols) + 0.5, y: Math.floor(t / cols) + 0.5 }));
   s.buildings.forEach((b, t) => {
     if (b?.kind !== 'chair' && b?.kind !== 'cafe') return;
     b.sulk = Math.max(0, b.sulk - EVERY);
@@ -60,7 +61,7 @@ export function feel(s: Siege): void {
     const share = EVERY / TPS;
     const loss: Record<Bother, number> = {
       pigeons: near(s.pigeons.filter((p) => !p.fleeing), BOTHER.reach, BOTHER.mostPigeons).length * BOTHER.pigeon * share,
-      dirt: near(dirty, BOTHER.reach, BOTHER.mostDirt).length * BOTHER.dirt * share,
+      dirt: near(dirty, BOTHER.reach, BOTHER.mostDirt).length * BOTHER.dirt * share + near(splats, BOTHER.reach, BOTHER.mostSplats).length * BOTHER.splat * share,
       noise: near(noises, BOTHER.noiseReach).reduce((sum, { loud }) => sum + loud, 0),
     };
     const worst = (Object.keys(loss) as Bother[]).sort((p, q) => loss[q] - loss[p])[0];

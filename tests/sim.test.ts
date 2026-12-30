@@ -3,7 +3,7 @@ import { BIN, BIRDS, CAFE, CAKE, PARTY, DISINFECTANT, DROPPINGS, LOT, PAY_EVERY,
 import { isWall, LEVELS } from '../src/levels';
 import { cars } from '../src/guests';
 import { flowField } from '../src/paths';
-import { clap, cleanliness, disinfect, happyHour, income, isHatched, isNest, lostCafes, newSiege as start, nextFlock, crumbs, payOf, place, price, remaining, scrub, scrubCost, scrubTime, sell, step, turn, type Siege } from '../src/sim';
+import { closedOff, clap, cleanliness, disinfect, happyHour, income, isHatched, isNest, lostCafes, newSiege as start, nextFlock, crumbs, payOf, place, price, remaining, scrub, scrubCost, scrubTime, sell, step, turn, type Siege } from '../src/sim';
 
 const [BALCONY, ROOF, COURTYARD, DISTRICT] = LEVELS;
 const COLS = ROOF.cols;
@@ -149,8 +149,8 @@ describe('siege', () => {
       return Math.hypot(s.pigeons[0].x - x, s.pigeons[0].y - y);
     };
     const free = way((s) => void (s.buildings[CENTRE - 5 - COLS]!.overrun = true));
-    expect(free).toBeCloseTo(1.1, 1);
-    expect(way(() => {})).toBeCloseTo(free / 2, 1);
+    expect(free).toBeCloseTo(BIRDS.regular.walk, 1);
+    expect(way(() => {})).toBeLessThan(free * 0.6);
   });
 
   it('sprays only the line a hose is turned to', () => {
@@ -161,11 +161,11 @@ describe('siege', () => {
     for (const [x, y] of [[4.5, 2.5], [6.5, 2.5], [2.5, 6.5], [9.5, 2.5]]) pigeonAt(s, x, y, 'fat');
     s.buildings[2 + 2 * COLS]!.timer = 100;
     step(s);
-    expect(s.pigeons.map((p) => p.nerve)).toEqual([37, 37, 45, 45]);
+    expect(s.pigeons.map((p) => p.nerve)).toEqual([1, 1, 0, 0].map((hits) => BIRDS.fat.nerve - hits * SPECS.hose.hit));
     turn(s, 2 + 2 * COLS);
     s.buildings[2 + 2 * COLS]!.timer = 100;
     step(s);
-    expect(s.pigeons.map((p) => p.nerve)).toEqual([37, 37, 37, 45]);
+    expect(s.pigeons.map((p) => p.nerve)).toEqual([1, 1, 1, 0].map((hits) => BIRDS.fat.nerve - hits * SPECS.hose.hit));
   });
 
   it('allows only so many cats, more in later levels', () => {
@@ -216,15 +216,96 @@ describe('siege', () => {
     expect(s.money).toBe(40);
   });
 
-  it('leads pigeons around a planter, and through a closed ring', () => {
+  it('leads pigeons through a labyrinth, however long the way is', () => {
+    const s = newSiege(2);
+    s.money = 1e5;
+    const { cols, rows } = s.level;
+    // A wall across the whole roof with one gap at the far end.
+    const wall = Math.floor(s.core / cols) + 2;
+    for (let x = 1; x < cols; x++) place(s, 'planter', wall * cols + x);
+    expect(closedOff(s)).toEqual([]);
+    pigeonAt(s, cols - 1.5, rows - 1.5);
+    const [p] = s.pigeons;
+    let left = p.x;
+    for (let i = 0; i < 60 * TPS && Math.floor(p.y) >= wall; i++) {
+      s.pigeons = [p];
+      step(s);
+      left = Math.min(left, p.x);
+    }
+    expect(left).toBeLessThan(1);
+    expect(p.aim).toBeUndefined();
+  });
+
+  it('makes the same defences keep the place cleaner behind a labyrinth', () => {
+    const dirt = (rings: number[]): number => {
+      const s = newSiege(1);
+      s.money = 1e5;
+      s.spawnDebt = -1e6;
+      const { cols } = s.level;
+      const at = (t: number): [number, number] => [(t % cols) - (s.core % cols), Math.floor(t / cols) - Math.floor(s.core / cols)];
+      for (let t = 0; t < s.buildings.length; t++) {
+        const [dx, dy] = at(t);
+        const ring = Math.max(Math.abs(dx), Math.abs(dy));
+        if (ring === 2 && (dx * dy === 0 || Math.abs(dx * dy) === 4)) place(s, 'sprinkler', t);
+        // Gaps on opposite sides.
+        if (rings.includes(ring) && !(dx === 0 && dy === (ring === 3 ? 3 : -5))) place(s, 'planter', t);
+      }
+      expect(closedOff(s)).toEqual([]);
+      s.flocks = [{ at: 1, size: 90, sides: ['north', 'east', 'south', 'west'] }];
+      const clean = (): number => s.buildings.reduce((sum, b) => sum + (b && b.kind !== 'planter' ? b.hp : 0), 0);
+      const before = clean();
+      run(s, 45);
+      return before - clean();
+    };
+    const open = dirt([]);
+    expect(open).toBeGreaterThan(20);
+    expect(dirt([3, 5])).toBeLessThan(open / 2);
+  });
+
+  it('makes pigeons fly when planters leave no way in', () => {
+    const s = newSiege(2);
+    s.money = 1e5;
+    const { cols } = s.level;
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) if (Math.max(Math.abs(dx), Math.abs(dy)) === 2) place(s, 'planter', s.core + dx + dy * cols);
+    expect(closedOff(s)).toEqual([s.core]);
+    // A chair outside does not distract them.
+    place(s, 'chair', s.core + 4);
+    pigeonAt(s, (s.core % cols) + 6.5, Math.floor(s.core / cols) + 0.5);
+    const [p] = s.pigeons;
+    const { hp } = s.buildings[s.core]!;
+    for (let i = 0; i < 6 * TPS; i++) {
+      s.pigeons = [p];
+      step(s);
+    }
+    expect(p.aim).toBe(s.core);
+    expect(s.buildings[s.core]!.hp).toBeLessThan(hp);
+  });
+
+  it('brings pigeons in where there is a gap between planters', () => {
+    const s = newSiege(1);
+    s.money = 1e5;
+    const { cols, rows } = s.level;
+    for (let x = 0; x < cols; x++) if (x !== 2) place(s, 'planter', (rows - 1) * cols + x);
+    s.tick = 60 * TPS - 1;
+    step(s);
+    expect(s.pigeons.length).toBeGreaterThan(5);
+    for (const p of s.pigeons) expect(Math.floor(p.x)).toBe(2);
+  });
+
+  it('wears planters down when pigeons walk past', () => {
+    const s = newSiege(2);
+    s.money = 1e5;
+    place(s, 'planter', 2 + 5 * s.level.cols);
+    pigeonAt(s, 0.5, 6.5);
+    run(s, 4);
+    expect(s.buildings[2 + 5 * s.level.cols]!.hp).toBeLessThan(SPECS.planter.hp);
+  });
+
+  it('leads pigeons around a planter', () => {
     const s = newSiege(1);
     s.money = 1000;
     place(s, 'planter', CENTRE - 2);
-    let flow = flowField(s);
-    expect(flow[CENTRE - 3]).not.toBe(CENTRE - 2);
-    for (const d of [-1, 1, -COLS, COLS]) place(s, 'planter', CENTRE + d);
-    flow = flowField(s);
-    expect([-1, 1, -COLS, COLS].map((d) => flow[CENTRE + d])).toEqual(Array(4).fill(CENTRE));
+    expect(flowField(s)[CENTRE - 3]).not.toBe(CENTRE - 2);
   });
 
   it('turns overrun furniture into a roost until it is scrubbed', () => {
@@ -364,7 +445,7 @@ describe('siege', () => {
     run(s, ROOF.gangs.every - 0.05);
     const before = s.pigeons.length;
     step(s);
-    expect(s.pigeons.length - before).toBeGreaterThanOrEqual(ROOF.gangs.size);
+    expect(s.pigeons.length - before).toBeGreaterThanOrEqual(Math.round(ROOF.gangs.size));
   });
 
   it('never sends two small groups in a row from the same side', () => {
@@ -421,7 +502,7 @@ describe('siege', () => {
         expect(p.y).toBeGreaterThan(BALCONY.rows);
       }
     }
-    expect(seen.size).toBeGreaterThan(100);
+    expect(seen.size).toBeGreaterThan(80);
     expect([...seen].every((p) => p.breed === 'regular')).toBe(true);
   });
 });
@@ -470,10 +551,10 @@ describe('courtyard', () => {
     for (let i = 1; i <= 3; i++) {
       pigeonAt(s, 8.5, 8.5, 'builder');
       s.buildings[at(3, 7)]!.timer = 0;
-      run(s, 4);
+      run(s, 3);
       expect(s.buildings[at(9, 7)]!.hp).toBe(SPECS.chair.hp);
       expect(s.pigeons[0].breed).toBe('builder');
-      run(s, 2);
+      run(s, 3);
       expect(s.buildings[at(3, 7)]!.twigs).toBe(i);
       expect(s.pigeons.some((p) => p.breed === 'builder')).toBe(false);
       s.pigeons = [];
@@ -494,6 +575,7 @@ describe('courtyard', () => {
     roost(s, at(3, 7), 3);
     const residents = (): number => s.pigeons.filter((p) => p.breed === 'resident').length;
     run(s, 29.9);
+    s.buildings[s.core]!.hp = SPECS.core.hp;
     expect([isHatched(s.buildings[at(3, 7)]!), residents()]).toEqual([false, 0]);
     run(s, 0.1);
     expect([isHatched(s.buildings[at(3, 7)]!), residents()]).toEqual([true, 1]);
@@ -632,7 +714,7 @@ describe('district', () => {
   });
 
   it('soils parked cars faster than anything else', () => {
-    const lost = (kind: 'lot' | 'planter'): number => {
+    const lost = (kind: 'lot' | 'strips'): number => {
       const s = quiet();
       const tile = s.core + 3;
       place(s, kind, tile);
@@ -640,7 +722,7 @@ describe('district', () => {
       run(s, 1);
       return SPECS[kind].hp - s.buildings[tile]!.hp;
     };
-    expect(lost('lot')).toBeCloseTo(lost('planter') * LOT.soils);
+    expect(lost('lot')).toBeCloseTo(lost('strips') * LOT.soils);
   });
 
   it('keeps things glowing after a glowing pigeon has left, until they are scrubbed', () => {

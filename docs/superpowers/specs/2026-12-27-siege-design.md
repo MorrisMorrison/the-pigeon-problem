@@ -49,11 +49,11 @@ All numbers are starting values, to be tuned by playing and by simulated players
 - A chair that faces a working table pays double. New chairs turn towards a table by themselves, and so do waiting chairs when a table arrives.
 - If a chair gets too dirty, its guest leaves. A new one comes once it is scrubbed. Pigeons walk past guests without a look.
 - Each guest has a **mood** from 0 to 100%, shown as a face. Guests arrive at 60% and gain 3% per second.
-- Every pigeon within 2.5 tiles costs 5% per second, at most five of them count. Anything overrun or contaminated within 2.5 tiles costs 5% per second, at most three.
+- Every pigeon within 2.5 tiles costs 5% per second, at most five of them count. Anything overrun or contaminated within 2.5 tiles costs 5% per second, at most three. Every splat on the ground within 2.5 tiles costs 0.5% per second, at most ten.
 - Noise within 3 tiles costs mood each time: sprinkler 5%, hose 8%, clapping 12%, cat's leap 10%, radio 24%. Owl, strips, planters and a napping cat are silent.
 - Walls and planters shelter guests from all of this if they stand in between.
 - **Reputation** decides how many guests come at the same time: between 40% and all of the 10, 14, 18, 20 or 26 a level can have. It starts at 60%, moves a little towards the mood of every guest who pays, and loses 5% for everyone who leaves in anger. The top bar shows guests present and wanted.
-- From 80% on a guest pays 1.5 times as much, below 35% half. At 0% they leave, and the chair stays empty for 15 seconds.
+- From 80% on a guest pays 1.35 times as much, below 35% half. At 0% they leave, and the chair stays empty for 15 seconds.
 - In levels 4 and 5 guests sit in cafés instead, see below.
 - Tables pay nothing themselves but count as furniture: overrun, they are roosts too.
 - A pigeon next to an item soils it. When an item is completely dirty it is **overrun** and stops working.
@@ -72,7 +72,7 @@ All numbers are starting values, to be tuned by playing and by simulated players
 | Sprinkler | 50 | Long range, one pigeon at a time | 1 |
 | Garden hose | 80 | Sprays everyone in a straight line of 5 tiles, in the direction it is turned | 1 |
 | Cat | 110 | Naps for 5 s, then runs into the thickest crowd within 5 tiles, scares up to six pigeons there and goes back to nap. Jumps over walls. | 2 |
-| Planter | 8 | Blocks the way. Pigeons walk around it, or through it if the detour is too long. | 2 |
+| Planter | 8 | Blocks the way. Pigeons walk around it, however long the detour is. See labyrinths in section 5. | 2 |
 | Radio | 170 | Scares a whole crowd every 2.5 s | 3 |
 | Disinfectant | +80 on a sprinkler | Section 5, glowing pigeons. That sprinkler hits 20% less hard. | 4 |
 
@@ -82,15 +82,22 @@ Once available, an item stays available in all later levels.
 
 ## 5. Pigeons
 
-They could fly. They prefer to walk. Each has some nerve; when it is used up, the pigeon flies away. No pigeon is ever hurt.
+They could fly. They prefer to walk, 1.35 tiles per second. Each has some nerve; when it is used up, the pigeon flies away. No pigeon is ever hurt.
 
 | Type | What is special | From level |
 |---|---|---|
 | Regular | Walks to the nearest working item and soils it | 1 |
-| Fat | Slow, 4.5 times the nerve, soils 3 times as fast | 2 |
+| Fat | Slow, 5.4 times the nerve, soils 3 times as fast | 2 |
 | Builder | Ignores working items if there is a roost, and carries twigs to it | 3 |
 | Resident | Hatched here. As a regular pigeon, but with twice the nerve. | 3 |
 | Glowing | Leaves radioactive droppings | 4 |
+
+### Labyrinths
+- As long as there is a way without planters, pigeons take it, however long it is. Every tile of it is time for the defences.
+- At an edge with planters they come in through the gaps.
+- While a planter is in hand, dots show the way from each side, including the planter about to be placed.
+- If planters leave no way to what must not fall or to any furniture, pigeons fly there: straight, 1.5 times as fast, out of reach of everything but kites, and once landed they soil it twice as fast. Defences may be closed in, that is what a labyrinth is made of.
+- Whoever walks past a planter leaves a tenth of its dirt on it, so a labyrinth needs cleaning.
 
 ### Nests
 - Three deliveries turn a roost into a **nest**. After 30 seconds the eggs hatch.
@@ -99,7 +106,7 @@ They could fly. They prefer to walk. Each has some nerve; when it is used up, th
 - Without roosts, builders behave like regular pigeons. Keeping furniture clean is therefore the defence against nests.
 - Only overrun furniture is a roost. Overrun defences attract no builders.
 - After its delivery a builder behaves like a regular pigeon. A finished nest takes no more twigs.
-- Builders walk around working items. Only if a roost is completely enclosed do they soil their way through.
+- Builders walk around working items. To a roost behind planters they do not go at all.
 
 ### Radioactive droppings
 - When a glowing pigeon soils an item, the item becomes **contaminated**: it keeps getting dirtier by 1 per second after the pigeon has left.
@@ -138,9 +145,9 @@ These replace what the sections above say.
 - Guests pay every 5 seconds. Every further chair, table, strip, owl, sprinkler and parasol costs more than the one before.
 - Clapping makes hands sore: every clap adds a second to the wait, up to 8, and one second is recovered in about 8.
 - Between flocks small groups arrive together and unannounced, larger over time. From the roof terrace on one comes every 6 to 7 seconds, never twice in a row from the same side, so that one clap cannot deal with all of them. At the start of a level about twice as many pigeons come between flocks as in the first public version, where a player had 958 coins after 96 seconds in the courtyard and nothing to do. The early flocks are about twice as large as well, the last ones 10 to 25% larger.
-- To make up for it, levels 2 to 4 start with more money (600, 720, 680), and sprinklers spray every 0.4 seconds.
+- To make up for it, levels 2 to 4 start with more money (600, 720, 680), and sprinklers spray every 0.5 seconds.
 - A level ends with its last flock, the largest. From then on nobody else comes, and the level is won once all of them are gone.
-- **Droppings:** walking pigeons soil the ground at random, up to three splats per tile. Each makes whoever walks there 10% faster and 10% harder to scare. Scrubbing the ground is free and cleans a tile with its four neighbours.
+- **Droppings:** walking pigeons soil the ground at random, up to three splats per tile. Each makes whoever walks there 12% faster and 12% harder to scare. Scrubbing the ground is free and cleans a tile with its four neighbours.
 - **Glowing pigeons** can only be scared by sprinklers with disinfectant, which cost 50 and go for them first. Strips still slow them down.
 - **Janitor** (60, from level 2, two from level 4): walks to what is overrun, glowing or less than 60% clean, then to droppings, and cleans it for free. After six things he takes a break of 15 seconds in his closet. Droppings count as a fifth of a thing. Every 10 seconds he gets 5% of what was earned. His remarks are in `src/voices.ts`, recordings go into `src/voices/`.
 - Balance is also tested with a greedy player who claps, fills every seat and only then builds defences. This one may win at most half of the games from level 2 on.

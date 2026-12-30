@@ -66,6 +66,19 @@ export function balance(level: Level, { person, people, oneSided, idle, furnitur
       expect(won.length).toBeGreaterThanOrEqual(people);
     });
 
+    // Friends used to ignore all dirt and win.
+    it.runIf(level.id > 1)('punishes never scrubbing, and planters without a way in', () => {
+      const plain = { furniture: 0.5, claps: true, apart };
+      const careful = games(plain);
+      const dirty = games({ ...plain, dirty: true });
+      const won = (found: typeof careful): number => found.filter((s) => s.outcome === 'won').length;
+      const earned = (found: typeof careful): number => found.reduce((sum, s) => sum + s.earned, 0);
+      expect(won(games({ ...plain, closed: true }))).toBeLessThanOrEqual(won(careful) - 3);
+      // In the city, enough defences keep most dirt away, so there it mostly costs money.
+      if (level.id < 5) expect(won(dirty)).toBeLessThanOrEqual(won(careful) - 3);
+      expect(earned(dirty)).toBeLessThan(0.95 * earned(careful));
+    });
+
     it('is never won by clapping alone', () => {
       expect(wins({ furniture: 0, claps: true, builds: false })).toBe(0);
     });

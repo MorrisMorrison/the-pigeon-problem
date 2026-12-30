@@ -46,9 +46,9 @@ export const SPECS: Record<Kind, Spec> = {
   table: { ...plain, name: 'Table', about: 'Pays nothing by itself, but doubles every chair that faces it.', cost: 30, rise: 4, hp: 60, furniture: true },
   strips: { ...plain, name: 'Strips', about: 'Flutter in the wind. Pigeons close by walk at half speed.', cost: 20, rise: 2, hp: 40, radius: 2.5 },
   owl: { ...plain, name: 'Plastic owl', about: 'Stares. Unsettles every pigeon close by, all the time.', cost: 45, rise: 3, hp: 60, radius: 1.9, hit: 3, every: 0.5 },
-  sprinkler: { ...plain, name: 'Sprinkler', about: 'Long range, but only one pigeon at a time.', cost: 50, rise: 3, hp: 45, radius: 4, hit: 5, every: 0.4, noise: 0.04 },
+  sprinkler: { ...plain, name: 'Sprinkler', about: 'Long range, but only one pigeon at a time.', cost: 50, rise: 3, hp: 45, radius: 4, hit: 5, every: 0.5, noise: 0.05 },
   hose: { ...plain, name: 'Garden hose', about: 'Sprays everyone in a straight line. Turn it towards the crowd.', cost: 80, hp: 50, radius: 5, hit: 8, every: 0.6, turns: true, noise: 0.08, most: 2 },
-  planter: { ...plain, name: 'Planter', about: 'Blocks the way, the view and the noise. Pigeons walk around it, and guests behind it have their peace.', cost: 8, hp: 100 },
+  planter: { ...plain, name: 'Planter', about: 'Blocks the way, the view and the noise. Pigeons walk around it, however far that is, so you can build a labyrinth. Leave a way in: if there is none, they fly.', cost: 8, hp: 100 },
   cat: { ...plain, name: 'Cat', about: 'Naps, then leaps into the thickest crowd, scares up to six pigeons there and naps again.', cost: 110, hp: 60, radius: 5, hit: 15, every: 5, noise: 0.1, most: 1 },
   radio: { ...plain, name: 'Radio', about: 'Scares a whole crowd at once with the shipping forecast.', cost: 170, hp: 60, radius: 3, hit: 8, every: 2.5, noise: 0.24, most: 1 },
   kite: { ...plain, name: 'Kite', about: 'Looks like a falcon from below. Silent, reaches far, and goes for gulls first.', cost: 120, hp: 50, radius: 6, hit: 12, every: 1, most: 2 },
@@ -62,7 +62,7 @@ export const SPECS: Record<Kind, Spec> = {
  * Walking pigeons soil the ground: how often per second, how many splats fit on a tile, and what each does
  * for whoever walks there: they are faster, and feel so much at home that everything scares them less.
  */
-export const DROPPINGS = { rate: 0.06, most: 3, faster: 0.1, calmer: 0.1 };
+export const DROPPINGS = { rate: 0.08, most: 3, faster: 0.12, calmer: 0.12 };
 /** For levels with cafés: seats, what each guest pays, seconds until a new one opens, and what the ones that were there first earn without any guest. */
 export const CAFE = { seats: 4, pay: 4, opens: 15, regulars: 3 };
 /** Cars on a parking lot, and how much faster pigeons soil it than anything else. */
@@ -75,6 +75,12 @@ export const BIN = { holds: 150, overflow: 8, notices: 0.7 };
 export const PARTY = { lasts: 20, every: 120, pays: 2, pigeons: 2 };
 /** Pigeons near strips walk this much slower. */
 export const SLOW = 0.5;
+/** Pigeons fly over planters that leave no way in. So much faster than they walk, and strips do not slow them. */
+export const HOP = 1.5;
+/** Being shut out annoys them: they soil whatever they flew to so many times faster. */
+export const ANGRY = 2;
+/** The share of its dirt that a pigeon leaves on planters it only walks past. */
+export const BRUSHES = 0.1;
 /** Half the width of the hose's jet, in tiles. */
 export const JET = 0.7;
 /** How far around itself a cat scares, and how fast it runs. */
@@ -89,10 +95,10 @@ export const AT_TABLE = 2;
 export const TOO_DIRTY = 0.35;
 /** Moods go from 0 to 1. This is how guests arrive, and what they regain per second. */
 export const MOOD = { arrives: 0.6, recovers: 0.03 };
-export const HAPPY = { from: 0.8, pays: 1.5 };
+export const HAPPY = { from: 0.8, pays: 1.35 };
 export const ANNOYED = { below: 0.35, pays: 0.5 };
 /** What costs guests their mood per second, within reach. Noise is part of each item. */
-export const BOTHER = { reach: 2.5, pigeon: 0.05, mostPigeons: 5, dirt: 0.05, mostDirt: 3, noiseReach: 3, clap: 0.12 };
+export const BOTHER = { reach: 2.5, pigeon: 0.05, mostPigeons: 5, dirt: 0.05, mostDirt: 3, splat: 0.005, mostSplats: 10, noiseReach: 3, clap: 0.12 };
 /** What people say about the place, from 0 to 1. It decides how soon a free seat is taken: seconds between guests at the best and at the worst. */
 export const FAME = { start: 0.6, payment: 0.04, anger: 0.05, waits: [0.5, 3] };
 /** How much of their mood it costs guests to lose their food to a gull. */
@@ -117,11 +123,11 @@ export interface Bird {
   soil: number;
 }
 
-const regular: Bird = { nerve: 10, walk: 1.1, soil: 3 };
+const regular: Bird = { nerve: 10, walk: 1.35, soil: 3.6 };
 
 export const BIRDS: Record<Breed, Bird> = {
   regular,
-  fat: { nerve: 45, walk: 0.7, soil: 9 },
+  fat: { nerve: 54, walk: 0.85, soil: 11 },
   /** Carries a twig to a roost, if there is one. */
   builder: regular,
   /** Hatched here. */
@@ -129,7 +135,7 @@ export const BIRDS: Record<Breed, Bird> = {
   /** Whatever it soils keeps glowing, and only disinfectant scares it. */
   glowing: regular,
   /** Flies over everything to a guest and takes their food. Without a guest in sight it behaves like a pigeon. */
-  gull: { nerve: 60, walk: 2.2, soil: 4 },
+  gull: { nerve: 60, walk: 2.5, soil: 5 },
 };
 export const FLEE = 9;
 /** Dirt per second on anything that glows. */
