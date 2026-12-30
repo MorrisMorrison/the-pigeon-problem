@@ -14,9 +14,11 @@ In the city there are also gulls. They fly over every wall and steal food from g
 
 In the browser: https://morrismorrison.github.io/the-pigeon-problem/
 
+On phones the picture and the buttons share one screen: slide a finger to aim, let go to build, zoom with two fingers. Sideways shows more.
+
 The branch `playground` is published at https://morrismorrison.github.io/the-pigeon-problem/playground/ with its own saved progress. It is for ideas that may never make it into the game.
 
-This is an early prototype, made for a mouse and a large screen. To build it yourself:
+This is an early prototype. To build it yourself:
 
 ```
 npm install

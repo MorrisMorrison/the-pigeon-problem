@@ -1,5 +1,6 @@
 import './style.css';
 import { BIN, CAKE, LOT, PARTY, CAFE, AT_TABLE, BOTHER, DISINFECTANT, DROPPINGS, JANITOR, NOTICE, PAY_EVERY, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
+import { Fingers } from './fingers';
 import { hint } from './hints';
 import { LEVELS, type Level } from './levels';
 import { apart, finished, load, openLevels, record, save, tally, type Progress, type Store } from './progress';
@@ -13,6 +14,8 @@ import { atTable, clap, crumbs, disinfect, happyHour, hasCake, income, isNest, l
 import { cooing, soundOf, Speaker } from './sound';
 import type { Occasion } from './janitor';
 import { Mouth } from './voices';
+import { fit, pinch, type View } from './view';
+import { forFingers } from './wording';
 import { ZOOM_SECONDS, zoomCamera } from './zoom';
 
 type Action = 'clap' | 'happy' | 'scrub' | 'sell' | 'turn' | 'disinfect';
@@ -26,6 +29,18 @@ const ctx = picture.getContext('2d')!;
 const enlarged = document.createElement('canvas');
 /** Width of the panels beside the picture, before they grow with the window. */
 const PANEL = 450;
+
+/** Fingers instead of a mouse. */
+const touch = window.matchMedia('(pointer: coarse)');
+/** Too small for the panels, so that everything is arranged differently. */
+const isPhone = (): boolean => touch.matches && Math.min(window.innerWidth, window.innerHeight) <= 600;
+const worded = (text: string): string => (touch.matches ? forFingers(text) : text);
+let phone = false;
+/** Which buttons a phone shows. */
+let tab: 'build' | 'tools' = 'build';
+/** The part of the picture on the screen, and the pixels per point of the screen. */
+let view: View = { scale: 1, x: 0, y: 0 };
+let dots = 1;
 
 /** Even asking for the storage can fail, depending on the browser's settings. */
 function storage(): Store | null {
@@ -56,6 +71,14 @@ let before: HTMLCanvasElement | null = null;
 let tool: Exclude<Tool, 'happy'> = 'chair';
 /** Under the mouse in the item bar, and therefore explained. */
 let peek: Tool | null = null;
+/** What was in hand before the clap button of a phone. */
+let resume: typeof tool | null = null;
+/** Where a finger is on the canvas, and whether it has already done something. */
+let finger: { x: number; y: number; since: number } | null = null;
+let acted = false;
+/** Seconds since something was picked or touched. For a while a phone explains it. */
+let untouched = 0;
+const EXPLAINED = 4;
 /** Which way the next item faces, once the player has turned it. */
 let turned: Facing | null = null;
 let paused = false;
@@ -114,8 +137,11 @@ function pick(next: Tool): void {
     return;
   }
   tool = next;
+  resume = null;
   turned = null;
   message = '';
+  untouched = 0;
+  if (touch.matches) hover = null;
   controls();
 }
 
@@ -133,6 +159,32 @@ function slot(id: Tool, key: string): HTMLButtonElement {
   return el;
 }
 
+/** Clapping is urgent. Afterwards the item from before is in hand again. */
+function readyToClap(): void {
+  const held: typeof tool = tool;
+  if (held === 'clap') return pick(resume ?? siege.level.items[0]);
+  pick('clap');
+  resume = held as typeof resume;
+}
+
+/** The few buttons a thumb always finds. */
+function thumbs(): void {
+  const clapping = button('Clap', readyToClap);
+  clapping.id = 'clap';
+  clapping.setAttribute('aria-pressed', String(tool === 'clap'));
+  const turning = button('Turn', () => rotate(1));
+  turning.id = 'turn';
+  find('thumbs').replaceChildren(clapping, turning, button(paused ? 'Go on' : 'Pause', togglePause), button('Menu', showMenu));
+  find('tabs').replaceChildren(...(['build', 'tools'] as const).map((name) => {
+    const el = button(name === 'build' ? 'Build' : 'Tools', () => {
+      tab = name;
+      controls();
+    });
+    el.setAttribute('aria-pressed', String(tab === name));
+    return el;
+  }));
+}
+
 /** Rebuilds the buttons. Only called when a choice changes, so that no click gets lost. */
 /** Digits in the order of the items. Some have a letter, because ten digits are not enough in the city. */
 const keyOf = (id: Buildable): string => ({ parasol: 'P', janitor: 'J', cake: 'K', bin: 'B' } as Partial<Record<Buildable, string>>)[id] ?? '1234567890'[siege.level.items.indexOf(id)];
@@ -140,10 +192,23 @@ const keyOf = (id: Buildable): string => ({ parasol: 'P', janitor: 'J', cake: 'K
 function controls(): void {
   peek = null;
   const { items } = siege.level;
-  const groups: [string, HTMLButtonElement[]][] = [
+  const extra = (label: string, onClick: () => void): HTMLButtonElement => {
+    const el = button(label, onClick);
+    el.className = 'extra';
+    return el;
+  };
+  if (phone) thumbs();
+  const groups: [string, HTMLButtonElement[]][] = phone && tab === 'tools' ? [
+    ['Actions', [
+      ...actions().filter((id) => id !== 'clap' && id !== 'turn').map((id) => slot(id, ACTIONS[id].key)),
+      extra(`Speed ${speed}x`, faster),
+      extra(speaker.muted ? 'Sound off' : 'Sound on', toggleSound),
+      ...(document.fullscreenEnabled ? [extra(document.fullscreenElement ? 'Leave full screen' : 'Full screen', fullScreen)] : []),
+    ]],
+  ] : [
     ['Guests', items.filter((id) => SPECS[id].furniture).map((id) => slot(id, keyOf(id)))],
     ['Defence', items.filter((id) => !SPECS[id].furniture).map((id) => slot(id, keyOf(id)))],
-    ['Actions', actions().map((id) => slot(id, ACTIONS[id].key))],
+    ...(phone ? [] : [['Actions', actions().map((id) => slot(id, ACTIONS[id].key))] as [string, HTMLButtonElement[]]]),
   ];
   find('tools').replaceChildren(
     ...groups.map(([title, slots]) => {
@@ -206,11 +271,11 @@ function bubble(elapsed: number): void {
     el.hidden = true;
     return;
   }
-  const { left, top, width, height } = frame(siege.level);
+  const { left, top } = frame(siege.level);
   el.hidden = false;
   write('bubble', speech.text);
-  el.style.left = `${((left + janitor.x * TILE) / width) * 100}%`;
-  el.style.top = `${((top + janitor.y * TILE - 9) / height) * 100}%`;
+  el.style.left = `${(left + janitor.x * TILE - view.x) * view.scale}px`;
+  el.style.top = `${(top + janitor.y * TILE - 9 - view.y) * view.scale}px`;
 }
 
 function toggleSound(): void {
@@ -261,10 +326,15 @@ function prepare(level: Level): void {
   speech = null;
   speaker.hush();
   hover = null;
+  fingers.forget();
   tool = level.items[0];
+  resume = null;
+  tab = 'build';
   turned = null;
   picture.width = frame(level).width;
   picture.height = frame(level).height;
+  phone = isPhone();
+  view = { scale: 0, x: 0, y: 0 };
   controls();
   resize();
   timeline();
@@ -284,6 +354,7 @@ function letter(): void {
   const lines = [...level.intro];
   if (carried) lines.push(`You left it ${percent(carried.clean)} clean, so it pays ${siege.corePay} every ${PAY_EVERY} seconds.`);
   lines.push('You can build while the game is paused. Closing the page in the middle of a level starts it over.');
+  if (phone && window.innerHeight > window.innerWidth) lines.push('Turn your phone sideways to see more.');
   if (note) lines.push(note);
   card(`${level.id}. ${level.name}`, lines, [
     ['Begin', () => {
@@ -447,13 +518,18 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
 }
 
 let shownInfo = '';
-function info(): void {
+/** Shows it in the panel, and returns the same in one line for phones. */
+function info(): string {
   const b = hover && siege.buildings[hover.tile];
   const splats = hover ? siege.dirt[hover.tile] : 0;
   const ground = { title: 'Droppings', about: 'Pigeons feel at home here. Scrubbing the ground is free: hold the button and drag.', rows: [['Pigeons walk', `+${percent(splats * DROPPINGS.faster)}`], ['Harder to scare', `+${percent(splats * DROPPINGS.calmer)}`]] as Row[], tip: '' };
-  const text = peek ? describe(peek) : b ? inspect(b, hover!.tile) : splats && tool === 'scrub' ? ground : describe(tool);
+  const one = peek ? describe(peek) : b ? inspect(b, hover!.tile) : splats && tool === 'scrub' ? ground : describe(tool);
+  const text = { ...one, about: worded(one.about), tip: worded(one.tip) };
+  // The rest is in the longer explanation.
+  const short = text.rows.filter(([label]) => label !== 'Each further one' && label !== 'Annoys guests' && label !== 'Allowed here');
+  const line = `${text.title}: ${short.length ? short.map(([label, value]) => `${label.toLowerCase()} ${value}`).join(' · ') : text.about}`;
   const key = JSON.stringify(text);
-  if (key === shownInfo) return;
+  if (key === shownInfo) return line;
   shownInfo = key;
   const panel = find('info');
   panel.replaceChildren();
@@ -465,6 +541,7 @@ function info(): void {
     add(row, 'b', value);
   }
   if (text.tip) add(panel, 'p', text.tip, 'tip');
+  return line;
 }
 
 function status(): void {
@@ -483,7 +560,7 @@ function status(): void {
   const extra = Math.round(crumbs(siege) * 60);
   write('guests', `${present()} guest${present() === 1 ? '' : 's'}${extra ? ` · +${extra} pigeon${extra === 1 ? '' : 's'}/min` : ''}`);
   find('guests').title = `Crumbs attract pigeons: every guest brings a few more. Reputation ${percent(siege.fame)}: the better it is, the sooner free seats are taken.`;
-  write('clock', `${level.name} · ${clock()} · ${flock}`);
+  write('clock', phone ? flock : `${level.name} · ${clock()} · ${flock}`);
   const open = siege.cafes.filter((tile) => !siege.buildings[tile]!.overrun).length;
   write('core', `${level.core} ${Math.ceil(share * 100)}%${siege.cafes.length ? ` · ${open} of ${siege.cafes.length} cafés` : ''}`);
   find('left').style.width = `${share * 100}%`;
@@ -494,8 +571,10 @@ function status(): void {
   find('line').querySelectorAll('span').forEach((el, i) => el.classList.toggle('past', level.flocks[i].at <= now));
 
   const notice = level.notices?.find(({ at }) => at <= now && now < at + NOTICE)?.text;
-  const news = notice ?? (next && wait <= WARNING ? `Building management reports ${next.size} pigeons approaching. Please remain seated.` : finale(siege) ? 'This is the last flock. Nobody else is coming.' : 'Building management has nothing to report.');
-  write('message', phase === 'running' ? message || (paused ? 'Paused. You can still build.' : party(siege) ? `Happy hour for another ${Math.ceil((siege.partyUntil - siege.tick) / TPS)} seconds. The pigeons have heard.` : hint(siege) || news) : 'Building management wishes you a pleasant stay.');
+  const news = notice ?? (next && wait <= WARNING ? `Building management reports ${next.size} pigeons approaching. Please remain seated.` : finale(siege) ? 'This is the last flock. Nobody else is coming.' : '');
+  const line = info();
+  const report = phase !== 'running' ? 'Building management wishes you a pleasant stay.' : message || (phone && (finger || untouched < EXPLAINED) ? line : '') || (paused ? 'Paused. You can still build.' : party(siege) ? `Happy hour for another ${Math.ceil((siege.partyUntil - siege.tick) / TPS)} seconds. The pigeons have heard.` : worded(hint(siege)) || news) || (phone ? line : 'Building management has nothing to report.');
+  write('message', report);
   for (const el of find('tools').querySelectorAll<HTMLElement>('.slot')) {
     const id = el.dataset.tool as Tool;
     el.classList.toggle('poor', siege.money < priceOf(id) || (!isAction(id) && standing(siege, id) >= limit(siege, id)));
@@ -506,7 +585,14 @@ function status(): void {
     const text = left > 0 ? (id === 'clap' ? `${left.toFixed(1)} s` : `${Math.ceil(left)} s`) : 'ready';
     if (el.lastElementChild!.textContent !== text) el.lastElementChild!.textContent = text;
   }
-  info();
+  if (!phone) return;
+  const tools = find('tools');
+  tools.classList.toggle('more', tools.scrollTop + tools.clientHeight < tools.scrollHeight - 6);
+  const rest = (siege.clapReady - siege.tick) / TPS;
+  write('clap', rest > 0 ? `Clap ${rest.toFixed(1)}` : 'Clap');
+  find('clap').classList.toggle('poor', rest > 0);
+  const b = hover && siege.buildings[hover.tile];
+  find('turn').classList.toggle('poor', !(b ? SPECS[b.kind].turns : !isAction(tool) && SPECS[tool].turns));
 }
 
 /** Which way the item in hand would face on the tile under the mouse. */
@@ -520,6 +606,7 @@ function facing(): Facing {
 /** Turns what is under the mouse, or else what is in hand. False if there is nothing to turn. */
 function rotate(by: 1 | -1): boolean {
   if (phase !== 'running') return false;
+  untouched = 0;
   const b = hover && siege.buildings[hover.tile];
   if (b && SPECS[b.kind].turns) {
     turn(siege, hover!.tile, by);
@@ -531,12 +618,19 @@ function rotate(by: 1 | -1): boolean {
   return true;
 }
 
-function point(event: PointerEvent): typeof hover {
-  const { cols, rows } = siege.level;
+/** Where on the canvas. */
+function onCanvas(event: PointerEvent): { x: number; y: number } {
   const box = canvas.getBoundingClientRect();
+  return { x: event.clientX - box.left, y: event.clientY - box.top };
+}
+
+function point(at: { x: number; y: number }): typeof hover {
+  const { cols, rows } = siege.level;
+  // A finger may leave the canvas while it is down.
+  if (at.x < 0 || at.y < 0 || at.x >= canvas.width / dots || at.y >= canvas.height / dots) return null;
   const { left, top } = frame(siege.level);
-  const x = (((event.clientX - box.left) / box.width) * picture.width - left) / TILE;
-  const y = (((event.clientY - box.top) / box.height) * picture.height - top) / TILE;
+  const x = (at.x / view.scale + view.x - left) / TILE;
+  const y = (at.y / view.scale + view.y - top) / TILE;
   if (x < 0 || y < 0 || x >= cols || y >= rows) return null;
   return { tile: Math.floor(y) * cols + Math.floor(x), x, y };
 }
@@ -564,26 +658,93 @@ function use(dragging: boolean): void {
   messageAge = 0;
 }
 
-for (const type of ['pointerdown', 'keydown']) window.addEventListener(type, () => speaker.wake(), true);
+/** These do not wait until the finger is lifted. */
+const atOnce = (): boolean => tool === 'clap' || tool === 'planter' || tool === 'scrub';
+
+const fingers = new Fingers({
+  aim(at) {
+    const previous = hover?.tile;
+    hover = point(at);
+    finger = { ...at, since: finger?.since ?? performance.now() };
+    if (acted && tool !== 'clap' && hover?.tile !== previous) use(true);
+  },
+  hold() {
+    if (!atOnce() || !hover || phase !== 'running') return;
+    if (tool !== 'clap') {
+      acted = true;
+      if (tool === 'scrub' || !siege.buildings[hover.tile]) use(false);
+      return;
+    }
+    acted = !paused && siege.tick >= siege.clapReady;
+    use(false);
+    if (acted && resume) pick(resume);
+  },
+  drop(at) {
+    hover = point(at);
+    // Touching what is there explains it instead of complaining that there is no room.
+    if (!acted && hover && (isAction(tool) || !siege.buildings[hover.tile])) {
+      const clapped = tool === 'clap' && !paused && siege.tick >= siege.clapReady;
+      use(false);
+      if (clapped && resume) pick(resume);
+    }
+    if (isAction(tool) || !hover || !siege.buildings[hover.tile]) hover = null;
+    finger = null;
+    acted = false;
+    untouched = 0;
+  },
+  cancel() {
+    hover = null;
+    finger = null;
+    acted = false;
+  },
+  pinch(factor, from, to) {
+    if (phase !== 'zoom') view = pinch(view, factor, from, to, picture, screenSize());
+  },
+});
+const screenSize = () => ({ width: canvas.width / dots, height: canvas.height / dots });
+
+for (const type of ['pointerup', 'pointercancel'] as const) {
+  canvas.addEventListener(type, (event) => {
+    if (event.pointerType === 'mouse') return;
+    if (type === 'pointerup') fingers.lift(event.pointerId, onCanvas(event));
+    else fingers.forget();
+  });
+}
+find('message').addEventListener('click', () => document.body.classList.toggle('explained'));
+find('info').addEventListener('click', () => document.body.classList.remove('explained'));
+// Safari zooms the whole page otherwise.
+document.addEventListener('gesturestart', (event) => event.preventDefault());
+
+for (const type of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(type, () => speaker.wake(), true);
 canvas.addEventListener('pointerdown', (event) => {
   if (phase === 'zoom') {
     zoomed = ZOOM_SECONDS;
     return;
   }
-  hover = point(event);
+  document.body.classList.remove('explained');
+  if (event.pointerType !== 'mouse') {
+    fingers.press(event.pointerId, onCanvas(event), performance.now() / 1000);
+    return;
+  }
+  hover = point(onCanvas(event));
   if (event.button === 0) use(false);
 });
 canvas.addEventListener('pointermove', (event) => {
+  if (event.pointerType !== 'mouse') {
+    fingers.move(event.pointerId, onCanvas(event));
+    return;
+  }
   const previous = hover?.tile;
-  hover = point(event);
+  hover = point(onCanvas(event));
   if (event.buttons === 1 && hover?.tile !== previous) use(true);
 });
-canvas.addEventListener('pointerleave', () => {
-  hover = null;
+canvas.addEventListener('pointerleave', (event) => {
+  if (event.pointerType === 'mouse') hover = null;
 });
 canvas.addEventListener('contextmenu', (event) => {
   event.preventDefault();
-  pick('clap');
+  // Holding a finger down counts as a right-click.
+  if (!touch.matches) pick('clap');
 });
 canvas.addEventListener('wheel', (event) => {
   if (rotate(event.deltaY > 0 ? 1 : -1)) event.preventDefault();
@@ -630,27 +791,50 @@ document.addEventListener('visibilitychange', () => {
  */
 function resize(): void {
   const middle = find('middle');
-  const dots = window.devicePixelRatio || 1;
   const [wide, high] = [window.innerWidth, window.innerHeight];
-  const beside = wide >= 1000 && wide > high * 1.35;
-  document.body.classList.toggle('beside', beside);
+  dots = window.devicePixelRatio || 1;
+  const { classList } = document.body;
+  if (phone !== isPhone() || phone !== classList.contains('phone')) {
+    phone = isPhone();
+    classList.toggle('phone', phone);
+    controls();
+  }
+  const sideways = phone && wide > high;
+  classList.toggle('sideways', sideways);
+  const beside = !phone && wide >= 1000 && wide > high * 1.35;
+  classList.toggle('beside', beside);
   // At 940 the longest panels just fit. Their icons grow in whole pixels of the screen.
+  // Sharper than this is not visible on a phone, but takes time.
+  if (phone) dots = Math.min(2, dots);
   const panels = beside ? Math.max(0.78, Math.min(high / 940, wide / 1800)) : 1;
   document.body.style.setProperty('--panels', String(panels));
-  for (const [name, size] of [['--icon', 2], ['--coin', 3]] as const) {
+  for (const [name, size] of [['--icon', phone ? 1.5 : 2], ['--coin', phone ? 2 : 3]] as const) {
     document.body.style.setProperty(name, `${Math.max(1, Math.round(size * panels * dots)) / (panels * dots)}px`);
+  }
+  if (phone) {
+    // What the picture does not need, the buttons get.
+    const side = Math.max(236, Math.min(340, wide - 20 - ((high - 10) * picture.width) / picture.height));
+    document.body.style.setProperty('--side', `${side}px`);
+    const { clientWidth, clientHeight } = find('stage');
+    show(clientWidth, clientHeight);
+    return;
   }
   const room = high - middle.getBoundingClientRect().top - window.scrollY - 10;
   const scale = beside
     ? Math.min((wide - 34 - PANEL * panels) / picture.width, room / picture.height)
     : Math.min(3, (document.documentElement.clientWidth - 24) / picture.width, Math.max(640, high - 390) / picture.height);
-  canvas.width = Math.round(picture.width * scale * dots);
-  canvas.height = Math.round(picture.height * scale * dots);
+  show(picture.width * scale, picture.height * scale);
+}
+
+/** Sets the size of the canvas in points of the screen. Only a new size or a new picture ends a zoom. */
+function show(width: number, height: number): void {
+  const [across, down] = [Math.round(width * dots), Math.round(height * dots)];
+  if (canvas.width === across && canvas.height === down && view.scale) return;
+  canvas.width = across;
+  canvas.height = down;
   canvas.style.width = `${canvas.width / dots}px`;
   canvas.style.height = `${canvas.height / dots}px`;
-  const whole = Math.ceil(canvas.width / picture.width);
-  enlarged.width = picture.width * whole;
-  enlarged.height = picture.height * whole;
+  view = fit(picture, screenSize());
 }
 
 /**
@@ -659,10 +843,51 @@ function resize(): void {
  */
 function enlarge(): void {
   const [large, screen] = [enlarged.getContext('2d')!, canvas.getContext('2d')!];
+  const { width, height } = screenSize();
+  const fine = view.scale * dots;
+  const whole = Math.ceil(fine - 0.001);
+  // Only the dots that are on the screen.
+  const [x, y] = [Math.max(0, Math.floor(view.x)), Math.max(0, Math.floor(view.y))];
+  const across = Math.min(picture.width, Math.ceil(view.x + width / view.scale)) - x;
+  const down = Math.min(picture.height, Math.ceil(view.y + height / view.scale)) - y;
+  if (enlarged.width !== across * whole || enlarged.height !== down * whole) {
+    enlarged.width = across * whole;
+    enlarged.height = down * whole;
+  }
   large.imageSmoothingEnabled = false;
-  large.drawImage(picture, 0, 0, enlarged.width, enlarged.height);
+  large.drawImage(picture, x, y, across, down, 0, 0, enlarged.width, enlarged.height);
   screen.imageSmoothingQuality = 'high';
-  screen.drawImage(enlarged, 0, 0, canvas.width, canvas.height);
+  if (!phone && across === picture.width && down === picture.height) {
+    screen.drawImage(enlarged, 0, 0, canvas.width, canvas.height);
+    return;
+  }
+  screen.fillStyle = '#1c1730';
+  screen.fillRect(0, 0, canvas.width, canvas.height);
+  screen.drawImage(enlarged, (x - view.x) * fine, (y - view.y) * fine, across * fine, down * fine);
+}
+
+/** Width of the magnifying glass in points of the screen, and points per dot in it. */
+const LOUPE = { size: 112, scale: 3 };
+
+/** Shows beside a resting finger what is under it. */
+function magnify(): void {
+  const el = find<HTMLCanvasElement>('loupe');
+  const shown = finger && hover && phase === 'running' && tool !== 'clap' && view.scale < LOUPE.scale * 0.8 && performance.now() - finger.since > 130;
+  el.hidden = !shown;
+  if (!shown || !finger) return;
+  const { size, scale } = LOUPE;
+  if (el.width !== size * 2) el.width = el.height = size * 2;
+  const { width } = screenSize();
+  const above = finger.y > size + 40;
+  const x = above ? finger.x : finger.x + (finger.x > width / 2 ? -1 : 1) * (size / 2 + 50);
+  el.style.left = `${Math.max(0, Math.min(width - size, x - size / 2))}px`;
+  el.style.top = `${above ? finger.y - size - 36 : Math.max(0, finger.y - size / 2)}px`;
+  const glass = el.getContext('2d')!;
+  glass.imageSmoothingEnabled = false;
+  glass.fillStyle = '#1c1730';
+  glass.fillRect(0, 0, el.width, el.height);
+  const seen = size / scale;
+  glass.drawImage(picture, finger.x / view.scale + view.x - seen / 2, finger.y / view.scale + view.y - seen / 2, seen, seen, 0, 0, el.width, el.height);
 }
 
 function fullScreen(): void {
@@ -673,7 +898,9 @@ function fullScreen(): void {
 document.addEventListener('fullscreenchange', controls);
 window.addEventListener('resize', resize);
 // It gets its final height only once it is filled.
-new ResizeObserver(resize).observe(document.querySelector('header')!);
+const sizes = new ResizeObserver(resize);
+sizes.observe(document.querySelector('header')!);
+sizes.observe(find('stage'));
 
 function loop(time: number): void {
   const elapsed = Math.min(0.1, (time - lastTime) / 1000);
@@ -683,6 +910,10 @@ function loop(time: number): void {
     requestAnimationFrame(loop);
     return;
   }
+  fingers.wait(time / 1000);
+  untouched += elapsed;
+  // What was touched last stays marked for a while, so that it can be turned.
+  if (touch.matches && !finger && untouched > EXPLAINED) hover = null;
   messageAge += elapsed;
   if (messageAge > 3) message = '';
   if (phase === 'zoom') {
@@ -722,6 +953,7 @@ function loop(time: number): void {
     draw(ctx, { siege, effects, hover: phase === 'running' ? hover : null, tool, facing: facing(), warning, time: time / 1000, before });
   }
   enlarge();
+  magnify();
   status();
   bubble(paused ? 0 : elapsed);
   requestAnimationFrame(loop);
