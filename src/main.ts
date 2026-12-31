@@ -1,6 +1,6 @@
 import './style.css';
 import { BIN, CAKE, LOT, PARTY, CAFE, AT_TABLE, BOTHER, DISINFECTANT, DROPPINGS, JANITOR, NOTICE, PAY_EVERY, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
-import { cardOf } from './cards';
+import { cardOf, nextRank, rankOf, type CardId } from './cards';
 import { Fingers } from './fingers';
 import { hint } from './hints';
 import { LEVELS, type Level } from './levels';
@@ -11,7 +11,7 @@ import { VERSION } from './version';
 import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
 import { feeling } from './moods';
 import { score, summary } from './score';
-import { atTable, choose, clap, reachOf, crumbs, disinfect, happyHour, hasCake, income, isNest, limit, finale, lostCafes, newSiege, nextFlock, party, payOf, place, price, remaining, scrub, scrubCost, scrubTime, toScrub, seconds, sell, sellPrice, standing, step, towardsTable, turn, type Building, type Siege } from './sim';
+import { atTable, choose, reroll, clap, reachOf, crumbs, disinfect, happyHour, hasCake, income, isNest, limit, finale, lostCafes, newSiege, nextFlock, party, payOf, place, price, remaining, scrub, scrubCost, scrubTime, toScrub, seconds, sell, sellPrice, standing, step, towardsTable, turn, type Building, type Siege } from './sim';
 import { cooing, soundOf, Speaker } from './sound';
 import type { Occasion } from './janitor';
 import { Mouth } from './voices';
@@ -220,7 +220,7 @@ function controls(): void {
       return group;
     }),
   );
-  const inForce = siege.cards.length ? [phone ? extra(`Notices: ${siege.cards.length}`, notices) : button(`Notices: ${siege.cards.length}`, notices)] : [];
+  const inForce = siege.cards.length ? [phone ? extra(`Cards: ${siege.cards.length}`, notices) : button(`Cards: ${siege.cards.length}`, notices)] : [];
   find('wave').classList.toggle('six', inForce.length > 0);
   find('wave').replaceChildren(
     button(paused ? 'Continue (space)' : 'Pause (space)', togglePause),
@@ -325,35 +325,52 @@ function card(title: string, lines: (string | HTMLElement)[], buttons: [label: s
 const HESITATE = 0.7;
 let offered = 0;
 
-/** Three notices to choose from. The game waits. */
+/** Three cards to choose from. The game waits. */
 function offer(): void {
-  const cards = siege.offer!;
   fingers.forget();
   offered = performance.now();
   speaker.play('party');
-  card('Building management has three proposals.', ['One of them will be put into force until the end of this level.'], []);
+  propose();
+}
+
+function propose(): void {
+  card('Building management has three proposals.', [siege.again ? 'You may choose twice.' : 'Your choice counts until the end of this level. Word gets around, so more pigeons will come.'], []);
   const list = add(find('card'), 'div', '', 'proposals');
-  cards.forEach((id, i) => {
-    const { name, good, bad } = cardOf(id);
+  siege.offer!.forEach((id, i) => {
+    const { name, deal, ranks } = cardOf(id);
+    const rank = rankOf(siege.cards, id);
+    const next = ranks[rank];
     const el = button('', () => accept(i));
-    add(el, 'b', phone ? name : `${i + 1}. ${name}`);
-    add(el, 'span', good, 'good');
-    add(el, 'span', bad, 'bad');
+    if (deal) el.classList.add('deal');
+    if (next.name) el.classList.add('rare');
+    add(el, 'b', `${phone ? '' : `${i + 1}. `}${next.name ?? name}`);
+    add(el, 'small', deal ? 'A deal' : `${next.name ? `${name}, ` : ''}${'★'.repeat(rank + 1)}${'☆'.repeat(ranks.length - rank - 1)}`);
+    add(el, 'span', next.text);
     list.append(el);
   });
+  if (siege.rerolls > 0) find('card').append(button(phone ? 'Show me others (once)' : 'Show me others (O), once per level', others));
+}
+
+function others(): void {
+  if (!reroll(siege)) return;
+  speaker.play('turn');
+  offered = performance.now();
+  propose();
 }
 
 function accept(i: number): void {
   const id = siege.offer?.[i];
   if (!id || performance.now() - offered < HESITATE * 1000) return;
+  const { name } = nextRank(siege.cards, id)!;
   choose(siege, id);
   find('card').replaceChildren();
-  speaker.play('build');
-  message = `${cardOf(id).name}: in force from now on.`;
+  speaker.play(name ? 'won' : 'build');
+  message = `${name ?? cardOf(id).name}: in force from now on.`;
   messageAge = 0;
   debt = 0;
   timeline();
   controls();
+  if (siege.offer) offer();
 }
 
 /** What has been put into force so far. */
@@ -369,15 +386,17 @@ function notices(): void {
   }]]);
 }
 
+/** A transformed card goes by its new name. */
+const titleOf = (id: CardId): string => cardOf(id).ranks[rankOf(siege.cards, id) - 1]?.name ?? cardOf(id).name;
+
 function notes(): HTMLElement {
   const list = document.createElement('div');
   list.className = 'notes';
-  for (const id of siege.cards) {
-    const { name, good, bad } = cardOf(id);
+  for (const id of new Set(siege.cards)) {
+    const held = cardOf(id).ranks.slice(0, rankOf(siege.cards, id));
     const one = add(list, 'p', '');
-    add(one, 'b', name);
-    one.append(` ${good} `);
-    add(one, 'i', bad);
+    add(one, 'b', `${titleOf(id)} ${cardOf(id).deal ? '' : '★'.repeat(held.length)}`);
+    one.append(` ${held.map(({ text }) => text).join(' ')}`);
   }
   return list;
 }
@@ -422,7 +441,7 @@ function letter(): void {
   const lines = [...level.intro];
   if (carried) lines.push(`You left it ${percent(carried.clean)} clean, so it pays ${siege.corePay} every ${PAY_EVERY} seconds.`);
   lines.push('You can build while the game is paused. Closing the page in the middle of a level starts it over.');
-  if (siege.offers.length) lines.push(`Being tried out: ${siege.offers.length === 1 ? 'once' : `${siege.offers.length} times`} during this level, building management lets you choose one of three notices.`);
+  if (siege.offers.length) lines.push('Being tried out: after every flock but the last you choose one of three cards. Take the same one three times and it turns into something else.');
   if (phone && window.innerHeight > window.innerWidth) lines.push('Turn your phone sideways to see more.');
   if (note) lines.push(note);
   card(`${level.id}. ${level.name}`, lines, [
@@ -475,7 +494,7 @@ function finish(): void {
   card(`${clock()}. ${level.name} has been defended.`, lines, next ? [['Zoom out', () => zoomTo(next)], again] : [['Read the last letter', farewell], again]);
 }
 
-const inHindsight = (): string[] => (siege.cards.length ? [`In force: ${siege.cards.map((id) => cardOf(id).name).join(', ')}.`] : []);
+const inHindsight = (): string[] => (siege.cards.length ? [`In force: ${[...new Set(siege.cards)].map(titleOf).join(', ')}.`] : []);
 
 /** The end of the game, with the best score of every level. */
 function farewell(): void {
@@ -538,7 +557,7 @@ function describe(id: Tool): { title: string; about: string; rows: Row[]; tip: s
   const radius = Number(reachOf(siege, id).toFixed(1));
   const rows: Row[] = [['Price', String(price(siege, id))]];
   if (rise) rows.push(['Each further one', `+${rise}`]);
-  if (id === 'janitor') rows.push(['Wage', `${percent(JANITOR.wage * siege.mods.wage)} of your income`]);
+  if (id === 'janitor') rows.push(['Wage', `${percent(JANITOR.wage)} of your income`]);
   if (pay) rows.push(['Pays', `${pay} every ${PAY_EVERY} s`], ['At a table', `${pay * AT_TABLE} every ${PAY_EVERY} s`]);
   if (id === 'cafe') rows.push(['Each guest pays', `${CAFE.pay} every ${PAY_EVERY} s`], ['Opens after', `${CAFE.opens} s`]);
   if (id === 'cake') rows.push(['Guests pay', `+${percent(CAKE.pays - 1)}`], ['Crumbs', `${CAKE.crumbs} times as many`]);
@@ -559,12 +578,12 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
     return { title: siege.level.core, about: 'If this is overrun, the level is lost. It recovers by itself once it is left alone.', rows: [['Clean', percent(share)], ['Pays', `${siege.corePay} every ${PAY_EVERY} s`], ...(b.glows ? [['Glows', 'cannot recover'] as Row] : [])], tip: '' };
   }
   if (isNest(b)) {
-    return { title: 'A nest', about: 'Building management takes in the eggs and is not pleased.', rows: [['Clearing it', `costs ${scrubCost(b)}, takes ${scrubTime(siege, b)} s`]], tip: '' };
+    return { title: 'A nest', about: 'Building management takes in the eggs and is not pleased.', rows: [['Clearing it', `costs ${scrubCost(b)}, takes ${scrubTime(b)} s`]], tip: '' };
   }
   const rows: Row[] = [['Clean', b.overrun ? 'overrun' : percent(share)]];
   if (b.glows) rows.push(['Glows', 'gets dirtier by itself']);
   if (toScrub(siege, tile)) rows.push(['Scrubbing', siege.brush[0].tile === tile ? 'right now' : 'waiting for the brush']);
-  else if (share < 1) rows.push(['Scrubbing', `costs ${scrubCost(b)}, takes ${scrubTime(siege, b)} s`]);
+  else if (share < 1) rows.push(['Scrubbing', `costs ${scrubCost(b)}, takes ${scrubTime(b)} s`]);
   if (b.kind === 'chair') {
     rows.push(['Guest', b.seated ? 'seated' : inviting(b) ? 'on the way' : b.sulk > 0 ? 'left in anger' : 'refuses to sit here']);
     if (b.seated) rows.push(['Mood', `${feeling(b.joy)}, ${percent(b.joy)}`]);
@@ -580,7 +599,7 @@ function inspect(b: Building, tile: number): ReturnType<typeof describe> {
     if (b.seated && b.bother) rows.push(['Bothered by', b.bother]);
     rows.push(['Pays', `${payOf(siege, tile)} every ${PAY_EVERY} s`]);
   }
-  if (b.kind === 'bin' && !b.overrun) rows.push(['Full', percent(b.fill / BIN.holds)], ['Emptying', toScrub(siege, tile) ? 'on the list' : `free, takes ${scrubTime(siege, b)} s`]);
+  if (b.kind === 'bin' && !b.overrun) rows.push(['Full', percent(b.fill / BIN.holds)], ['Emptying', toScrub(siege, tile) ? 'on the list' : `free, takes ${scrubTime(b)} s`]);
   if (b.kind === 'cafe' && hasCake(siege, tile)) rows.push(['Cake', `pays +${percent(CAKE.pays - 1)}, ${CAKE.crumbs} times the crumbs`]);
   if (b.kind === 'lot') rows.push(['Cars', `${cars(siege, tile).length} of ${LOT.cars}`]);
   if (siege.cafes.includes(tile)) return { title: spec.name, about: `Was here before you. If all ${siege.cafes.length} of these are overrun at once, the level is lost.`, rows, tip: '' };
@@ -839,6 +858,10 @@ window.addEventListener('keydown', (event) => {
   const key = event.key.toUpperCase();
   if (siege.offer && '123'.includes(key)) {
     accept(Number(key) - 1);
+    return;
+  }
+  if (siege.offer && key === 'O') {
+    others();
     return;
   }
   if (key === 'R' && rotate(1)) return;

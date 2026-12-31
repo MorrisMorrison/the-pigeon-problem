@@ -81,6 +81,15 @@ export const HOP = 1.5;
 export const ANGRY = 2;
 /** The share of its dirt that a pigeon leaves on planters it only walks past. */
 export const BRUSHES = 0.1;
+/** What cards bring: the cloud of a cat (hits twice a second), the stare of an owl, pigeons that lost their way, wet ones, and guests who clap along. Times in seconds. */
+export const CLOUD = { lasts: 5, radius: 1.8, hit: 3 };
+export const STARE = { every: 2, most: 3, lasts: 1.2 };
+export const GIDDY = { lasts: 2, rests: 8 };
+export const WET = 3;
+export const PANIC_REACH = 1.3;
+export const OVATION = { reach: 5, radius: 1.6, hit: 5 };
+/** What a fat and a golden pigeon drop, times the number of the level. */
+export const DROPS = { fat: 4, golden: 40 };
 /** Half the width of the hose's jet, in tiles. */
 export const JET = 0.7;
 /** How far around itself a cat scares, and how fast it runs. */
@@ -112,7 +121,7 @@ export const PAY_EVERY = 5;
 /** What a perfectly clean earlier place adds to the pay of the core. */
 export const CLEAN_BONUS = 4;
 
-export type Breed = 'regular' | 'fat' | 'builder' | 'resident' | 'glowing' | 'gull';
+export type Breed = 'regular' | 'fat' | 'builder' | 'resident' | 'glowing' | 'gull' | 'golden';
 
 export interface Bird {
   /** How much it can take before it flies away. */
@@ -135,6 +144,8 @@ export const BIRDS: Record<Breed, Bird> = {
   /** Whatever it soils keeps glowing, and only disinfectant scares it. */
   glowing: regular,
   /** Flies over everything to a guest and takes their food. Without a guest in sight it behaves like a pigeon. */
+  /** Only comes with a card. */
+  golden: { nerve: 30, walk: 2.4, soil: 2 },
   gull: { nerve: 60, walk: 2.5, soil: 5 },
 };
 export const FLEE = 9;

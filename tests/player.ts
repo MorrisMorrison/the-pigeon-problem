@@ -1,9 +1,9 @@
 import { BIN, CAFE, LOT, SPECS, TPS, type Buildable, type Facing } from '../src/data';
 import { isWall, type Level } from '../src/levels';
 import { shaded } from '../src/moods';
-import type { CardId } from '../src/cards';
+import { nextRank, type CardId } from '../src/cards';
 import { createRng } from '../src/rng';
-import { ahead, clap, crumbs, disinfect, happyHour, income, limit, newSiege, nextFlock, place, price, scrub, scrubCost, seconds, standing, take, toScrub, step, type Siege } from '../src/sim';
+import { ahead, choose, clap, crumbs, disinfect, happyHour, income, limit, newSiege, nextFlock, place, price, scrub, scrubCost, seconds, standing, toScrub, step, type Siege } from '../src/sim';
 
 export interface Style {
   /** Share of all spending that goes into furniture. */
@@ -15,7 +15,7 @@ export interface Style {
   extras?: ('cake' | 'bin' | 'party' | 'nonstop')[];
   /** Tiles between the middle, where the guests are, and the closest defence. */
   apart?: number;
-  /** Plays with cards: a certain one from the first choice on, or whatever comes. */
+  /** Plays with cards: a certain one as often as possible, or whatever comes. */
   cards?: CardId | 'random' | 'none';
   /** Never scrubs anything, neither things nor the ground. */
   dirty?: boolean;
@@ -269,9 +269,13 @@ export function play(level: Level, seed: number, style: Style, until = level.end
   while (s.outcome === 'playing' && seconds(s) < until) {
     if (s.offer) {
       const [first] = s.offer;
-      s.offer = null;
-      if (style.cards === 'random') take(s, first);
-      else if (style.cards && style.cards !== 'none' && !s.cards.length) take(s, style.cards);
+      const wish = style.cards;
+      if (wish === 'none') s.offer = null;
+      else if (!wish || wish === 'random' || !nextRank(s.cards, wish)) choose(s, first);
+      else {
+        s.offer = [wish];
+        choose(s, wish);
+      }
     }
     if (s.tick % (TPS / 2) === 0) {
       if (style.claps) {

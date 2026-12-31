@@ -2,7 +2,7 @@ import type { Effect } from './sim';
 
 export type Sound =
   | 'coo' | 'flock' | 'clap' | 'water' | 'jet' | 'clean' | 'meow' | 'radio' | 'overrun' | 'snatch'
-  | 'party' | 'build' | 'scrub' | 'sell' | 'turn' | 'refuse' | 'won' | 'lost';
+  | 'party' | 'build' | 'scrub' | 'sell' | 'turn' | 'refuse' | 'won' | 'lost' | 'cloud' | 'loot';
 
 /** Which sound something that happened makes. Guests pay all the time, so that stays silent. */
 export function soundOf(effect: Effect): Sound | null {
@@ -17,7 +17,7 @@ export function soundOf(effect: Effect): Sound | null {
 }
 
 /** Seconds before the same sound may be heard again. Forty sprinklers would otherwise be one long hiss. */
-const GAP: Partial<Record<Sound, number>> = { water: 0.7, jet: 1.5, meow: 2.5, radio: 4, overrun: 0.6, coo: 1.2, clean: 1, snatch: 1, scrub: 0.12 };
+const GAP: Partial<Record<Sound, number>> = { clap: 0.1, cloud: 0.5, loot: 0.15, water: 0.7, jet: 1.5, meow: 2.5, radio: 4, overrun: 0.6, coo: 1.2, clean: 1, snatch: 1, scrub: 0.12 };
 
 /** How often a pigeon is heard, per second. */
 export const cooing = (pigeons: number): number => (pigeons === 0 ? 0 : Math.min(0.4, 0.06 + pigeons / 250));
@@ -95,6 +95,8 @@ export function make(ctx: BaseAudioContext, out: AudioNode, sound: Sound, t: num
     case 'clean':
       for (let k = 0; k < 4; k++) tone(ctx, out, t + k * 0.06, [600 + k * 160, 900 + k * 160], 0.07, 0.08);
       break;
+    case 'cloud': tone(ctx, out, t, [95 * vary, 120 * vary, 70 * vary, 55 * vary], 0.45, 0.13, 'sawtooth', 28); break;
+    case 'loot': [988, 1319].forEach((pitch, k) => tone(ctx, out, t + k * 0.07, [pitch, pitch], 0.18, 0.07, 'triangle')); break;
     case 'meow': tone(ctx, out, t, [520 * vary, 840 * vary, 760 * vary, 430 * vary], 0.4, 0.06, 'triangle'); break;
     case 'radio':
       rush(ctx, out, t, 1400, 0.5, 0.07, 3);

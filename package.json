@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run --dir tests"
   },
   "devDependencies": {
     "typescript": "^7.1.2",

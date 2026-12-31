@@ -35,7 +35,7 @@ export function sheltered(s: Siege, x0: number, y0: number, x1: number, y1: numb
 
 /** Something loud happened. Guests nearby hear it when they are asked next. */
 export function noise(s: Siege, x: number, y: number, loud: number): void {
-  if (loud > 0) s.noises.push({ x, y, loud: loud * s.mods.noise });
+  if (loud > 0) s.noises.push({ x, y, loud });
 }
 
 /** Lets every seated guest feel what goes on around them. Who has had enough leaves, and word gets around for a while. */

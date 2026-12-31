@@ -4,7 +4,7 @@ import { balcony } from './balcony';
 import { city } from './city';
 import { courtyard } from './courtyard';
 import { district } from './district';
-import { AHEAD, BIN, BOTHER, CAFE, HATCH, JET, SPECS, TPS, type Buildable, type Facing, type Kind, type Side } from './data';
+import { CLOUD, AHEAD, BIN, BOTHER, CAFE, HATCH, JET, SPECS, TPS, type Buildable, type Facing, type Kind, type Side } from './data';
 import { cars } from './guests';
 import { gate, isWall, type Level } from './levels';
 import { feeling, type Feeling } from './moods';
@@ -24,6 +24,7 @@ export type Name = keyof typeof ALL;
 const RESIDENT: Colours = { ...COLOURS, g: '#b98a68', d: '#7d4f3a', l: '#dcbd9c' };
 
 /** Glowing pigeons, and what they leave behind. */
+const GOLDEN: Colours = { ...COLOURS, g: '#ffd45e', d: '#c98a1c', l: '#fff3b0', w: '#ffe894' };
 const GLOWING: Colours = { ...COLOURS, g: '#8fe05a', d: '#4f9a3a', l: '#d8ffa8', w: '#c4ff7a' };
 const GLOW = '#a8ff5a';
 
@@ -473,7 +474,20 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     const beat = Math.floor((siege.tick + p.ox * 40) / (flies ? 2 : 4)) % 2 === 0;
     // While it soils something it bobs up and down.
     const name = flies ? (beat ? 'flyA' : 'flyB') : beat ? 'walkA' : 'walkB';
-    sprite(ctx, name, x, y + (p.soiling && beat ? 1 : 0) - (p.aloft ? 7 : 0), p.left, p.breed === 'fat' ? 2 : 1, p.breed === 'resident' ? RESIDENT : p.breed === 'glowing' ? GLOWING : COLOURS);
+    sprite(ctx, name, x, y + (p.soiling && beat ? 1 : 0) - (p.aloft ? 7 : 0), p.left, p.breed === 'fat' ? 2 : 1, p.breed === 'golden' ? GOLDEN : p.breed === 'resident' ? RESIDENT : p.breed === 'glowing' ? GLOWING : COLOURS);
+    if (!p.fleeing && (p.wet ?? 0) > siege.tick) {
+      ctx.fillStyle = '#8fd8ff';
+      ctx.fillRect(Math.round(x) - 4, Math.round(y) - 9 + (beat ? 0 : 1), 1, 2);
+      ctx.fillRect(Math.round(x) + 3, Math.round(y) - 7 - (beat ? 0 : 1), 1, 2);
+    }
+    if (!p.fleeing && (p.stiff ?? 0) > siege.tick) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(x), Math.round(y) - 15, 1, 3);
+      ctx.fillRect(Math.round(x), Math.round(y) - 11, 1, 1);
+    } else if (!p.fleeing && (p.giddy ?? 0) > siege.tick) {
+      ctx.fillStyle = ['#ffd45e', '#ff7a8a', '#8fc7ff'][Math.floor(siege.tick / 4) % 3];
+      for (const turn of [0, Math.PI]) ctx.fillRect(Math.round(x + Math.cos(siege.tick / 4 + turn) * 5), Math.round(y - 12 + Math.sin(siege.tick / 4 + turn) * 2), 2, 2);
+    }
     if (p.breed === 'builder' && !flies) {
       ctx.fillStyle = pal.b;
       ctx.fillRect(Math.round(x) + (p.left ? -7 : 2), Math.round(y) - 5, 5, 1);
@@ -513,8 +527,21 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     ctx.globalAlpha = i ? 0.5 : 1;
     sprite(ctx, 'scrub', x + (i ? 0 : (Math.floor(siege.tick / 3) % 3) - 1), y);
     ctx.globalAlpha = 1;
-    if (i === 0 && siege.buildings[tile]) bar(ctx, x, y + 1, siege.brushed / (scrubTime(siege, siege.buildings[tile]) * TPS), '#bfe8ff');
+    if (i === 0 && siege.buildings[tile]) bar(ctx, x, y + 1, siege.brushed / (scrubTime(siege.buildings[tile]) * TPS), '#bfe8ff');
   });
+
+  for (const cloud of siege.clouds) {
+    // Puffs that drift about and thin out towards the end.
+    const left = (cloud.until - siege.tick) / (CLOUD.lasts * TPS);
+    ctx.globalAlpha = 0.5 * Math.min(1, left * 3);
+    for (let k = 0; k < 30; k++) {
+      const [turn, far] = [speck(k * 5) * Math.PI * 2 + time * (k % 2 ? 0.5 : -0.4), Math.sqrt(speck(k * 9 + 2)) * CLOUD.radius * TILE * 0.85];
+      const size = 6 + Math.floor(speck(k * 3 + 1) * 7);
+      ctx.fillStyle = k % 3 ? '#a8c45a' : '#7f9a3c';
+      ctx.fillRect(Math.round(cloud.x * TILE + Math.cos(turn) * far - size / 2), Math.round(cloud.y * TILE + Math.sin(turn) * far - size / 2), size, size - 1);
+    }
+    ctx.globalAlpha = 1;
+  }
 
   for (const { effect, age } of effects) {
     if (effect.type === 'pay') {
@@ -525,6 +552,9 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     } else if (effect.type === 'wage') {
       ctx.globalAlpha = Math.min(1, Math.max(0, (1.2 - age) / 0.3));
       number(ctx, `-${effect.amount}`, Math.round(effect.x * TILE), Math.round(effect.y * TILE) - 10 - age * 8, '#ff9a86');
+    } else if (effect.type === 'loot') {
+      ctx.globalAlpha = Math.min(1, Math.max(0, (1.2 - age) / 0.3));
+      number(ctx, `+${effect.amount}`, Math.round(effect.x * TILE), Math.round(effect.y * TILE) - 10 - age * 12, '#ffd45e');
     } else if (effect.type === 'water' && age < 0.15) {
       line(ctx, (effect.tile % cols) * TILE + 8, Math.floor(effect.tile / cols) * TILE + 5, effect.x * TILE, effect.y * TILE, siege.buildings[effect.tile]?.treated ? GLOW : '#bfe8ff');
     } else if (effect.type === 'clean' && age < 0.5) {

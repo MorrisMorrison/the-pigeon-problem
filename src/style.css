@@ -88,12 +88,12 @@ button:focus-visible { outline: 2px solid #ffffff; outline-offset: 1px; }
 #card .proposals button, #card .proposals button:first-of-type { margin: 0; padding: 10px; display: grid; gap: 6px; align-content: start; text-align: left; background: #fffaf0; }
 #card .proposals button:hover, #card .proposals button:first-of-type:hover { background: #ffe9b8; }
 #card .proposals b { font-size: 15px; }
-#card .proposals span::before { display: inline-block; width: 1.2em; font-weight: bold; }
-#card .good { color: #1f6b43; }
-#card .good::before { content: '+'; }
-#card .bad { color: #a3331d; }
-#card .bad::before { content: '−'; }
-#card .notes i { color: #a3331d; font-style: normal; }
+#card .proposals small { color: #7a6a58; font-size: 11px; }
+#card .proposals .rare, #card .proposals .rare:first-of-type { background: #ffe08a; box-shadow: inset 0 0 0 2px #e0902c; }
+#card .proposals .rare:hover, #card .proposals .rare:first-of-type:hover { background: #ffd45e; }
+#card .proposals .deal, #card .proposals .deal:first-of-type { background: #f7dcd2; }
+#card .proposals .deal:hover, #card .proposals .deal:first-of-type:hover { background: #f2c6b6; }
+#card .proposals + button:first-of-type { background: none; }
 #card .notes p { margin-top: 8px; }
 @keyframes arrive { from { opacity: 0; } }
 #card .score { display: flex; justify-content: space-between; align-items: baseline; }

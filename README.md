@@ -16,7 +16,7 @@ In the browser: https://morrismorrison.github.io/the-pigeon-problem/
 
 On phones the picture and the buttons share one screen: slide a finger to aim, let go to build, zoom with two fingers. Sideways shows more.
 
-The branch `playground` is published at https://morrismorrison.github.io/the-pigeon-problem/playground/ with its own saved progress. It is for ideas that may never make it into the game. Right now: after every flock, a choice between three random notices (`src/cards.ts`), each with a good and a bad side, in force until the end of the level. To build it that way from another branch, set `PLAYGROUND=yes`.
+The branch `playground` is published at https://morrismorrison.github.io/the-pigeon-problem/playground/ with its own saved progress. It is for ideas that may never make it into the game. Right now: after every flock, a choice between three random cards (`src/cards.ts`) that upgrade defences or change the pigeons until the end of the level. To build it that way from another branch, set `PLAYGROUND=yes`.
 
 This is an early prototype. To build it yourself:
 
