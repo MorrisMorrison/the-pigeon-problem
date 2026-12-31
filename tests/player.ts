@@ -17,6 +17,10 @@ export interface Style {
   apart?: number;
   /** Plays with cards: a certain one from the first choice on, or whatever comes. */
   cards?: CardId | 'random' | 'none';
+  /** Never scrubs anything, neither things nor the ground. */
+  dirty?: boolean;
+  /** Closes the middle off with a ring of planters. */
+  closed?: boolean;
 }
 
 export interface Person {
@@ -162,6 +166,11 @@ class Ground {
     });
     if (worst >= 0) scrub(this.s, worst);
   }
+  /** The next tile that needs a planter. */
+  hedge(): number | undefined {
+    const { cols, centre } = this.s.level;
+    return this.s.buildings.map((_, t) => t).find((t) => this.free(t) && Math.max(Math.abs((t % cols) - centre[0]), Math.abs(Math.floor(t / cols) - centre[1])) === 3);
+  }
   /** The closest free tile that is at least this far from the middle. */
   nearest(apart: number): number | undefined {
     return this.s.buildings.map((_, t) => t).filter((t) => this.free(t) && this.far(t) >= apart).sort((a, b) => this.far(a) - this.far(b))[0];
@@ -255,6 +264,7 @@ export function play(level: Level, seed: number, style: Style, until = level.end
   const defences = (['sprinkler', 'sprinkler', 'strips', 'owl', 'cat', 'radio', 'kite'] as Buildable[]).filter((k) => level.items.includes(k));
   let spentNice = 0;
   let spentAll = 0;
+  let spentPlanters = 0;
   let wish = 0;
   while (s.outcome === 'playing' && seconds(s) < until) {
     if (s.offer) {
@@ -273,9 +283,15 @@ export function play(level: Level, seed: number, style: Style, until = level.end
       const dirty = s.buildings.findIndex(
         (b, i) => b && i !== s.core && !toScrub(s, i) && b.kind !== 'planter' && b.hp < SPECS[b.kind].hp * 0.35 && s.money >= scrubCost(b),
       );
-      if (dirty >= 0) scrub(s, dirty);
+      if (style.dirty) {
+        // Lets everything rot.
+      } else if (dirty >= 0) scrub(s, dirty);
       else if (ground.glowing() >= 0) scrub(s, ground.glowing());
-      if (style.claps && style.builds !== false && s.tick % (2 * TPS) === 0) ground.wipe();
+      if (style.closed && spentPlanters < 0.3 * (spentAll + 200)) {
+        const spot = ground.hedge();
+        if (spot !== undefined) spentPlanters += buy(s, 'planter', spot);
+      }
+      if (!style.dirty && style.claps && style.builds !== false && s.tick % (2 * TPS) === 0) ground.wipe();
       if (style.extras) ground.extras(style.extras);
       const sprinkler = ground.upgrade(3);
       if (sprinkler !== undefined && style.builds !== false) disinfect(s, sprinkler);

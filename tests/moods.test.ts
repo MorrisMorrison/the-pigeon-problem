@@ -26,12 +26,12 @@ const pigeon = (s: Siege, x: number, y: number): void => {
 };
 
 describe('moods', () => {
-  it('rise in peace, and happy guests pay half as much again', () => {
+  it('rise in peace, and happy guests pay more', () => {
     const { s, chair } = visit();
     expect(payOf(s, chair)).toBe(4);
     run(s, 10);
     expect(feeling(s.buildings[chair]!.joy)).toBe('happy');
-    expect(payOf(s, chair)).toBe(6);
+    expect(payOf(s, chair)).toBe(5);
   });
 
   it('sink with pigeons around, and annoyed guests pay half', () => {

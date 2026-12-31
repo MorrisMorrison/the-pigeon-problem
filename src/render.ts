@@ -1,3 +1,4 @@
+import { ways } from './paths';
 import { COLOURS, LOCAL, OUTFITS, type Colours } from './art';
 import { balcony } from './balcony';
 import { city } from './city';
@@ -461,12 +462,18 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
       continue;
     }
     // Over the street they fly. On the floor they walk, because that is ruder.
-    const flies = p.fleeing || p.y > rows || p.y < 0 || p.x < 0 || p.x > cols;
+    const flies = p.fleeing || p.aloft || p.y > rows || p.y < 0 || p.x < 0 || p.x > cols;
+    if (p.aloft) {
+      ctx.globalAlpha = 0.25;
+      ctx.fillStyle = '#1c1730';
+      ctx.fillRect(Math.round(x) - 3, Math.round(y) + 1, 6, 2);
+      ctx.globalAlpha = 1;
+    }
     if (p.breed === 'glowing') zone(ctx, p.x, p.y, 0.45, GLOW, 0.25);
     const beat = Math.floor((siege.tick + p.ox * 40) / (flies ? 2 : 4)) % 2 === 0;
     // While it soils something it bobs up and down.
     const name = flies ? (beat ? 'flyA' : 'flyB') : beat ? 'walkA' : 'walkB';
-    sprite(ctx, name, x, y + (p.soiling && beat ? 1 : 0), p.left, p.breed === 'fat' ? 2 : 1, p.breed === 'resident' ? RESIDENT : p.breed === 'glowing' ? GLOWING : COLOURS);
+    sprite(ctx, name, x, y + (p.soiling && beat ? 1 : 0) - (p.aloft ? 7 : 0), p.left, p.breed === 'fat' ? 2 : 1, p.breed === 'resident' ? RESIDENT : p.breed === 'glowing' ? GLOWING : COLOURS);
     if (p.breed === 'builder' && !flies) {
       ctx.fillStyle = pal.b;
       ctx.fillRect(Math.round(x) + (p.left ? -7 : 2), Math.round(y) - 5, 5, 1);
@@ -545,6 +552,7 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
 
   if (warning) for (const side of warning.sides) arrows(ctx, siege.level, side, Math.min(1, warning.age / 2), time);
 
+  if (tool === 'planter') footpaths(ctx, siege, hover?.tile ?? -1, time);
   if (!hover) return;
   const x = hover.tile % cols;
   const y = Math.floor(hover.tile / cols);
@@ -573,4 +581,24 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
   ctx.lineWidth = 1;
   ctx.strokeStyle = '#ffffff';
   ctx.strokeRect(x * TILE + 0.5, y * TILE + 0.5, TILE - 1, TILE - 1);
+}
+
+let known = { key: '', plan: { ways: [] as number[][], closed: [] as number[] } };
+
+/** The ways pigeons would walk to the core if a planter stood on this tile as well, and what they could only fly to. */
+function footpaths(ctx: CanvasRenderingContext2D, siege: Siege, tile: number, time: number): void {
+  const { cols } = siege.level;
+  const key = `${siege.level.id} ${tile} ${siege.buildings.map((b) => (b ? b.kind[0] + b.kind[1] + Number(b.overrun) : '')).join()}`;
+  if (key !== known.key) known = { key, plan: ways(siege, tile) };
+  const { ways: found, closed } = known.plan;
+  ctx.fillStyle = '#ffe08a';
+  for (const way of found) way.forEach((t, i) => {
+    // The dots wander towards the core.
+    ctx.globalAlpha = (i - Math.floor(time * 6)) % 4 === 0 ? 1 : 0.45;
+    ctx.fillRect((t % cols) * TILE + 7, Math.floor(t / cols) * TILE + 7, 3, 3);
+  });
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#ff5a3c';
+  for (const t of closed) ctx.strokeRect((t % cols) * TILE + 0.5, Math.floor(t / cols) * TILE + 0.5, TILE - 1, TILE - 1);
 }

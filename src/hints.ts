@@ -1,8 +1,9 @@
 import { feeling } from './moods';
-import { isFull, nextFlock, seconds, type Siege } from './sim';
+import { closedOff, isFull, nextFlock, seconds, type Siege } from './sim';
 
 /** One line of help at the moment it matters, mostly in the first level. */
 export function hint(s: Siege): string {
+  if (closedOff(s).length && s.buildings.some((b) => b?.kind === 'planter')) return 'Planters leave no way in, so pigeons fly over them, out of reach, and land angry. Open a gap.';
   const annoyed = s.buildings.some((b) => b?.seated && feeling(b.joy) === 'annoyed');
   if (s.level.id === 2 && annoyed) return 'A guest is annoyed and pays half. Planters keep pigeons and noise out of sight.';
   const count = (...kinds: string[]): number => s.buildings.filter((b) => b && kinds.includes(b.kind)).length;
