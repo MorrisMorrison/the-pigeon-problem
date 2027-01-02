@@ -4,7 +4,7 @@ import { strength } from './strength';
 import { cardOf, nextRank, rankOf, type CardId } from './cards';
 import { Fingers } from './fingers';
 import { hint } from './hints';
-import { LEVELS, type Level } from './levels';
+import { keyIn, LEVELS, type Level } from './levels';
 import { apart, finished, load, openLevels, record, save, tally, type Progress, type Store } from './progress';
 import { cars, inviting } from './guests';
 import { Menu } from './menu';
@@ -187,10 +187,10 @@ function thumbs(): void {
   }));
 }
 
-/** Rebuilds the buttons. Only called when a choice changes, so that no click gets lost. */
 /** Digits in the order of the items. Some have a letter, because ten digits are not enough in the city. */
-const keyOf = (id: Buildable): string => ({ parasol: 'P', janitor: 'J', cake: 'K', bin: 'B' } as Partial<Record<Buildable, string>>)[id] ?? '1234567890'[siege.level.items.indexOf(id)];
+const keyOf = (id: Buildable): string => keyIn(siege.level, id);
 
+/** Rebuilds the buttons. Only called when a choice changes, so that no click gets lost. */
 function controls(): void {
   peek = null;
   const { items } = siege.level;
@@ -530,10 +530,10 @@ function clock(): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }
 
-/** Marks every flock of the level on the line of the day. */
 /** Where on the line the last flock is. */
 const FINALE = 0.88;
 
+/** Marks every flock of the level on the line of the day. */
 function timeline(): void {
   const { level: { end }, flocks } = siege;
   find('line').querySelectorAll('span').forEach((el) => el.remove());
@@ -1075,7 +1075,6 @@ function coin(): HTMLCanvasElement {
 }
 
 function leave(elapsed: number): void {
-  siege.tick++;
   for (const p of siege.pigeons) {
     p.fleeing = true;
     p.x += (p.left ? -4 : 4) * elapsed;

@@ -340,3 +340,8 @@ export function gate(level: Level, side: Side): number[] {
   const length = side === 'north' || side === 'south' ? level.cols : level.rows;
   return Array.from({ length }, (_, i) => i).filter((i) => !isWall(level, EDGE[side](level, i)));
 }
+
+/** Ten digits are not enough in the city, so some items have a letter. */
+const LETTERS: Partial<Record<Buildable, string>> = { parasol: 'P', janitor: 'J', cake: 'K', bin: 'B' };
+/** The key that picks an item in this level. */
+export const keyIn = (level: Level, id: Buildable): string => LETTERS[id] ?? '1234567890'[level.items.indexOf(id)];

@@ -11,19 +11,3 @@ export function createRng(seed: number): Rng {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
-export function nextSeed(seed: number): number {
-  return Math.floor(createRng(seed)() * 4294967296);
-}
-
-/** Index picked at random in proportion to its weight, or -1 if every weight is 0. */
-export function pickWeighted(rng: Rng, weights: number[]): number {
-  const total = weights.reduce((sum, w) => sum + w, 0);
-  if (total <= 0) return -1;
-  let roll = rng() * total;
-  for (let i = 0; i < weights.length; i++) {
-    roll -= weights[i];
-    if (weights[i] > 0 && roll < 0) return i;
-  }
-  return weights.findLastIndex((w) => w > 0);
-}

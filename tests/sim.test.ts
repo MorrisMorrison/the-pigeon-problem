@@ -3,7 +3,7 @@ import { BIN, BIRDS, CAFE, CAKE, PARTY, DISINFECTANT, DROPPINGS, LOT, PAY_EVERY,
 import { isWall, LEVELS } from '../src/levels';
 import { cars } from '../src/guests';
 import { flowField } from '../src/paths';
-import { closedOff, clap, cleanliness, disinfect, happyHour, income, isHatched, isNest, lostCafes, newSiege as start, nextFlock, crumbs, payOf, place, price, remaining, scrub, scrubCost, scrubTime, sell, step, turn, type Siege } from '../src/sim';
+import { closedOff, clap, cleanliness, disinfect, happyHour, income, isHatched, isNest, lostCafes, newSiege as start, nextFlock, crumbs, payOf, place, price, remaining, scrub, scrubCost, scrubTime, sell, step, sweepUp, turn, type Siege } from '../src/sim';
 
 const [BALCONY, ROOF, COURTYARD, DISTRICT] = LEVELS;
 const COLS = ROOF.cols;
@@ -306,6 +306,16 @@ describe('siege', () => {
     s.money = 1000;
     place(s, 'planter', CENTRE - 2);
     expect(flowField(s)[CENTRE - 3]).not.toBe(CENTRE - 2);
+  });
+
+  it('keeps everything about a scrubbed item but the dirt', () => {
+    const s = newSiege(1);
+    place(s, 'chair', 20);
+    const dirty = { hp: 1, glows: true, twigs: 1, nestAge: 5, fill: 2 };
+    const b = Object.assign(s.buildings[20]!, dirty, { seated: true, joy: 0.7, timer: 33, treated: true, cleaned: 9 });
+    const before = { ...b };
+    sweepUp(s, 20);
+    expect(s.buildings[20]).toEqual({ ...before, hp: SPECS.chair.hp, glows: false, twigs: 0, nestAge: 0, fill: 0 });
   });
 
   it('turns overrun furniture into a roost until it is scrubbed', () => {

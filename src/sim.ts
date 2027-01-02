@@ -135,11 +135,11 @@ export interface Siege {
   /** Things the janitor cleaned, and what he got for it. */
   swept: number;
   wages: number;
-  /** Moods of all paying guests added up, and how often one paid. */
   /** What people say about the place, from 0 to 1. */
   fame: number;
   /** Steps since the last guest was on their way. */
   waited: number;
+  /** Moods of all paying guests added up, and how often one paid. */
   joys: number;
   visits: number;
   /** What was loud since guests were asked last. */
@@ -443,10 +443,12 @@ export function wipe(s: Siege, tile: number): boolean {
   return any;
 }
 
-/** Makes something as good as new. Whoever sits, naps or works there stays. */
+/** Makes something as good as new. Whoever sits, naps or works there stays, and everything else about it does, too. */
 export function sweepUp(s: Siege, tile: number): void {
   const b = s.buildings[tile]!;
-  s.buildings[tile] = { ...build(b.kind, b.facing), treated: b.treated, seated: b.seated, guests: b.guests, opens: b.opens, joy: b.joy, bother: b.bother, sulk: b.sulk, janitor: b.janitor };
+  // Until now the timer counted towards the next pigeon.
+  if (b.overrun) b.timer = 0;
+  Object.assign(b, { hp: SPECS[b.kind].hp, overrun: false, twigs: 0, nestAge: 0, glows: false, fill: 0 });
   s.flow = null;
 }
 
@@ -893,7 +895,11 @@ function clean(s: Siege, b: Building, tile: number): void {
   const [closest] = s.buildings
     .flatMap((x, t) => (x?.glows && !x.overrun && far(t) <= reachOf(s, 'sprinkler') ? [t] : []))
     .sort((p, q) => far(p) - far(q));
-  if (closest === undefined) return;
+  if (closest === undefined) {
+    // Searching the whole map in every step would be slow.
+    b.cleaned -= TPS / 4;
+    return;
+  }
   b.cleaned = 0;
   s.buildings[closest]!.glows = false;
   s.effects.push({ type: 'clean', from: tile, tile: closest });

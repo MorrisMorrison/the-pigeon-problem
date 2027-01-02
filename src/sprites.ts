@@ -116,9 +116,3 @@ export const DAY: Palette = {
   b: '#80523a', n: '#c99259', s: '#a9bccf',
   wall: '#e9cfa6', wallLine: '#dcbd8e', floorA: '#b9876a', floorB: '#ab7a5f', pane: '#9fd4ee', frame: '#ffffff',
 };
-
-export const DUSK: Palette = {
-  k: '#160f2b', g: '#b4b3dc', d: '#7f7ab0', l: '#dcd8f5', t: '#4fc0b5', o: '#f0914f', w: '#e6e0fa', r: '#ffcf4a',
-  b: '#6d4560', n: '#a8708a', s: '#8088b8',
-  wall: '#4a3a70', wallLine: '#403163', floorA: '#352a58', floorB: '#2d234d', pane: '#ffc75a', frame: '#241a42',
-};

@@ -1,10 +1,18 @@
 import { expect, it } from 'vitest';
-import { gate, isWall, LEVELS } from '../src/levels';
+import { gate, isWall, keyIn, LEVELS } from '../src/levels';
 import { flowField } from '../src/paths';
 import { newSiege } from '../src/sim';
 
 it('numbers the levels 1, 2, ... in order', () => {
   expect(LEVELS.map((l) => l.id)).toEqual(LEVELS.map((_, i) => i + 1));
+});
+
+it.each(LEVELS)('$name has a key of its own for every item', (level) => {
+  const keys = level.items.map((id) => keyIn(level, id));
+  for (const key of keys) expect(key).toMatch(/^[0-9A-Z]$/);
+  expect(new Set(keys).size).toBe(keys.length);
+  // These already do something else.
+  for (const key of 'CHSXDRFMVO') expect(keys).not.toContain(key);
 });
 
 it.each(LEVELS)('$name makes sense', (level) => {

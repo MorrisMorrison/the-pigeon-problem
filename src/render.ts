@@ -439,9 +439,11 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     if (b?.seated) face(ctx, (i % cols) * TILE + TILE / 2, Math.floor(i / cols) * TILE + TILE - 1, b.joy);
   });
 
+  // After a win the clock stands still, but wings and legs do not.
+  const beats = siege.outcome === 'playing' ? siege.tick : Math.floor(time * TPS);
   for (const g of siege.guests) {
     if (g.mood === 'seated') continue;
-    const beat = Math.floor((siege.tick + g.look * 3) / (g.mood === 'leaving' ? 2 : 4)) % 2 === 0;
+    const beat = Math.floor((beats + g.look * 3) / (g.mood === 'leaving' ? 2 : 4)) % 2 === 0;
     sprite(ctx, beat ? 'guestA' : 'guestB', g.x * TILE, g.y * TILE + 6, g.left, 1, OUTFITS[g.look % OUTFITS.length]);
   }
 
@@ -453,7 +455,7 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
       ctx.fillStyle = '#1c1730';
       ctx.fillRect(Math.round(x) - 4, Math.round(y) + 1, 8, 2);
       ctx.globalAlpha = 1;
-      const up = Math.floor((siege.tick + p.ox * 40) / 5) % 2 === 0;
+      const up = Math.floor((beats + p.ox * 40) / 5) % 2 === 0;
       sprite(ctx, up ? 'gullA' : 'gullB', x, y - 6, p.left);
       if (p.loot) {
         ctx.fillStyle = pal.k;
@@ -472,7 +474,7 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
       ctx.globalAlpha = 1;
     }
     if (p.breed === 'glowing') zone(ctx, p.x, p.y, 0.45, GLOW, 0.25);
-    const beat = Math.floor((siege.tick + p.ox * 40) / (flies ? 2 : 4)) % 2 === 0;
+    const beat = Math.floor((beats + p.ox * 40) / (flies ? 2 : 4)) % 2 === 0;
     // While it soils something it bobs up and down.
     const name = flies ? (beat ? 'flyA' : 'flyB') : beat ? 'walkA' : 'walkB';
     sprite(ctx, name, x, y + (p.soiling && beat ? 1 : 0) - (p.aloft ? 7 : 0), p.left, p.breed === 'fat' ? 2 : 1, p.breed === 'golden' ? GOLDEN : p.breed === 'resident' ? RESIDENT : p.breed === 'glowing' ? GLOWING : COLOURS);

@@ -25,7 +25,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npm test
+      # Started by the playground, this commit had all its tests when it was pushed. The quick ones are repeated.
+      - run: npm run ${{ github.event_name == 'workflow_dispatch' && 'test:quick' || 'test' }}
       - run: npm run build
       # A broken playground must not keep the game from being published.
       - id: playground
@@ -36,10 +37,13 @@ jobs:
           ref: playground
           path: playground
           fetch-depth: 0
-      - if: github.ref == 'refs/heads/main' && steps.playground.outcome == 'success'
+      - id: inside
+        if: github.ref == 'refs/heads/main' && steps.playground.outcome == 'success'
         continue-on-error: true
         working-directory: playground
         run: npm ci && npm run build && cp -r dist ../dist/playground
+      - if: github.ref == 'refs/heads/main' && steps.inside.outcome != 'success'
+        run: echo "::warning::The playground could not be built, so /playground is missing from this version of the site."
       - if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5
         with:
