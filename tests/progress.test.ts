@@ -37,8 +37,7 @@ it('survives saving and loading', () => {
 });
 
 it('still reads saves from before chairs could be turned', () => {
-  expect(parse('{"version":1,"best":{"1":{"clean":1,"place":[[3,"chair",1]]}}}')).not.toBeNull();
-  expect(parse('{"version":1,"best":{"1":{"clean":1,"place":[[3,"chair",1,7]]}}}')).toBeNull();
+  expect(parse('{"version":1,"best":{"1":{"clean":1,"place":[[3,"chair",1]]}}}')?.progress[1].place).toHaveLength(1);
 });
 
 it('opens a level only after the one before it was won', () => {
@@ -62,11 +61,6 @@ it('sets damaged data aside and starts over', () => {
 
 it.each([
   'null', '[]', '{"version":2,"best":{}}', '{"version":1}',
-  '{"version":1,"best":{"9":{"clean":1,"place":[]}}}',
-  '{"version":1,"best":{"1":{"clean":2,"place":[]}}}',
-  '{"version":1,"best":{"1":{"clean":1,"place":[[999,"chair",1]]}}}',
-  '{"version":1,"best":{"1":{"clean":1,"place":[[1,"toString",1]]}}}',
-  '{"version":1,"best":{"1":null}}',
 ])('does not accept %s', (text) => {
   expect(parse(text)).toBeNull();
 });
@@ -91,10 +85,10 @@ it('keeps the highest score even if the place was cleaner another time', () => {
 });
 
 it('adds a score to a save from before there were scores, and refuses a broken one', () => {
-  const old = parse('{"version":1,"best":{"1":{"clean":1,"place":[]}}}')!;
+  const old = parse('{"version":1,"best":{"1":{"clean":1,"place":[]}}}')!.progress;
   expect(old[1].score).toBeUndefined();
   expect(record(old, won(0.5))[1].score).toBeGreaterThan(0);
-  expect(parse('{"version":1,"best":{"1":{"clean":1,"place":[],"score":"many"}}}')).toBeNull();
+  expect(parse('{"version":1,"best":{"1":{"clean":1,"place":[],"score":"many"}}}')).toEqual({ progress: {}, lost: 1 });
 });
 
 it('adds up the best scores for the last letter', () => {
@@ -104,4 +98,22 @@ it('adds up the best scores for the last letter', () => {
   expect(tally(progress).levels[1]).toEqual({ name: LEVELS[1].name, score: undefined });
   expect(finished(progress)).toBe(false);
   expect(finished(Object.fromEntries(LEVELS.map((l) => [l.id, { clean: 1, place }])))).toBe(true);
+});
+
+it('keeps a win even if items in its picture are unknown', () => {
+  for (const item of ['[999,"chair",1]', '[1,"toString",1]', '[1,"fountain",1]', '[3,"chair",1,7]', 'null']) {
+    const text = `{"version":1,"best":{"1":{"clean":0.5,"score":7,"place":[[3,"chair",1],${item}]},"2":{"clean":1,"place":[]}}}`;
+    expect(parse(text), item).toEqual({ progress: { 1: { clean: 0.5, score: 7, place: [[3, 'chair', 1]] }, 2: { clean: 1, place: [] } }, lost: 0 });
+  }
+});
+
+it('loses only the levels that cannot be read, and sets the whole save aside once', () => {
+  const text = '{"version":1,"best":{"1":{"clean":1,"place":[]},"2":{"clean":2,"place":[]},"3":null,"9":{"clean":1,"place":[]}}}';
+  const store = memory({ [KEY]: text });
+  const { progress, note } = load(store);
+  expect(Object.keys(progress)).toEqual(['1']);
+  expect(note).toMatch(/everything else/);
+  store.data[KEY] = 'worse';
+  load(store);
+  expect(store.data[BROKEN_KEY]).toBe(text);
 });

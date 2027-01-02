@@ -28,25 +28,22 @@ export const BROKEN_KEY = 'the-pigeon-problem.broken';
 
 const isShare = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 1;
 
-function isBest(value: unknown, level: Level): value is Best {
+const isItem = (item: unknown, level: Level): item is Item =>
+  Array.isArray(item) &&
+  Number.isInteger(item[0]) && item[0] >= 0 && item[0] < level.cols * level.rows &&
+  typeof item[1] === 'string' && Object.hasOwn(SPECS, item[1]) &&
+  isShare(item[2]) &&
+  (item[3] === undefined || [0, 1, 2, 3].includes(item[3]));
+
+/** A win stays a win, even if its picture shows items that no longer exist. Those are left out. */
+function readBest(value: unknown, level: Level): Best | null {
   const { clean, place, score } = (value ?? {}) as Partial<Best>;
-  return (
-    isShare(clean) &&
-    (score === undefined || (Number.isInteger(score) && score >= 0)) &&
-    Array.isArray(place) &&
-    place.every(
-      (item) =>
-        Array.isArray(item) &&
-        Number.isInteger(item[0]) && item[0] >= 0 && item[0] < level.cols * level.rows &&
-        typeof item[1] === 'string' && Object.hasOwn(SPECS, item[1]) &&
-        isShare(item[2]) &&
-        (item[3] === undefined || [0, 1, 2, 3].includes(item[3])),
-    )
-  );
+  if (!isShare(clean) || (score !== undefined && !(Number.isInteger(score) && score >= 0))) return null;
+  return { clean, place: Array.isArray(place) ? place.filter((item) => isItem(item, level)) : [], ...(score === undefined ? {} : { score }) };
 }
 
-/** Null if the text is not a complete, valid save. */
-export function parse(text: string): Progress | null {
+/** Null if the text is not a save at all. Levels that cannot be read are left out and counted. */
+export function parse(text: string): { progress: Progress; lost: number } | null {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -56,24 +53,27 @@ export function parse(text: string): Progress | null {
   const { version, best } = (data ?? {}) as { version?: unknown; best?: unknown };
   if (version !== 1 || typeof best !== 'object' || best === null) return null;
   const progress: Progress = {};
+  let lost = 0;
   for (const [id, value] of Object.entries(best)) {
     const level = LEVELS.find((l) => String(l.id) === id);
-    if (!level || !isBest(value, level)) return null;
-    progress[level.id] = value;
+    const read = level && readBest(value, level);
+    if (read) progress[level.id] = read;
+    else lost++;
   }
-  return progress;
+  return { progress, lost };
 }
 
-/** Damaged data is set aside, never thrown away. */
+/** Damaged data is set aside, never thrown away. What was set aside first stays. */
 export function load(store: Store | null): { progress: Progress; note: string } {
   const refused = 'This browser does not store anything here, so progress is lost when you close the page.';
   if (!store) return { progress: {}, note: refused };
   try {
     const text = store.getItem(KEY);
     if (text === null) return { progress: {}, note: '' };
-    const progress = parse(text);
-    if (progress) return { progress, note: '' };
-    store.setItem(BROKEN_KEY, text);
+    const found = parse(text);
+    if (found && !found.lost) return { progress: found.progress, note: '' };
+    if (store.getItem(BROKEN_KEY) === null) store.setItem(BROKEN_KEY, text);
+    if (found) return { progress: found.progress, note: 'Part of your saved progress could not be read. It was set aside, and everything else is still here.' };
     return { progress: {}, note: 'Your saved progress could not be read. It was set aside, and the game starts from the beginning.' };
   } catch {
     return { progress: {}, note: refused };
