@@ -1,11 +1,12 @@
 import { createRng, type Rng } from './rng';
-import { combine, draw, GROWTH, nextRank, offers, PLAIN, REROLLS, RUSH, type CardId, type Mods } from './cards';
+import { combine, draw, GROWTH, nextRank, offers, REROLLS, RUSH, type CardId, type Mods } from './cards';
 import * as D from './data';
 import { AHEAD, BIRDS, SPECS, TPS, type Breed, type Buildable, type Facing, type Kind, type Side } from './data';
 import { moveGuests, type Guest } from './guests';
 import { newJanitor, toil, type Janitor, type Occasion } from './janitor';
 import { feel, generosity, noise, recommend, shaded, type Bother } from './moods';
 import { EDGE, gate, isWall, type Level } from './levels';
+import { reachOf, strength, type Strength } from './strength';
 import { flowField, isPrey, reached, sealed } from './paths';
 
 export interface Building {
@@ -205,7 +206,7 @@ export function newSiege(level: Level, seed: number, cleanliness = 0, cards = fa
     return { at, size, sides: chosen };
   });
   return {
-    cards: [], mods: { ...PLAIN }, offer: null, offers: cards ? offers(level) : [], deck: createRng(seed + 77777), rerolls: REROLLS, again: 0, double: -1, clouds: [],
+    cards: [], mods: combine([]), offer: null, offers: cards ? offers(level) : [], deck: createRng(seed + 77777), rerolls: REROLLS, again: 0, double: -1, clouds: [],
     level, core, cafes, corePay: SPECS.core.pay + Math.round(D.CLEAN_BONUS * cleanliness),
     tick: 0, money: level.startMoney, buildings, pigeons: [], guests: [], guestCount: 0, outcome: 'playing', clapReady: 0, partyUntil: 0, partyReady: 0, sore: 0, scared: 0, claps: 0,
     earned: 0, served: 0, overruns: 0, scrubs: 0, brush: [], brushed: 0, swept: 0, wages: 0, fame: D.FAME.start, waited: D.FAME.waits[1] * TPS, joys: 0, visits: 0, noises: [],
@@ -253,10 +254,6 @@ export function reroll(s: Siege): boolean {
   return true;
 }
 
-/** How far something reaches, in tiles. */
-export const reachOf = (s: Siege, kind: Kind): number => SPECS[kind].radius + (kind === 'owl' ? s.mods.owlReach : 0);
-/** Nerve it takes per hit. */
-export const hitOf = (s: Siege, kind: Kind): number => SPECS[kind].hit * (kind === 'owl' ? s.mods.owlHit : 1) * s.mods.scare;
 export const clapRadius = (s: Siege): number => D.CLAP_RADIUS + s.mods.clapReach;
 
 /** The tile in front of something, or -1 at the edge. */
@@ -280,7 +277,7 @@ export const towardsTable = (s: Siege, tile: number): Facing | undefined => FACI
 function within(s: Siege, tile: number, kind: 'cake' | 'bin', suits: (b: Building) => boolean = () => true): number {
   const { cols } = s.level;
   let best = -1;
-  let range = SPECS[kind].radius;
+  let range = reachOf(s, kind);
   s.buildings.forEach((b, t) => {
     if (b?.kind !== kind || b.overrun || !suits(b)) return;
     const far = Math.hypot((t % cols) - (tile % cols), Math.floor(t / cols) - Math.floor(tile / cols));
@@ -713,7 +710,8 @@ function movePigeon(s: Siege, p: Pigeon, flow: Flow, strips: [x: number, y: numb
   const c = Math.floor(p.x);
   const r = Math.floor(p.y);
   const outside = c < 0 || c >= cols || r < 0 || r >= rows;
-  const near = strips.some(([x, y]) => Math.hypot(p.x - x, p.y - y) <= SPECS.strips.radius);
+  const reach = reachOf(s, 'strips');
+  const near = strips.some(([x, y]) => Math.hypot(p.x - x, p.y - y) <= reach);
   const speed = walk * (isWet(s, p) ? 1 - s.mods.wetSlow : 1) * (1 + splats(s, p) * D.DROPPINGS.faster) * (near ? D.SLOW * s.mods.strips : 1);
   if (outside) {
     moveTo(p, Math.min(cols - 0.5, Math.max(0.5, p.x)), Math.min(rows - 0.5, Math.max(0.5, p.y)), speed);
@@ -763,8 +761,6 @@ function movePigeon(s: Siege, p: Pigeon, flow: Flow, strips: [x: number, y: numb
 }
 
 function work(s: Siege, b: Building, tile: number): void {
-  const spec = SPECS[b.kind];
-  const radius = reachOf(s, b.kind);
   const x = (tile % s.level.cols) + 0.5;
   const y = Math.floor(tile / s.level.cols) + 0.5;
   b.timer++;
@@ -774,86 +770,100 @@ function work(s: Siege, b: Building, tile: number): void {
     toil(s, tile, b.janitor);
   }
   if (b.overrun) {
-    // Once the last flock is here, nobody calls for more.
-    if (finale(s)) return;
-    if (isRoost(b) && b.timer >= D.ROOST_EVERY * TPS) {
-      b.timer = 0;
-      addPigeon(s, x, y, 'regular');
-    }
-    if (!isNest(b)) return;
-    b.nestAge++;
-    if (isHatched(b) && (b.nestAge - D.HATCH * TPS) % (D.RESIDENT_EVERY * TPS) === 0) addPigeon(s, x, y, 'resident');
+    lure(s, b, x, y);
     return;
   }
-  if (payOf(s, tile) > 0 && b.timer >= D.PAY_EVERY * TPS) {
-    b.timer = 0;
-    const amount = payOf(s, tile);
-    s.money += amount;
-    s.earned += amount;
-    for (const x of s.buildings) if (x?.janitor) x.janitor.due += amount * D.JANITOR.wage;
-    // Everyone in a café tells others about it.
-    for (let i = 0; i < Math.max(b.guests, Number(b.seated)); i++) recommend(s, b.joy);
-    s.effects.push({ type: 'pay', tile, amount });
-  }
+  if (payOf(s, tile) > 0 && b.timer >= D.PAY_EVERY * TPS) payday(s, b, tile);
   if (b.treated) clean(s, b, tile);
-  if (b.cat) {
-    prowl(s, b, b.cat, x, y);
-    return;
+  if (b.cat) prowl(s, b, b.cat, x, y);
+  const attack = ATTACKS[b.kind];
+  if (!attack) return;
+  const power = strength(s, b.kind);
+  if (b.timer < power.every * TPS || !attack(s, b, { x, y, tile }, power)) return;
+  b.timer = 0;
+  noise(s, x, y, power.noise);
+}
+
+/** Roosts call for more pigeons, and nests hatch some. */
+function lure(s: Siege, b: Building, x: number, y: number): void {
+  // Once the last flock is here, nobody calls for more.
+  if (finale(s)) return;
+  if (isRoost(b) && b.timer >= D.ROOST_EVERY * TPS) {
+    b.timer = 0;
+    addPigeon(s, x, y, 'regular');
   }
-  if (spec.hit === 0 || b.timer < spec.every * TPS) return;
-  if (b.kind === 'hose') {
+  if (!isNest(b)) return;
+  b.nestAge++;
+  if (isHatched(b) && (b.nestAge - D.HATCH * TPS) % (D.RESIDENT_EVERY * TPS) === 0) addPigeon(s, x, y, 'resident');
+}
+
+function payday(s: Siege, b: Building, tile: number): void {
+  b.timer = 0;
+  const amount = payOf(s, tile);
+  s.money += amount;
+  s.earned += amount;
+  for (const x of s.buildings) if (x?.janitor) x.janitor.due += amount * D.JANITOR.wage;
+  // Everyone in a café tells others about it.
+  for (let i = 0; i < Math.max(b.guests, Number(b.seated)); i++) recommend(s, b.joy);
+  s.effects.push({ type: 'pay', tile, amount });
+}
+
+/** One attack, as soon as it is ready again. True if it found somebody: then it makes its noise and has to get ready once more. */
+type Attack = (s: Siege, b: Building, at: { x: number; y: number; tile: number }, power: Strength) => boolean;
+
+/** How everything that defends does it. What is not in here just stands there. */
+const ATTACKS: Partial<Record<Kind, Attack>> = {
+  // The owl works all the time, so a ring for each hit would only flicker.
+  owl: (s, _, { x, y, tile }, { radius, hit }) => {
+    if (s.mods.stare) stare(s, x, y, radius, tile);
+    return hitAll(s, x, y, radius, hit);
+  },
+  radio: (s, _, { x, y }, { radius, hit }) => {
+    if (!hitAll(s, x, y, radius, hit)) return false;
+    s.effects.push({ type: 'ring', by: 'radio', x, y, radius });
+    return true;
+  },
+  hose: (s, b, { x, y, tile }, { radius, hit }) => {
     const [dx, dy] = AHEAD[b.facing];
     let any = false;
     for (const p of s.pigeons) {
       const along = (p.x - x) * dx + (p.y - y) * dy;
       const beside = Math.abs((p.x - x) * dy) + Math.abs((p.y - y) * dx);
       if (!minds(p) || along < 0 || along > radius + 0.5 || beside > D.JET) continue;
-      splash(s, p, hitOf(s, 'hose'));
+      splash(s, p, hit);
       any = true;
     }
-    if (any) {
-      b.timer = 0;
-      noise(s, x, y, spec.noise);
-      s.effects.push({ type: 'jet', tile, facing: b.facing });
-    }
-    return;
-  }
-  if (b.kind !== 'sprinkler' && b.kind !== 'kite') {
-    if (b.kind === 'owl' && s.mods.stare) stare(s, x, y, radius, tile);
-    if (!hitAll(s, x, y, radius, hitOf(s, b.kind))) return;
-    b.timer = 0;
-    noise(s, x, y, spec.noise);
-    // The owl works all the time, so a ring for each hit would only flicker.
-    if (b.kind === 'radio') s.effects.push({ type: 'ring', by: 'radio', x, y, radius });
-    return;
-  }
-  const near: { p: Pigeon; order: number }[] = [];
-  for (const p of s.pigeons) {
-    const far = minds(p, b.treated, b.kind === 'kite') ? Math.hypot(p.x - x, p.y - y) : Infinity;
-    if (far > radius) continue;
-    // To a kite any gull is closer than any pigeon, and to disinfectant anything that glows.
-    const order = p.breed === (b.kind === 'kite' ? 'gull' : 'glowing') ? far - 100 : far;
-    near.push({ p, order });
-  }
-  near.sort((a, b) => a.order - b.order);
-  const nearest = near[0]?.p;
-  if (nearest && b.kind === 'kite') {
-    b.timer = 0;
-    unsettle(s, nearest, hitOf(s, 'kite'));
+    if (any) s.effects.push({ type: 'jet', tile, facing: b.facing });
+    return any;
+  },
+  kite: (s, _, { x, y, tile }, { radius, hit }) => {
+    const [nearest] = closest(s, x, y, radius, 'gull', (p) => minds(p, false, true));
+    if (!nearest) return false;
+    unsettle(s, nearest, hit);
     s.effects.push({ type: 'swoop', tile, x: nearest.x, y: nearest.y });
-    return;
-  }
-  if (nearest) {
-    b.timer = 0;
+    return true;
+  },
+  sprinkler: (s, b, { x, y, tile }, { radius, hit }) => {
+    const near = closest(s, x, y, radius, 'glowing', (p) => minds(p, b.treated));
     const { weaker, glowing } = D.DISINFECTANT;
-    const hit = hitOf(s, 'sprinkler');
-    for (const { p } of near.slice(0, 1 + s.mods.targets)) {
+    for (const p of near.slice(0, 1 + s.mods.targets)) {
+      // The one before may have scared it off already.
       if (p.fleeing) continue;
       splash(s, p, b.treated ? hit * weaker * (p.breed === 'glowing' ? glowing : 1) : hit);
       s.effects.push({ type: 'water', tile, x: p.x, y: p.y });
     }
-    noise(s, x, y, spec.noise);
+    return near.length > 0;
+  },
+};
+
+/** Everybody in reach, closest first, but all of the breed it is meant for before anybody else. */
+function closest(s: Siege, x: number, y: number, radius: number, first: Breed, suits: (p: Pigeon) => boolean): Pigeon[] {
+  const near: { p: Pigeon; order: number }[] = [];
+  for (const p of s.pigeons) {
+    const far = suits(p) ? Math.hypot(p.x - x, p.y - y) : Infinity;
+    if (far <= radius) near.push({ p, order: p.breed === first ? far - 100 : far });
   }
+  return near.sort((a, b) => a.order - b.order).map(({ p }) => p);
 }
 
 /** Pigeons it looks at cannot move for a moment. Owls next to each other take turns. */
@@ -891,9 +901,9 @@ function clean(s: Siege, b: Building, tile: number): void {
 
 /** The cat naps, runs to where the most pigeons are, scares them and walks back. */
 function prowl(s: Siege, b: Building, cat: NonNullable<Building['cat']>, x: number, y: number): void {
-  const { radius, every } = SPECS.cat;
+  const { radius, every, hit, noise: loud } = strength(s, 'cat');
   if (cat.mood === 'nap') {
-    if (b.timer < every * s.mods.nap * TPS) return;
+    if (b.timer < every * TPS) return;
     const near = s.pigeons.filter((p) => minds(p) && Math.hypot(p.x - x, p.y - y) <= radius);
     // Comparing everyone with everyone would be slow, and the first thirty are a good enough guess.
     const crowd = (p: Pigeon): number => near.filter((q) => Math.hypot(p.x - q.x, p.y - q.y) <= D.POUNCE).length;
@@ -926,13 +936,13 @@ function prowl(s: Siege, b: Building, cat: NonNullable<Building['cat']>, x: numb
       .filter((p) => minds(p) && far(p) <= D.POUNCE)
       .sort((p, q) => far(p) - far(q))
       .slice(0, D.CAT_MOST + s.mods.leap)
-      .forEach((p) => unsettle(s, p, hitOf(s, 'cat')));
+      .forEach((p) => unsettle(s, p, hit));
     if (s.mods.tuna) {
       s.clouds.push({ x: x + cat.x, y: y + cat.y, until: s.tick + D.CLOUD.lasts * TPS });
       s.effects.push({ type: 'cloud', x: x + cat.x, y: y + cat.y });
     }
     s.effects.push({ type: 'ring', by: 'cat', x: x + cat.x, y: y + cat.y, radius: D.POUNCE });
-    noise(s, x + cat.x, y + cat.y, SPECS.cat.noise);
+    noise(s, x + cat.x, y + cat.y, loud);
     cat.mood = 'back';
   } else {
     cat.mood = 'nap';

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { CARDS, cardOf, CHOICES, combine, draw, GROWTH, nextRank, OFFERED, offers, PLAIN, RUSH, type CardId } from '../src/cards';
 import { BIRDS, CLOUD, DROPS, SPECS, TPS, type Breed, type Kind } from '../src/data';
+import { reachOf } from '../src/strength';
 import { LEVELS } from '../src/levels';
 import { createRng } from '../src/rng';
-import { choose, clap, clapRadius, newSiege, place, reachOf, reroll, step, take, type Pigeon, type Siege } from '../src/sim';
+import { choose, clap, clapRadius, newSiege, place, reroll, step, take, type Pigeon, type Siege } from '../src/sim';
 
 const IDS = Object.keys(CARDS) as CardId[];
 const [BALCONY, ROOF] = LEVELS;
@@ -31,14 +32,16 @@ const at = (x: number, y: number): number => x + y * ROOF.cols;
 
 describe('cards', () => {
   it('all change something with every rank', () => {
-    for (const id of IDS) for (const { text, mods } of cardOf(id).ranks) {
+    for (const id of IDS) for (const { text, mods, boost } of cardOf(id).ranks) {
       expect(text, id).toBeTruthy();
-      if (id !== 'rush') expect(Object.keys(mods).length, id).toBeGreaterThan(0);
+      if (id !== 'rush') expect(Object.keys({ ...mods, ...boost }).length, id).toBeGreaterThan(0);
     }
   });
 
   it('add up rank by rank', () => {
-    expect(combine([])).toEqual(PLAIN);
+    expect(combine([])).toEqual({ ...PLAIN, items: {} });
+    expect(combine(['owl', 'owl']).items.owl).toEqual({ radius: 0.8, hit: 2.25, every: 1 });
+    for (const id of IDS) if (cardOf(id).ranks.some(({ boost }) => boost)) expect(cardOf(id).item, id).toBeDefined();
     expect(combine(['wet', 'cat', 'wet']).wetSlow).toBeCloseTo(0.3);
     expect(combine(['scare', 'scare']).scare).toBeCloseTo(1.15 ** 2);
     expect(combine(['cat', 'cat', 'cat']).tuna).toBe(1);

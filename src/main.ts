@@ -1,5 +1,6 @@
 import './style.css';
 import { BIN, CAKE, LOT, PARTY, CAFE, AT_TABLE, BOTHER, DISINFECTANT, DROPPINGS, JANITOR, NOTICE, PAY_EVERY, SPECS, TPS, WARNING, type Buildable, type Facing } from './data';
+import { strength } from './strength';
 import { cardOf, nextRank, rankOf, type CardId } from './cards';
 import { Fingers } from './fingers';
 import { hint } from './hints';
@@ -11,7 +12,7 @@ import { VERSION } from './version';
 import { corePicture, draw, drawZoom, frame, icon, TILE, type Places, type Shown } from './render';
 import { feeling } from './moods';
 import { score, summary } from './score';
-import { atTable, choose, reroll, clap, reachOf, crumbs, disinfect, happyHour, hasCake, income, isNest, limit, finale, lostCafes, newSiege, nextFlock, party, payOf, place, price, remaining, scrub, scrubCost, scrubTime, toScrub, seconds, sell, sellPrice, standing, step, towardsTable, turn, type Building, type Siege } from './sim';
+import { atTable, choose, reroll, clap, crumbs, disinfect, happyHour, hasCake, income, isNest, limit, finale, lostCafes, newSiege, nextFlock, party, payOf, place, price, remaining, scrub, scrubCost, scrubTime, toScrub, seconds, sell, sellPrice, standing, step, towardsTable, turn, type Building, type Siege } from './sim';
 import { cooing, soundOf, Speaker } from './sound';
 import type { Occasion } from './janitor';
 import { Mouth } from './voices';
@@ -375,7 +376,8 @@ function accept(i: number): void {
 
 /** What has been put into force so far. */
 function notices(): void {
-  if (phase !== 'running' || siege.offer) return;
+  // Opened twice, it would take its own pause for the one to go back to.
+  if (phase !== 'running' || siege.offer || find('card').childElementCount) return;
   const before = paused;
   paused = true;
   controls();
@@ -553,8 +555,9 @@ type Row = [label: string, value: string];
 /** What the info panel says about something that could be built or done. */
 function describe(id: Tool): { title: string; about: string; rows: Row[]; tip: string } {
   if (isAction(id)) return { title: ACTIONS[id].name, about: ACTIONS[id].about, rows: priceOf(id) ? [['Price', String(priceOf(id))]] : [], tip: '' };
-  const { name, about, rise, pay, every, hit, turns, noise } = SPECS[id];
-  const radius = Number(reachOf(siege, id).toFixed(1));
+  const { name, about, rise, pay, turns } = SPECS[id];
+  const { radius: reach, hit, every, noise } = strength(siege, id);
+  const radius = Number(reach.toFixed(1));
   const rows: Row[] = [['Price', String(price(siege, id))]];
   if (rise) rows.push(['Each further one', `+${rise}`]);
   if (id === 'janitor') rows.push(['Wage', `${percent(JANITOR.wage)} of your income`]);
@@ -564,7 +567,7 @@ function describe(id: Tool): { title: string; about: string; rows: Row[]; tip: s
   if (id === 'bin') rows.push(['Is full after', `${BIN.holds / 8} s with 8 guests`]);
   if (id === 'lot') rows.push(['Brings', `${LOT.cars} guests`]);
   if (radius) rows.push(['Reach', `${radius} tiles`]);
-  if (hit) rows.push(['Works', `every ${every} s`]);
+  if (hit) rows.push(['Works', `every ${Number(every.toFixed(1))} s`]);
   if (limit(siege, id) < Infinity) rows.push(['Allowed here', `${standing(siege, id)} of ${limit(siege, id)}`]);
   if (noise) rows.push(['Annoys guests', `within ${BOTHER.noiseReach} tiles`]);
   return { title: name, about, rows, tip: turns ? 'R or the mouse wheel turns it.' : '' };

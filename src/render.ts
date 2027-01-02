@@ -9,7 +9,8 @@ import { cars } from './guests';
 import { gate, isWall, type Level } from './levels';
 import { feeling, type Feeling } from './moods';
 import type { Item } from './progress';
-import { clapRadius, reachOf, isFull, isHatched, isNest, party, price, scrubTime, type Building, type Effect, type Siege } from './sim';
+import { clapRadius, isFull, isHatched, isNest, party, price, scrubTime, type Building, type Effect, type Siege } from './sim';
+import { reachOf } from './strength';
 import { roof } from './roof';
 import { speck, TILE, type Ctx } from './scenery';
 import { DAY, SPRITES } from './sprites';
@@ -199,11 +200,11 @@ function zone(ctx: Ctx, x: number, y: number, radius: number, colour: string, st
 }
 
 /** Where the water of a hose goes: left, top, width and height in pixels. */
-function jet(tile: number, cols: number, facing: Facing, half: number): [number, number, number, number] {
+function jet(tile: number, cols: number, facing: Facing, half: number, reach: number): [number, number, number, number] {
   const [dx, dy] = AHEAD[facing];
   const x = (tile % cols) * TILE + 8;
   const y = Math.floor(tile / cols) * TILE + 8;
-  const long = (SPECS.hose.radius + 0.5) * TILE;
+  const long = (reach + 0.5) * TILE;
   if (dx) return [dx > 0 ? x + 8 : x - long, y - half, long - 8, half * 2];
   return [x - half, dy > 0 ? y + 8 : y - long, half * 2, long - 8];
 }
@@ -387,7 +388,7 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
   ctx.translate(left, top);
 
   siege.buildings.forEach((b, i) => {
-    if (b?.kind === 'strips' && !b.overrun) zone(ctx, (i % cols) + 0.5, Math.floor(i / cols) + 0.5, SPECS.strips.radius, '#bfe8ff', 0.12);
+    if (b?.kind === 'strips' && !b.overrun) zone(ctx, (i % cols) + 0.5, Math.floor(i / cols) + 0.5, reachOf(siege, 'strips'), '#bfe8ff', 0.12);
   });
   siege.buildings.forEach((b, i) => {
     if (b?.glows) zone(ctx, (i % cols) + 0.5, Math.floor(i / cols) + 0.5, 0.8, GLOW, 0.3 + 0.12 * Math.sin(time * 4));
@@ -567,7 +568,7 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
       const way = 1 - Math.abs(age / 0.125 - 1);
       sprite(ctx, 'kite', x + (effect.x * TILE - x) * way, y + (effect.y * TILE - y) * way + 8);
     } else if (effect.type === 'jet' && age < 0.3) {
-      const [left, top, wide, high] = jet(effect.tile, cols, effect.facing, Math.round(JET * TILE));
+      const [left, top, wide, high] = jet(effect.tile, cols, effect.facing, Math.round(JET * TILE), reachOf(siege, 'hose'));
       for (let k = 0; k < 46; k++) {
         ctx.fillStyle = k % 3 ? '#bfe8ff' : '#ffffff';
         const [a, b] = [speck(k * 3 + Math.floor(age * 20) * 101), speck(k * 7 + 5)];
@@ -592,7 +593,7 @@ export function draw(ctx: Ctx, { siege, effects, hover, tool, facing, warning, t
     if (kind === 'hose') {
       ctx.globalAlpha = 0.3;
       ctx.fillStyle = '#bfe8ff';
-      ctx.fillRect(...jet(hover.tile, cols, way, Math.round(JET * TILE)));
+      ctx.fillRect(...jet(hover.tile, cols, way, Math.round(JET * TILE), reachOf(siege, 'hose')));
       ctx.globalAlpha = 1;
     } else if (SPECS[kind].radius) range(ctx, x + 0.5, y + 0.5, reachOf(siege, kind), '#ffffff');
   };

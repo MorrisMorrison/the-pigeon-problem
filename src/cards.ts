@@ -8,9 +8,10 @@ export const PLAIN = {
   scare: 1, dirt: 1,
   /** More pigeons per spray. */
   targets: 0,
-  /** Length of a cat's nap, more pigeons per leap, and whether it leaves a cloud. */
-  nap: 1, leap: 0, tuna: 0,
-  owlReach: 0, owlHit: 1, stare: 0,
+  /** More pigeons per leap of a cat, and whether it leaves a cloud. */
+  leap: 0, tuna: 0,
+  /** Whether owls freeze pigeons. */
+  stare: 0,
   /** Speed near strips, and whether pigeons lose their way there. */
   strips: 1, disco: 0,
   clapReach: 0, ovation: 0,
@@ -23,13 +24,17 @@ export const PLAIN = {
   /** Share of fat pigeons, whether they drop money, and golden pigeons per flock. */
   fat: 1, fatMoney: 0, golden: 0,
 };
-export type Mods = typeof PLAIN;
+/** How much better an item gets: further reach is added, hits and the time between them are multiplied. */
+export interface Boost { radius?: number; hit?: number; every?: number }
+export type Mods = typeof PLAIN & { items: Partial<Record<Kind, Boost>> };
 
 export interface Rank {
   /** A transformation has a name of its own. */
   name?: string;
   text: string;
-  mods: Partial<Mods>;
+  mods?: Partial<typeof PLAIN>;
+  /** Better values for what the card is about. */
+  boost?: Boost;
 }
 
 export interface Card {
@@ -56,16 +61,16 @@ export const CARDS = {
   cat: {
     name: 'Cat food', item: 'cat',
     ranks: [
-      { text: 'Cats nap 30% shorter and scare 4 more pigeons per leap.', mods: { nap: 0.7, leap: 4 } },
-      { text: 'Another 30% shorter, another 4 more pigeons.', mods: { nap: 0.7, leap: 4 } },
+      { text: 'Cats nap 30% shorter and scare 4 more pigeons per leap.', boost: { every: 0.7 }, mods: { leap: 4 } },
+      { text: 'Another 30% shorter, another 4 more pigeons.', boost: { every: 0.7 }, mods: { leap: 4 } },
       { name: 'Bad tuna', text: 'Every leap leaves a cloud behind. Nobody stays in it for long.', mods: { tuna: 1 } },
     ],
   },
   owl: {
     name: 'Evil eye', item: 'owl',
     ranks: [
-      { text: 'Owls reach 0.4 tiles further and scare 50% more.', mods: { owlReach: 0.4, owlHit: 1.5 } },
-      { text: 'Another 0.4 tiles and another 50%.', mods: { owlReach: 0.4, owlHit: 1.5 } },
+      { text: 'Owls reach 0.4 tiles further and scare 50% more.', boost: { radius: 0.4, hit: 1.5 } },
+      { text: 'Another 0.4 tiles and another 50%.', boost: { radius: 0.4, hit: 1.5 } },
       { name: 'Head turns', text: 'Every 2 seconds owls stare 3 pigeons stiff.', mods: { stare: 1 } },
     ],
   },
@@ -127,7 +132,7 @@ export const CARDS = {
   },
   fat: { name: 'Fat season', deal: true, breed: 'fat', ranks: [{ text: 'Twice as many fat pigeons, but each drops money when it flees.', mods: { fat: 2, fatMoney: 1 } }] },
   golden: { name: 'Golden pigeon', deal: true, ranks: [{ text: 'One comes with every flock. It is fast, and worth a lot if you scare it.', mods: { golden: 1 } }] },
-  rush: { name: 'Rush hour', deal: true, ranks: [{ text: 'The next flock is 50% larger. After it you choose twice.', mods: {} }] },
+  rush: { name: 'Rush hour', deal: true, ranks: [{ text: 'The next flock is 50% larger. After it you choose twice.' }] },
 } satisfies Record<string, Card>;
 export type CardId = keyof typeof CARDS;
 export const cardOf = (id: CardId): Card => CARDS[id];
@@ -151,10 +156,15 @@ export const nextRank = (held: CardId[], id: CardId): Rank | null => cardOf(id).
 
 /** Everything held together. A card held twice counts with its first two ranks. */
 export function combine(held: CardId[]): Mods {
-  const mods = { ...PLAIN };
+  const mods: Mods = { ...PLAIN, items: {} };
   held.forEach((id, i) => {
-    const { mods: more } = cardOf(id).ranks[rankOf(held.slice(0, i), id)];
-    for (const [key, value] of Object.entries(more) as [keyof Mods, number][]) {
+    const { item, ranks } = cardOf(id);
+    const { mods: more = {}, boost } = ranks[rankOf(held.slice(0, i), id)];
+    if (item && boost) {
+      const { radius = 0, hit = 1, every = 1 } = mods.items[item] ?? {};
+      mods.items[item] = { radius: radius + (boost.radius ?? 0), hit: hit * (boost.hit ?? 1), every: every * (boost.every ?? 1) };
+    }
+    for (const [key, value] of Object.entries(more) as [keyof typeof PLAIN, number][]) {
       if (PLAIN[key] === 1) mods[key] *= value;
       else mods[key] += value;
     }
