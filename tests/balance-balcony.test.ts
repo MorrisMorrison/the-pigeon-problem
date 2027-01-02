@@ -1,5 +1,5 @@
 import { LEVELS } from '../src/levels';
 import { balance } from './balance';
-import { BEGINNER } from './player';
+import { EXPECTED } from './expected';
 
-balance(LEVELS[0], { person: BEGINNER, people: 9, oneSided: 12, idle: 38 });
+balance(LEVELS[0], EXPECTED[0]);

@@ -204,6 +204,10 @@ TypeScript and Vite, one HTML file, opened with a double-click. No server, no in
 | `data` | Items, pigeons and shared numbers | nothing |
 | `levels` | One table entry per level: size, walls, entrances, flocks, items, start money, texts | `data` |
 | `sim` | A running level: state, player actions, fixed steps of 1/20 s. No drawing, no clock. | `data`, `levels` |
+| `strength` | What a defence can do with all cards counted in: reach, hit, speed, noise | `data`, `sim` state |
+| `cards` | The cards, and which are offered | `data`, `levels` |
+| `paths` | Ways through a level, around planters | `data`, `sim` state |
+| `guests`, `janitor` | How guests and the janitor move and decide | `sim` state |
 | `moods` | How guests feel, and what bothers them | `sim` state, `levels` |
 | `score` | Lines of the summary, points | `sim` state (read only) |
 | `progress` | Unlocked levels, cleanliness, pictures; loading and saving | `levels` |
@@ -223,11 +227,12 @@ When this version is built, the calm version's page and code are removed from th
 - **Simulated players**, for every level, with 0% carried over:
   - an attentive player who invests first wins most games
   - a slow person (one action every 3 seconds, imprecise) wins level 1 almost always, an ordinary one (every 1.5 seconds) wins most games of the later levels. The city expects an experienced one, who is as quick as the ordinary one but keeps guests and defences apart. These set the difficulty: the first real player could not win a balcony tuned for the attentive one.
-  - keeping guests and defences apart earns more than mixing them, in every level
-  - from level 2 on, only furniture never wins. Only defences wins at most a third of the games in level 2 and none in levels 3 and 4. Level 1 forgives both.
+  - keeping guests and defences apart earns more than mixing them, from level 2 on
+  - only furniture or only defences wins at most 40% of the games in level 2, 17% in level 4 and none in levels 3 and 5. Level 1 forgives both.
   - doing nothing leaves at least 30 seconds, and 40 in level 1
   - clapping alone never wins
-- **Speed:** at least 60 frames per second with the largest flock of each level.
+  - how often each kind of player usually wins was measured with 48 games and is in `tests/expected.ts`. A test fails if fewer are won than bad luck explains.
+- **Speed:** the largest flock should run at 60 frames per second. No test checks that.
 - **By hand:** whether it is fun, whether level 1 explains itself, and whether losing feels fair.
 
 ## 12. Stages

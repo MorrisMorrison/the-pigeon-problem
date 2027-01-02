@@ -29,7 +29,8 @@ Then open `dist/index.html` with a double-click. It needs no server and no inter
 
 ## Develop
 
-- `npm test` runs all tests, including simulated players that check the balance.
+- `npm run test:quick` checks the rules in a few seconds.
+- `npm test` runs all tests, including simulated players that check the balance, which takes some minutes. How often they should win is in `tests/expected.ts`.
 - The version number in the menu and above the picture is the number of commits. It is set when the game is built.
 - With every release, add an entry to the changelog in `src/news.ts`. The credits are there as well.
 - Items and pigeons are in `src/data.ts`, levels in `src/levels.ts`, pictures in `src/art.ts`.

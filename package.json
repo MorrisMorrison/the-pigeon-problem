@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run --dir tests"
+    "test": "vitest run --dir tests",
+    "test:quick": "vitest run --dir tests --exclude \"**/balance*\""
   },
   "devDependencies": {
     "typescript": "^7.1.2",

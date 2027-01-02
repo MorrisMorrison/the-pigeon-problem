@@ -5,6 +5,9 @@ import { nextRank, type CardId } from '../src/cards';
 import { createRng } from '../src/rng';
 import { ahead, choose, clap, crumbs, disinfect, happyHour, income, limit, newSiege, nextFlock, place, price, scrub, scrubCost, seconds, standing, toScrub, step, type Siege } from '../src/sim';
 
+/** How far from the centre defences start, unless a style says something else. */
+export const APART = 2.2;
+
 export interface Style {
   /** Share of all spending that goes into furniture. */
   furniture: number;
@@ -316,7 +319,7 @@ export function play(level: Level, seed: number, style: Style, until = level.end
           wish % 2 === 0 || ((t % cols) - centre[0]) * sx + (Math.floor(t / cols) - centre[1]) * sy > 0.7 * ground.far(t);
         // Cafés that must not fall need defences as well, so there every second one goes to whatever is closest to them.
         const spread = s.cafes.length > 0 && wish % 2 === 0;
-        const spots = s.buildings.map((_, t) => t).filter((t) => ground.free(t) && (spread ? ground.away(t) : ground.far(t)) >= (style.apart ?? 2.2) && facing(t));
+        const spots = s.buildings.map((_, t) => t).filter((t) => ground.free(t) && (spread ? ground.away(t) : ground.far(t)) >= (style.apart ?? APART) && facing(t));
         const spot = spread ? spots.sort((a, b) => ground.away(a) - ground.away(b) || standingNear(s, a) - standingNear(s, b))[0] : nearest(spots);
         if (spot !== undefined) {
           spentAll += buy(s, kind, spot);
